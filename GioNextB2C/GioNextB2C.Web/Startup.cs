@@ -323,6 +323,14 @@ namespace GioNextB2C.Web
             {
                 using var natraDb = new NatraDbContext();
                 var cs = natraDb.Database.GetDbConnection().ConnectionString;
+
+                // Paylaşılan katalog şeması: kanal kolonları + zorunlu kolonların
+                // varsayılanları. _2026_09_01_MergeWebAndB2CCatalog bunu zaten çağırıyor
+                // ama o migration tek seferlik (MigrationHistory) — sözleşme sonradan
+                // genişlediğinde çalışmış veritabanına ulaşamaz. Idempotent olduğu için
+                // her açılışta tekrar çalıştırmak güvenli.
+                GioAnaWeb.Core.Catalog.SharedCatalogSchema.Ensure(natraDb.Database.GetDbConnection());
+
                 EnsureColumn(cs, "Settings", "LogoSmall", "TEXT NULL", logger);
                 EnsureColumn(cs, "Settings", "AboutText", "TEXT NULL", logger);
                 EnsureColumn(cs, "Settings", "TooltipStyle", "VARCHAR(20) NULL", logger);

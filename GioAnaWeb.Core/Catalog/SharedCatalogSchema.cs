@@ -11,8 +11,12 @@ namespace GioAnaWeb.Core.Catalog;
 /// listesinden. İki taraf aynı kolonu farklı tipte tanımlarsa hangisi önce açılırsa
 /// o kazanıyordu; bu sessiz bir ayrışma kaynağıydı. Artık ikisi de burayı çağırır.
 ///
-/// Tamamen idempotent: <c>ADD COLUMN IF NOT EXISTS</c> kullanır (MariaDB/MySQL 10.0+),
-/// var olan kolona ve veriye dokunmaz. Her açılışta güvenle çalıştırılabilir.
+/// İki iş yapar: kanal kolonlarını açar ve paylaşılan tablodaki zorunlu kolonlara
+/// varsayılan değer verir (bkz. <see cref="Defaults"/> — bu olmadan karşı tarafın
+/// INSERT'i strict modda reddedilir).
+///
+/// Tamamen idempotent: <c>ADD COLUMN IF NOT EXISTS</c> / <c>ALTER COLUMN IF EXISTS</c>
+/// kullanır, var olan kolona ve veriye dokunmaz. Her açılışta güvenle çalıştırılabilir.
 /// </summary>
 public static class SharedCatalogSchema
 {
@@ -35,11 +39,50 @@ public static class SharedCatalogSchema
         ("categories", CatalogChannel.CategoryOnB2C, "tinyint(1) NOT NULL DEFAULT 0"),
     };
 
+    /// <summary>
+    /// Paylaşılan tabloya karşı tarafın BİLMEDİĞİ zorunlu kolonlar için varsayılan değerler.
+    ///
+    /// Sorun: <c>categories.NameTr</c>, <c>products.Slug</c> gibi kolonlar GioWeb'in
+    /// modelinden <c>EnsureCreatedAsync</c> ile <c>NOT NULL</c> ve VARSAYILANSIZ olarak
+    /// yaratıldı. Sunucu <c>STRICT_TRANS_TABLES</c> modunda olduğu için, bu kolonları
+    /// tanımayan mağaza tarafının INSERT'i "Field 'NameTr' doesn't have a default value"
+    /// ile reddediliyordu — yani tablolar birleştikten sonra B2C paneli yeni kategori/ürün
+    /// ekleyemiyor, ERP senkronu da INSERT yapamıyordu.
+    ///
+    /// GioWeb'in syncStatements listesi bu kolonları zaten varsayılanlı tanımlıyor ama
+    /// <c>ADD COLUMN IF NOT EXISTS</c> olduğu için kolon var olduğunda hiçbir şey yapmıyor;
+    /// varsayılan hiç uygulanmıyordu. Bu yüzden ayrıca <c>ALTER COLUMN ... SET DEFAULT</c>
+    /// gerekiyor — yalnızca varsayılanı değiştirir, tipe/nullability'ye ve veriye dokunmaz.
+    ///
+    /// Ters yön (GioWeb'in bilmediği B2C kolonları) sorun değil: <c>stokKodu</c> ve
+    /// arkadaşları <c>NULL</c> ya da varsayılanlı tanımlı.
+    /// </summary>
+    private static readonly (string Table, string Column, string Default)[] Defaults =
+    {
+        ("categories", "NameTr",     "''"),
+        ("categories", "SortOrder",  "0"),
+        ("categories", "IsActive",   "1"),
+        ("products",   "Slug",       "''"),
+        ("products",   "Price",      "0"),
+        ("products",   "IsFeatured", "0"),
+        // IsActive = 1: kayıt kurumsal sitede yine de görünmez, görünürlüğü ShowOnWeb
+        // belirler. 0 olsaydı web'e açıldığında ikinci bir bayrağı da çevirmek gerekirdi.
+        ("products",   "IsActive",   "1"),
+        ("products",   "SortOrder",  "0"),
+        ("products",   "CreatedAt",  "CURRENT_TIMESTAMP(6)"),
+    };
+
     /// <summary>Çalıştırılacak DDL cümleleri. Kendi SQL yürütme mekanizması olan
     /// uygulamalar (ör. GioWeb'in syncStatements listesi) bunu doğrudan kullanır.</summary>
-    public static IEnumerable<string> Statements() =>
-        Columns.Select(c =>
-            $"ALTER TABLE `{c.Table}` ADD COLUMN IF NOT EXISTS `{c.Column}` {c.Ddl}");
+    public static IEnumerable<string> Statements()
+    {
+        foreach (var c in Columns)
+            yield return $"ALTER TABLE `{c.Table}` ADD COLUMN IF NOT EXISTS `{c.Column}` {c.Ddl}";
+
+        // IF EXISTS: saf bir B2C veritabanında GioWeb kolonları hiç yoktur.
+        foreach (var d in Defaults)
+            yield return $"ALTER TABLE `{d.Table}` ALTER COLUMN IF EXISTS `{d.Column}` SET DEFAULT {d.Default}";
+    }
 
     /// <summary>
     /// Kanal kolonlarını açık bir bağlantı üzerinde garanti eder.
