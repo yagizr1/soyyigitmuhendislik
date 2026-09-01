@@ -353,8 +353,12 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-site .block-header { padding: 24px 0; }
 .frues-site .block-header__title, .frues-site .block-header__title-text { font-size: 2rem; font-weight: 800; color: var(--heading-color); margin: 8px 0 0; font-family: var(--font); letter-spacing: -0.5px; }
 
-/* Bootstrap button tema rengini al */
-.frues-site .btn-primary, .frues-site .button--primary, .frues-site button[type="submit"]:not(.frues-search-submit):not(.frues-newsletter-btn) { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--cta-color) !important; }
+/* Bootstrap button tema rengini al.
+   :not(.fx-btn) — frues-ui.css'in buton sistemi bu yakalayıcının dışında kalmalı.
+   Aksi halde `button[type="submit"]` seçicisi (0,3,1) özgüllüğüyle .fx-btn--dark /
+   --ghost / --danger varyantlarını eziyor ve tüm butonlar primary çıkıyordu;
+   hesap, sepet ve ödeme sayfalarında buton hiyerarşisi kayboluyordu. */
+.frues-site .btn-primary, .frues-site .button--primary, .frues-site button[type="submit"]:not(.frues-search-submit):not(.frues-newsletter-btn):not(.fx-btn) { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--cta-color) !important; }
 .frues-site .btn-primary { color: #fff !important; }
 .frues-site .btn-primary:hover, .frues-site .button--primary:hover { background: var(--primary) !important; border-color: var(--primary) !important; filter: brightness(0.9); transform: translateY(-1px); }
 

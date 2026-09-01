@@ -340,3 +340,142 @@
     .fx-brand-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
     .fx-brand-card__media { height: 130px; padding: 14px; }
 }
+
+/* ---------------------------------------------------------------- hesap (giriş / üye ol)
+   Sayfa daha önce kendi <style> bloğunda ayrı bir tasarım sistemi (.gn-auth-*)
+   taşıyordu ama markup fx-* sınıflarını kullandığı için o CSS'in çoğu hiç
+   uygulanmıyordu — ikonlar konumlandırılmış atası olmadığından kartın dibine
+   kaçıyor, kartlar birbirinden farklı görünüyordu. Bileşenler buraya taşındı:
+   token'larla çalışır, koyu modu kendiliğinden alır, sepet/ödeme sayfalarıyla
+   aynı dili konuşur. */
+
+.fx-auth { position: relative; overflow: hidden; }
+/* Marka tonunda yumuşak bir ortam ışığı — düz gri zemin yerine derinlik verir. */
+.fx-auth::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(760px 300px at 84% -8%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 62%),
+        radial-gradient(560px 260px at 4% 108%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 60%);
+}
+.fx-auth > .container { position: relative; }
+
+/* ---- sayfa başlığı: vitrindeki bölüm başlıklarıyla aynı tipografi ---- */
+.fx-auth__head { text-align: center; max-width: 640px; margin: 4px auto 34px; }
+.fx-auth__eyebrow {
+    font-size: .72rem; font-weight: 700; letter-spacing: 2.4px;
+    text-transform: uppercase; color: var(--eyebrow-color);
+}
+.fx-auth__title {
+    margin: 12px 0 0; font-family: var(--font);
+    font-size: 1.85rem; font-weight: 800; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--heading-color); line-height: 1.15;
+}
+.fx-auth__title::after {
+    content: ""; display: block; width: 56px; height: 2px;
+    margin: 16px auto 0; background: var(--primary);
+}
+.fx-auth__lead { margin: 15px 0 0; font-size: .9rem; line-height: 1.6; color: var(--text-secondary); }
+
+/* ---- kart ızgarası ---- */
+.fx-auth-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 22px; align-items: start; max-width: 1010px; margin: 0 auto;
+}
+/* fx-card üstüne kurulu; üstteki ince marka şeridi iki kartı da aynı aileye bağlar. */
+.fx-auth-card { position: relative; }
+.fx-auth-card::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--primary); z-index: 1;
+}
+/* Üyelik kartı asıl eylem: zemini marka tonuyla hafifçe ayrışır. */
+.fx-auth-card--accent { background: color-mix(in srgb, var(--primary) 4%, var(--surface)); }
+
+.fx-auth-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.fx-auth-id__ic {
+    width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+    color: var(--primary); font-size: 1rem;
+}
+.fx-auth-id__title {
+    margin: 0; font-family: var(--font); font-size: .95rem; font-weight: 800;
+    letter-spacing: 1.4px; text-transform: uppercase; color: var(--heading-color);
+}
+.fx-auth-id__sub { margin: 4px 0 0; font-size: .79rem; line-height: 1.45; color: var(--text-secondary); }
+
+/* ---- form ---- */
+.fx-auth-card .fx-field > label {
+    font-size: .71rem; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--text-muted);
+}
+/* İkon ve göster/gizle düğmesi için konumlandırma bağlamı. Bu sarmalayıcı olmadan
+   ikonlar en yakın konumlandırılmış ataya (karta) kaçıyordu. */
+.fx-field__ctl { position: relative; display: block; }
+.fx-field__ic {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); font-size: .84rem; pointer-events: none;
+    transition: color .15s ease;
+}
+/* Özgüllük notu: yukarıdaki genel kural `.fx-field input:not(...):not(...):not(...)`
+   üç :not() ile (0,4,1) taşıyor ve `padding` kısayolunu yazıyor. İkona yer açan
+   padding'in kazanması için aynı kalıbı tekrarlıyoruz — !important yerine özgüllük. */
+.fx-field .fx-field__ctl > input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]) {
+    padding-left: 40px;
+}
+.fx-field .fx-field__ctl--eye > input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]) {
+    padding-right: 44px;
+}
+.fx-field__ctl:focus-within .fx-field__ic { color: var(--primary); }
+.fx-field__eye {
+    position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; padding: 0; border: none; border-radius: 8px;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .84rem; transition: color .15s ease, background .15s ease;
+}
+.fx-field__eye:hover { color: var(--primary); background: var(--surface-2); }
+
+.fx-auth-forgot { display: flex; justify-content: flex-end; margin: -8px 0 16px; }
+.fx-auth-forgot a { font-size: .8rem; font-weight: 600; color: var(--text-secondary); text-decoration: none; }
+.fx-auth-forgot a:hover { color: var(--primary); }
+
+/* ---- üyelik kazanımları: sağ kartın görsel ağırlığını taşır ---- */
+.fx-auth-perks { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
+.fx-auth-perks li { display: flex; align-items: flex-start; gap: 10px; font-size: .82rem; line-height: 1.45; color: var(--text-secondary); }
+.fx-auth-perks i { flex: 0 0 auto; margin-top: .28em; font-size: .72rem; color: var(--primary); }
+
+/* ---- ayraç ---- */
+.fx-auth-sep {
+    display: flex; align-items: center; gap: 14px; margin: 20px 0 14px;
+    font-size: .69rem; font-weight: 700; letter-spacing: 1.8px;
+    text-transform: uppercase; color: var(--text-muted);
+}
+.fx-auth-sep::before, .fx-auth-sep::after { content: ""; flex: 1; height: 1px; background: var(--divider); }
+
+/* ---- alt bilgi ---- */
+.fx-auth-foot { text-align: center; font-size: .85rem; color: var(--text-secondary); }
+.fx-auth-foot a { color: var(--primary); font-weight: 700; text-decoration: none; }
+.fx-auth-foot a:hover { text-decoration: underline; }
+.fx-auth-fine { margin: 16px 0 0; text-align: center; font-size: .74rem; line-height: 1.55; color: var(--text-muted); }
+.fx-auth-fine a { color: var(--text-secondary); font-weight: 600; text-decoration: underline; }
+.fx-auth-fine a:hover { color: var(--primary); }
+
+/* Şifre eşleşme geri bildirimi — alert() yerine satır içi.
+   Tarayıcı diyalogları sayfayı kilitliyor ve mobilde kötü bir deneyim. */
+.fx-field__note { display: none; margin-top: 6px; font-size: .76rem; }
+.fx-field__note.is-shown { display: block; }
+.fx-field__note--ok { color: var(--success); }
+.fx-field__note--err { color: var(--danger); }
+
+@media (max-width: 991px) {
+    .fx-auth-grid { grid-template-columns: 1fr; max-width: 620px; gap: 18px; }
+}
+@media (max-width: 768px) {
+    .fx-auth__title { font-size: 1.45rem; letter-spacing: 1.6px; }
+    .fx-auth__head { margin-bottom: 26px; }
+}
+@media (max-width: 480px) {
+    .fx-auth-id__ic { width: 38px; height: 38px; border-radius: 10px; font-size: .9rem; }
+    .fx-auth__title { font-size: 1.25rem; }
+}

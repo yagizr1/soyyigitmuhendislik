@@ -1,252 +1,244 @@
 @model GioNextB2C.Web.Models.CartSummaryViewModel
-<style>
-    .gn-auth-page { padding: 50px 0 80px; background: #f7f8fa; min-height: 70vh; position: relative; }
-    .gn-auth-page::before {
-        content: "";
-        position: absolute; inset: 0; pointer-events: none;
-        background:
-            radial-gradient(800px 300px at 80% 0%, color-mix(in srgb, var(--theme-primary) 8%, transparent), transparent 60%),
-            radial-gradient(600px 250px at 0% 100%, color-mix(in srgb, var(--theme-secondary) 6%, transparent), transparent 60%);
-    }
-    .gn-auth-container { position: relative; z-index: 1; }
-    .gn-auth-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 28px;
-        max-width: 980px;
-        margin: 0 auto;
-    }
-    .gn-auth-card {
-        background: var(--surface); border-radius: 18px; padding: 32px 32px 28px;
-        box-shadow: 0 24px 48px rgba(15, 23, 42, .08);
-        border-top: 4px solid var(--theme-primary);
-        position: relative; overflow: hidden;
-    }
-    .gn-auth-card--register {
-        border-top-color: var(--theme-secondary);
-        background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--theme-primary) 3%, #fff));
-    }
-    .gn-auth-card__header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #f0f1f3; }
-    .gn-auth-card__icon {
-        width: 48px; height: 48px; border-radius: 14px;
-        background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-        color: #fff; font-size: 20px;
-        display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 8px 16px color-mix(in srgb, var(--theme-primary) 30%, transparent);
-        flex-shrink: 0;
-    }
-    .gn-auth-card__title { margin: 0; font-size: 20px; font-weight: 800; color: var(--theme-text); }
-    .gn-auth-card__subtitle { margin: 2px 0 0; font-size: 12.5px; color: #6b7280; }
+@*
+    Giriş / Üye Ol.
 
-    .gn-fld { margin-bottom: 14px; position: relative; }
-    .gn-fld label {
-        display: block; font-size: 12px; font-weight: 700;
-        color: #4b5563; margin-bottom: 6px;
-        text-transform: uppercase; letter-spacing: .5px;
-    }
-    .gn-fld label .req { color: var(--theme-primary); margin-left: 2px; }
-    .gn-fld .form-control,
-    .gn-fld input[type="text"],
-    .gn-fld input[type="email"],
-    .gn-fld input[type="password"],
-    .gn-fld input[type="tel"] {
-        width: 100% !important;
-        height: 46px !important;
-        background: #f7f8fa !important;
-        border: 1px solid #e3e6ea !important;
-        border-radius: 999px !important;
-        padding: 0 18px 0 44px !important;
-        font-size: 14px !important;
-        color: var(--theme-text) !important;
-        transition: all .18s ease;
-        box-shadow: none !important;
-    }
-    .gn-fld .form-control:focus,
-    .gn-fld input:focus {
-        background: var(--surface) !important;
-        border-color: var(--theme-primary) !important;
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent) !important;
-        outline: none !important;
-    }
-    .gn-fld__icon {
-        position: absolute; left: 18px; bottom: 14px;
-        color: #9ca3af; font-size: 14px; pointer-events: none;
-        transition: color .18s ease;
-    }
-    .gn-fld input:focus ~ .gn-fld__icon { color: var(--theme-primary); }
+    Sayfaya özel <style> bloğu yok: bileşenler frues-ui.css'teki .fx-auth-*
+    ailesinde. Eskiden burada ayrı bir .gn-auth-* sistemi vardı ama markup fx-*
+    sınıflarını kullandığı için büyük kısmı hiç uygulanmıyordu — renkler koda
+    gömülüydü ve koyu modda kırılıyordu.
+*@
 
-    .gn-tip {
-        display: inline-flex; align-items: center; gap: 4px;
-        font-size: 11px; color: #9ca3af;
-        background: #f3f4f6; padding: 2px 8px; border-radius: 999px;
-        margin-left: 6px; cursor: help;
-    }
+<div class="fx-page fx-auth">
+    <div class="container">
 
-    .gn-auth-btn {
-        display: flex; align-items: center; justify-content: center; gap: 8px;
-        width: 100%; height: 50px;
-        border-radius: 999px !important; border: none !important;
-        background: var(--theme-primary) !important;
-        color: #fff !important;
-        font-size: 14.5px !important; font-weight: 700 !important;
-        letter-spacing: .4px;
-        cursor: pointer;
-        margin-top: 14px;
-        box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-primary) 30%, transparent) !important;
-        transition: all .18s ease;
-    }
-    .gn-auth-btn:hover {
-        background: var(--theme-secondary) !important;
-        transform: translateY(-2px);
-        box-shadow: 0 12px 28px color-mix(in srgb, var(--theme-primary) 40%, transparent) !important;
-    }
-    .gn-auth-btn--register {
-        background: var(--theme-secondary) !important;
-    }
-    .gn-auth-btn--register:hover {
-        background: var(--theme-primary) !important;
-    }
+        <div class="fx-auth__head">
+            <div class="fx-auth__eyebrow">Hesap</div>
+            <h1 class="fx-auth__title">Giriş Yap veya Üye Ol</h1>
+            <p class="fx-auth__lead">
+                Siparişlerinizi takip etmek, favorilerinizi saklamak ve
+                bir sonraki alışverişinizi hızlandırmak için hesabınızı kullanın.
+            </p>
+        </div>
 
-    .gn-auth-link {
-        text-align: right; margin: -4px 0 12px;
-    }
-    .gn-auth-link a {
-        font-size: 12.5px; color: var(--theme-primary);
-        text-decoration: none !important; font-weight: 600;
-    }
-    .gn-auth-link a:hover { text-decoration: underline !important; }
+        <div class="fx-auth-grid">
 
-    .gn-auth-divider {
-        display: flex; align-items: center; gap: 12px;
-        margin: 18px 0 8px;
-        color: #9ca3af; font-size: 11.5px; font-weight: 600;
-        text-transform: uppercase; letter-spacing: .8px;
-    }
-    .gn-auth-divider::before, .gn-auth-divider::after {
-        content: ""; flex: 1; height: 1px; background: #e3e6ea;
-    }
-
-    .gn-auth-meta {
-        text-align: center; margin-top: 16px; font-size: 13px; color: #6b7280;
-    }
-    .gn-auth-meta a {
-        color: var(--theme-primary); font-weight: 700; text-decoration: none !important;
-    }
-
-    .alert { border-radius: 12px !important; padding: 12px 16px !important; font-size: 13.5px !important; border: none !important; margin-bottom: 14px !important; }
-    .alert-danger { background: #fef2f2 !important; color: #b91c1c !important; }
-    .alert-success { background: #ecfdf5 !important; color: #065f46 !important; }
-
-    @@media (max-width: 768px) {
-        .gn-auth-grid { grid-template-columns: 1fr; }
-    }
-</style>
-
-<div class="fx-page">
-    <div class="container gn-auth-container">
-        <div class="fx-row-2">
-            <!-- Giriş kartı -->
-            <div class="fx-card">
+            <!-- ─────────────────────────── Giriş ─────────────────────────── -->
+            <div class="fx-card fx-auth-card">
                 <div class="fx-card__head">
-                    <div class="gn-auth-card__icon"><i class="fa fa-sign-in-alt"></i></div>
-                    <div>
-                        <h2 class="gn-auth-card__title">Giriş Yap</h2>
-                        <p class="gn-auth-card__subtitle">Hesabınla devam et — sepetinizi ve siparişlerinizi görün.</p>
+                    <div class="fx-auth-id">
+                        <span class="fx-auth-id__ic"><i class="fa fa-sign-in-alt"></i></span>
+                        <span>
+                            <h5 class="fx-auth-id__title">Giriş Yap</h5>
+                            <p class="fx-auth-id__sub">Hesabınızla devam edin — sepetiniz ve siparişleriniz sizi bekliyor.</p>
+                        </span>
                     </div>
                 </div>
 
-                @if (TempData["mesaj2"] != null)
-                {
-                    <div class="alert alert-danger"><i class="fa fa-exclamation-circle" style="margin-right:6px;"></i> @TempData["mesaj2"]</div>
-                }
+                <div class="fx-card__body">
+                    @if (TempData["mesaj2"] != null)
+                    {
+                        <div class="fx-alert fx-alert--danger">
+                            <i class="fa fa-exclamation-circle"></i>
+                            <span>@TempData["mesaj2"]</span>
+                        </div>
+                    }
 
-                <form action="/login" method="post">
-                    <div class="fx-field">
-                        <label>E-posta</label>
-                        <input type="email" name="UserEmail" placeholder="ornek@mail.com" required>
-                        <i class="fa fa-envelope gn-fld__icon"></i>
-                    </div>
-                    <div class="fx-field">
-                        <label>Şifre</label>
-                        <input type="password" name="UserPassword" placeholder="Şifrenizi giriniz" required>
-                        <i class="fa fa-lock gn-fld__icon"></i>
-                    </div>
-                    <div class="gn-auth-link"><a href="/sifremiunuttum">Şifremi unuttum?</a></div>
-                    <button type="submit" class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg"><i class="fa fa-sign-in-alt"></i> Giriş Yap</button>
-                </form>
+                    <form action="/login" method="post">
+                        <div class="fx-field">
+                            <label for="login-email">E-posta</label>
+                            <span class="fx-field__ctl">
+                                <i class="fa fa-envelope fx-field__ic"></i>
+                                <input id="login-email" type="email" name="UserEmail"
+                                       placeholder="ornek@@mail.com" autocomplete="email" required>
+                            </span>
+                        </div>
 
-                <div class="gn-auth-divider">veya</div>
-                <div class="gn-auth-meta">Hesabınız yok mu? <a href="#register">Üye olun</a></div>
+                        <div class="fx-field">
+                            <label for="login-password">Şifre</label>
+                            <span class="fx-field__ctl fx-field__ctl--eye">
+                                <i class="fa fa-lock fx-field__ic"></i>
+                                <input id="login-password" type="password" name="UserPassword"
+                                       placeholder="Şifreniz" autocomplete="current-password" required>
+                                <button type="button" class="fx-field__eye" data-eye="login-password"
+                                        aria-label="Şifreyi göster">
+                                    <i class="fa fa-eye"></i>
+                                </button>
+                            </span>
+                        </div>
+
+                        <div class="fx-auth-forgot"><a href="/sifremiunuttum">Şifremi unuttum</a></div>
+
+                        <button type="submit" class="fx-btn fx-btn--dark fx-btn--block fx-btn--lg">
+                            <i class="fa fa-sign-in-alt"></i> Giriş Yap
+                        </button>
+                    </form>
+
+                    <div class="fx-auth-sep">veya</div>
+                    <div class="fx-auth-foot">
+                        Hesabınız yok mu? <a href="#uyelik">Hemen üye olun</a>
+                    </div>
+                </div>
             </div>
 
-            <!-- Üye Ol kartı -->
-            <div class="gn-auth-card gn-auth-card--register" id="register">
+            <!-- ────────────────────────── Üye Ol ─────────────────────────── -->
+            <div class="fx-card fx-auth-card fx-auth-card--accent" id="uyelik">
                 <div class="fx-card__head">
-                    <div class="gn-auth-card__icon"><i class="fa fa-user-plus"></i></div>
-                    <div>
-                        <h2 class="gn-auth-card__title">Üye Ol</h2>
-                        <p class="gn-auth-card__subtitle">Sadece birkaç saniye — hızlı kayıt ol, alışverişe başla.</p>
+                    <div class="fx-auth-id">
+                        <span class="fx-auth-id__ic"><i class="fa fa-user-plus"></i></span>
+                        <span>
+                            <h5 class="fx-auth-id__title">Üye Ol</h5>
+                            <p class="fx-auth-id__sub">Birkaç saniye sürer — kaydolun, alışverişe başlayın.</p>
+                        </span>
                     </div>
                 </div>
 
-                @if (ViewBag.mesaj != null)
-                {
-                    <div class="alert alert-success"><i class="fa fa-check-circle" style="margin-right:6px;"></i> @ViewBag.mesaj</div>
-                }
-                @if (TempData["mesaj"] != null)
-                {
-                    <div class="alert alert-danger"><i class="fa fa-exclamation-circle" style="margin-right:6px;"></i> @TempData["mesaj"]</div>
-                }
+                <div class="fx-card__body">
+                    @if (ViewBag.mesaj != null)
+                    {
+                        <div class="fx-alert fx-alert--success">
+                            <i class="fa fa-check-circle"></i>
+                            <span>@ViewBag.mesaj</span>
+                        </div>
+                    }
+                    @if (TempData["mesaj"] != null)
+                    {
+                        <div class="fx-alert fx-alert--danger">
+                            <i class="fa fa-exclamation-circle"></i>
+                            <span>@TempData["mesaj"]</span>
+                        </div>
+                    }
 
-                <form action="/uyeol" method="post" onsubmit="return formkontrol();">
-                    <div class="fx-field">
-                        <label>Ad-Soyad <span class="req">*</span></label>
-                        <input type="text" name="UserName" placeholder="Ad Soyad" required>
-                        <i class="fa fa-user gn-fld__icon"></i>
-                    </div>
-                    <div class="fx-field">
-                        <label>Telefon <span class="req">*</span></label>
-                        <input id="phone" type="text" name="UserPhone" placeholder="0500 000 00 00" required>
-                        <i class="fa fa-phone gn-fld__icon"></i>
-                    </div>
-                    <div class="fx-field">
-                        <label>E-posta <span class="req">*</span></label>
-                        <input id="signup-email" name="UserEmail" type="email" placeholder="ornek@mail.com" required>
-                        <i class="fa fa-envelope gn-fld__icon"></i>
-                    </div>
-                    <div class="fx-field">
-                        <label>Şifre <span class="req">*</span><span class="gn-tip" title="En az 6 karakter olmalıdır.">?</span></label>
-                        <input id="signup-password" name="UserPassword" type="password" placeholder="En az 6 karakter" required minlength="6">
-                        <i class="fa fa-lock gn-fld__icon"></i>
-                    </div>
-                    <div class="fx-field">
-                        <label>Şifre (Tekrar) <span class="req">*</span></label>
-                        <input id="signup-confirm" type="password" placeholder="Şifrenizi tekrar girin" required minlength="6">
-                        <i class="fa fa-lock gn-fld__icon"></i>
-                    </div>
-                    <button type="submit" class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg"><i class="fa fa-user-plus"></i> Üye Ol</button>
-                </form>
+                    <ul class="fx-auth-perks">
+                        <li><i class="fa fa-check"></i><span>Siparişlerinizi tek yerden takip edin</span></li>
+                        <li><i class="fa fa-check"></i><span>Adres ve fatura bilgileriniz kayıtlı kalsın</span></li>
+                        <li><i class="fa fa-check"></i><span>Beğendiklerinizi favorilerinize ekleyin</span></li>
+                    </ul>
 
-                <div class="gn-auth-meta" style="margin-top:14px;font-size:11.5px;">
-                    Üye olarak <a href="/sayfa/2">Gizlilik Politikası</a> ve <a href="/sayfa/3">Kullanım Şartları</a>'nı kabul etmiş sayılırsınız.
+                    <form action="/uyeol" method="post" id="signup-form">
+                        <div class="fx-field fx-field--req">
+                            <label for="signup-name">Ad Soyad</label>
+                            <span class="fx-field__ctl">
+                                <i class="fa fa-user fx-field__ic"></i>
+                                <input id="signup-name" type="text" name="UserName"
+                                       placeholder="Adınız ve soyadınız" autocomplete="name" required>
+                            </span>
+                        </div>
+
+                        <div class="fx-field fx-field--req">
+                            <label for="signup-phone">Telefon</label>
+                            <span class="fx-field__ctl">
+                                <i class="fa fa-phone fx-field__ic"></i>
+                                <input id="signup-phone" type="tel" name="UserPhone"
+                                       placeholder="0500 000 00 00" autocomplete="tel" required>
+                            </span>
+                        </div>
+
+                        <div class="fx-field fx-field--req">
+                            <label for="signup-email">E-posta</label>
+                            <span class="fx-field__ctl">
+                                <i class="fa fa-envelope fx-field__ic"></i>
+                                <input id="signup-email" type="email" name="UserEmail"
+                                       placeholder="ornek@@mail.com" autocomplete="email" required>
+                            </span>
+                        </div>
+
+                        <div class="fx-field fx-field--req">
+                            <label for="signup-password">Şifre</label>
+                            <span class="fx-field__ctl fx-field__ctl--eye">
+                                <i class="fa fa-lock fx-field__ic"></i>
+                                <input id="signup-password" type="password" name="UserPassword"
+                                       placeholder="En az 6 karakter" autocomplete="new-password"
+                                       minlength="6" required>
+                                <button type="button" class="fx-field__eye" data-eye="signup-password"
+                                        aria-label="Şifreyi göster">
+                                    <i class="fa fa-eye"></i>
+                                </button>
+                            </span>
+                            <div class="fx-hint">En az 6 karakter kullanın.</div>
+                        </div>
+
+                        <div class="fx-field fx-field--req">
+                            <label for="signup-confirm">Şifre (Tekrar)</label>
+                            <span class="fx-field__ctl fx-field__ctl--eye">
+                                <i class="fa fa-lock fx-field__ic"></i>
+                                <input id="signup-confirm" type="password"
+                                       placeholder="Şifrenizi tekrar girin"
+                                       autocomplete="new-password" minlength="6" required>
+                                <button type="button" class="fx-field__eye" data-eye="signup-confirm"
+                                        aria-label="Şifreyi göster">
+                                    <i class="fa fa-eye"></i>
+                                </button>
+                            </span>
+                            <div class="fx-field__note" id="signup-match" role="status" aria-live="polite"></div>
+                        </div>
+
+                        <button type="submit" class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg">
+                            <i class="fa fa-user-plus"></i> Üye Ol
+                        </button>
+                    </form>
+
+                    <p class="fx-auth-fine">
+                        Üye olarak <a href="/sayfa/2">Gizlilik Politikası</a> ve
+                        <a href="/sayfa/3">Kullanım Şartları</a>'nı kabul etmiş sayılırsınız.
+                    </p>
                 </div>
             </div>
+
         </div>
     </div>
 </div>
 
 <script>
-function formkontrol() {
-    var p1 = document.getElementById('signup-password').value;
-    var p2 = document.getElementById('signup-confirm').value;
-    if (p1 !== p2) {
-        alert('Şifreler eşleşmiyor.');
-        return false;
+(function () {
+    // ---- Şifre göster / gizle
+    document.querySelectorAll('.fx-field__eye').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.dataset.eye);
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.querySelector('i').className = show ? 'fa fa-eye-slash' : 'fa fa-eye';
+            btn.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+            input.focus();
+        });
+    });
+
+    // ---- Şifre eşleşmesi: alert() yerine satır içi geri bildirim.
+    // Tarayıcı diyalogu sayfayı kilitliyor ve kullanıcıyı yazdığı yerden koparıyor.
+    var form    = document.getElementById('signup-form');
+    var pass    = document.getElementById('signup-password');
+    var confirm = document.getElementById('signup-confirm');
+    var note    = document.getElementById('signup-match');
+    if (!form || !pass || !confirm || !note) return;
+
+    function say(text, ok) {
+        note.textContent = text;
+        note.className = 'fx-field__note is-shown ' + (ok ? 'fx-field__note--ok' : 'fx-field__note--err');
     }
-    if (p1.length < 6) {
-        alert('Şifre en az 6 karakter olmalıdır.');
-        return false;
+    function clear() { note.textContent = ''; note.className = 'fx-field__note'; }
+
+    function check(quiet) {
+        if (!confirm.value) { if (!quiet) clear(); return null; }
+        if (pass.value !== confirm.value) { say('Şifreler eşleşmiyor.', false); return false; }
+        say('Şifreler eşleşiyor.', true);
+        return true;
     }
-    return true;
-}
+
+    pass.addEventListener('input', function () { check(true); });
+    confirm.addEventListener('input', function () { check(false); });
+
+    form.addEventListener('submit', function (e) {
+        if (pass.value.length < 6) {
+            e.preventDefault();
+            say('Şifre en az 6 karakter olmalıdır.', false);
+            pass.focus();
+            return;
+        }
+        if (pass.value !== confirm.value) {
+            e.preventDefault();
+            say('Şifreler eşleşmiyor.', false);
+            confirm.focus();
+        }
+    });
+})();
 </script>
