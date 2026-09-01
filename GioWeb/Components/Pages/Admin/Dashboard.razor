@@ -144,7 +144,9 @@
     private async Task LoadStats()
     {
         using var db = await DbFactory.CreateDbContextAsync();
-        _productCount = await db.Products.IgnoreQueryFilters().CountAsync();
+        // Global filtre (ShowOnWeb) bilinçli olarak KAPATILMIYOR: `products` mağaza ile
+        // ortak, IgnoreQueryFilters kullanmak panele mağazaya özel ürünleri de saydırırdı.
+        _productCount = await db.Products.CountAsync();
         _messageCount = await db.ContactMessages.CountAsync();
         _quoteCount = await db.QuoteRequests.CountAsync();
         _projectCount = await db.Projects.CountAsync();

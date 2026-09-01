@@ -13,8 +13,8 @@
 
     /* List view: header */
     .gw-grid { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.04); overflow: hidden; }
-    .gw-thead { background: #f8f9fa; padding: 14px 20px; display: grid; grid-template-columns: 60px 80px 1fr 1.2fr 80px 80px 140px; gap: 12px; align-items: center; font-weight: 600; font-size: 0.85rem; color: #495057; text-transform: uppercase; letter-spacing: 0.5px; }
-    .gw-row { padding: 14px 20px; display: grid; grid-template-columns: 60px 80px 1fr 1.2fr 80px 80px 140px; gap: 12px; align-items: center; border-top: 1px solid #f1f3f5; transition: background .1s ease; }
+    .gw-thead { background: #f8f9fa; padding: 14px 20px; display: grid; grid-template-columns: 50px 70px 1fr 1fr 60px 70px 80px 70px 120px; gap: 12px; align-items: center; font-weight: 600; font-size: 0.85rem; color: #495057; text-transform: uppercase; letter-spacing: 0.5px; }
+    .gw-row { padding: 14px 20px; display: grid; grid-template-columns: 50px 70px 1fr 1fr 60px 70px 80px 70px 120px; gap: 12px; align-items: center; border-top: 1px solid #f1f3f5; transition: background .1s ease; }
     .gw-row:hover { background: #fafbfc; }
     .gw-row .id-cell { color: #6c757d; font-weight: 500; }
     .gw-thumb { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #e9ecef; background: #f8f9fa; display:flex; align-items:center; justify-content:center; }
@@ -43,6 +43,16 @@
     .gw-card-actions { display: flex; justify-content: space-between; align-items: center; }
 
     .gw-empty { padding: 60px 20px; text-align: center; color: #adb5bd; }
+
+    /* Kanal anahtarları: aynı kayıt iki sitede birden yayınlanabildiği için
+       mağaza ve web ayrı renkle işaretleniyor — hangi kanalın açık olduğu
+       tek bakışta görünsün. */
+    .gw-toggle.ch-b2c.on { background: #c0392b; }
+    .gw-toggle.ch-web.on { background: #2374ab; }
+    .gw-toggle.sm { width: 34px; height: 19px; }
+    .gw-toggle.sm::after { width: 15px; height: 15px; }
+    .gw-toggle.sm.on::after { transform: translateX(15px); }
+    .gw-ch-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 0.7rem; font-weight: 700; color: #6c757d; }
 </style>
 
 <div class="gw-toolbar">
@@ -68,6 +78,8 @@ else if (viewMode == "list")
             <div>URL UZANTISI</div>
             <div style="text-align:center;">SIRA</div>
             <div style="text-align:center;">AKTİF</div>
+            <div style="text-align:center;" title="Mağazada (GioNextB2C) görünsün mü">MAĞAZA</div>
+            <div style="text-align:center;" title="Kurumsal sitede (GioWeb) görünsün mü">WEB</div>
             <div style="text-align:center;">İŞLEMLER</div>
         </div>
         @foreach (var c in filtered)
@@ -85,6 +97,12 @@ else if (viewMode == "list")
                 <div style="text-align:center;">@(c.Sira ?? 0)</div>
                 <div style="text-align:center;">
                     <button class="gw-toggle @(c.Pr_view == 1 ? "on" : "")" @onclick="() => Toggle(c)"></button>
+                </div>
+                <div style="text-align:center;">
+                    <button class="gw-toggle ch-b2c @(c.ShowOnB2C ? "on" : "")" title="Mağazada göster" @onclick="() => ToggleChannel(c, b2c: true)"></button>
+                </div>
+                <div style="text-align:center;">
+                    <button class="gw-toggle ch-web @(c.ShowOnWeb ? "on" : "")" title="Kurumsal sitede göster" @onclick="() => ToggleChannel(c, b2c: false)"></button>
                 </div>
                 <div class="gw-actions" style="justify-content:center;">
                     <button class="gw-btn-edit" title="Düzenle" @onclick="() => Edit(c)"><span class="material-icons" style="font-size:18px;">edit</span></button>
@@ -108,7 +126,11 @@ else
                     <h5 class="gw-card-title">@c.Pr_name</h5>
                     <div class="gw-card-meta">ID: @c.ID · Sıra: @(c.Sira ?? 0)</div>
                     <div class="gw-card-actions">
-                        <button class="gw-toggle @(c.Pr_view == 1 ? "on" : "")" @onclick="() => Toggle(c)"></button>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            <button class="gw-toggle @(c.Pr_view == 1 ? "on" : "")" title="Aktif" @onclick="() => Toggle(c)"></button>
+                            <span class="gw-ch-chip"><button class="gw-toggle sm ch-b2c @(c.ShowOnB2C ? "on" : "")" title="Mağazada göster" @onclick="() => ToggleChannel(c, b2c: true)"></button>Mağaza</span>
+                            <span class="gw-ch-chip"><button class="gw-toggle sm ch-web @(c.ShowOnWeb ? "on" : "")" title="Kurumsal sitede göster" @onclick="() => ToggleChannel(c, b2c: false)"></button>Web</span>
+                        </div>
                         <div class="gw-actions">
                             <button class="gw-btn-edit" @onclick="() => Edit(c)"><span class="material-icons" style="font-size:16px;">edit</span></button>
                             <button class="gw-btn-del" @onclick="() => Delete(c)"><span class="material-icons" style="font-size:16px;">delete</span></button>
@@ -164,6 +186,17 @@ else
                 <div><label>Sıra No</label><input type="number" @bind="editing.Sira" /></div>
                 <div><label>Banner Görseli</label><ImagePicker @bind-Value="editing.BannerPath" Folder="categories" Aspect="16:9" /></div>
                 <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" checked="@(editing.Pr_view == 1)" @onchange="@((ChangeEventArgs e) => editing.Pr_view = (bool)e.Value ? 1 : 0)" style="background:@(editing.Pr_view == 1 ? "#16a34a" : "#cbd5e1");" /><span style="font-weight:600;color:@(editing.Pr_view == 1 ? "#16a34a" : "#6b7280");">@(editing.Pr_view == 1 ? "✓ Aktif (frontend'de göster)" : "○ Pasif")</span></label>
+
+                @* Kanal seçimi: `categories` tablosu kurumsal site ile ortak, kategori
+                   iki sitede birden ya da yalnızca birinde yayınlanabilir. *@
+                <div style="margin-top:14px;padding:12px 14px;background:#f8f9fa;border-radius:8px;">
+                    <div style="font-size:.78rem;font-weight:700;color:#495057;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Yayınlanacak Kanallar</div>
+                    <div style="display:flex;gap:18px;flex-wrap:wrap;">
+                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" checked="@editing.ShowOnB2C" @onchange="@((ChangeEventArgs e) => editing.ShowOnB2C = (bool)e.Value)" /> Mağaza (GioNextB2C)</label>
+                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" checked="@editing.ShowOnWeb" @onchange="@((ChangeEventArgs e) => editing.ShowOnWeb = (bool)e.Value)" /> Kurumsal Site (GioWeb)</label>
+                    </div>
+                    <div style="font-size:.75rem;color:#6c757d;margin-top:8px;">Bir kanalı açtığında karşı tarafın okuduğu alanlar (ad, URL uzantısı, sıra) boşsa otomatik doldurulur.</div>
+                </div>
             </div>
             <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
                 <div>
@@ -250,6 +283,49 @@ else
 
     private async Task Toggle(Category c) { c.Pr_view = (c.Pr_view == 1) ? 0 : 1; await Db.SaveChangesAsync(); StateHasChanged(); }
 
+    /// <summary>
+    /// Kategoriyi bir kanala açar/kapatır. `all` takip edilen (tracked) nesneler
+    /// tuttuğu için bayrağı doğrudan değiştirip kaydetmek yeterli.
+    /// </summary>
+    private async Task ToggleChannel(Category c, bool b2c)
+    {
+        try
+        {
+            if (b2c) c.ShowOnB2C = !c.ShowOnB2C;
+            else c.ShowOnWeb = !c.ShowOnWeb;
+
+            await Db.SaveChangesAsync();
+            await SyncChannelFields(c.ID, c.ShowOnB2C, c.ShowOnWeb, c);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    /// <summary>
+    /// Açık olan kanallar için karşı tarafın okuduğu alanları doldurur — bayrağı
+    /// çevirmek tek başına yetmez, iki uygulama aynı bilgiyi farklı kolonlarda
+    /// tutuyor (ad B2C'de Pr_name, GioWeb'de NameTr).
+    ///
+    /// SaveChanges'tan SONRA çağrılır ve ardından entity yeniden okunur: eşleme ham
+    /// SQL ile yazıyor, takip edilen nesne bayat kalırsa sonraki SaveChanges onu geri
+    /// yazıp eşlemeyi bozardı.
+    /// </summary>
+    private async Task SyncChannelFields(int id, bool onB2C, bool onWeb, Category tracked = null)
+    {
+        if (id <= 0) return;
+        var conn = Db.Database.GetDbConnection();
+        if (onB2C) GioAnaWeb.Core.Catalog.ChannelPublish.CategoryToB2C(conn, id);
+        if (onWeb) GioAnaWeb.Core.Catalog.ChannelPublish.CategoryToWeb(conn, id);
+        if (!onB2C && !onWeb) return;
+
+        // tracked yoksa çağıran (Save) zaten listeyi baştan yüklüyor.
+        if (tracked != null) await Db.Entry(tracked).ReloadAsync();
+    }
+
     private void OpenAdd()
     {
         var nextSira = (all != null && all.Any()) ? ((all.Max(c => c.Sira) ?? 0) + 1) : 1;
@@ -276,7 +352,11 @@ else
             BannerPath = c.BannerPath,
             Pr_view = c.Pr_view,
             Tipi = c.Tipi,
-            Seviye = c.Seviye
+            Seviye = c.Seviye,
+            // Klon entity varsayılanlarıyla doğuyor (ShowOnB2C = true). Kopyalanmazsa
+            // dialog yanlış durumu gösterir, kaydedince de o yanlış durum yazılır.
+            ShowOnB2C = c.ShowOnB2C,
+            ShowOnWeb = c.ShowOnWeb
         };
         catLang = "Tr";
         dialogOpen = true;
@@ -311,9 +391,15 @@ else
                 entity.Sira = editing.Sira;
                 entity.BannerPath = editing.BannerPath;
                 entity.Pr_view = editing.Pr_view;
+                entity.ShowOnB2C = editing.ShowOnB2C;
+                entity.ShowOnWeb = editing.ShowOnWeb;
             }
         }
         await Db.SaveChangesAsync();
+        await SyncChannelFields(editing.ID, editing.ShowOnB2C, editing.ShowOnWeb);
+        // Eşleme ham SQL ile yazdı. Takip edilen nesneler bayat kaldı ve EF kimlik
+        // çözümlemesi yüzünden Load() onları geri döndürürdü — önce izleri temizliyoruz.
+        Db.ChangeTracker.Clear();
         dialogOpen = false;
         NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2000 });
         await Load();
@@ -336,14 +422,7 @@ else
         await Load();
     }
 
-    private static string GenerateSlug(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return "";
-        var s = name.ToLower()
-            .Replace("ç","c").Replace("ğ","g").Replace("ı","i").Replace("ö","o").Replace("ş","s").Replace("ü","u")
-            .Replace("İ","i").Replace("Ç","c").Replace("Ğ","g").Replace("Ö","o").Replace("Ş","s").Replace("Ü","u");
-        var sb = new System.Text.StringBuilder();
-        foreach (var ch in s) sb.Append(char.IsLetterOrDigit(ch) ? ch : '-');
-        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
-    }
+    // Kanal eşlemesi kategoriyi karşı tarafa açarken Slug'ı da üretiyor; burada
+    // gösterilen uzantı ile orada yazılan aynı kural olsun diye tek tanım kullanılıyor.
+    private static string GenerateSlug(string name) => GioAnaWeb.Core.Catalog.ChannelPublish.Slugify(name);
 }

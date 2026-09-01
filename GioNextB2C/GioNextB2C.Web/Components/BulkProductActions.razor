@@ -10,10 +10,12 @@
     .bk-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
     .bk-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
     .bk-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .bk-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #2374ab); }
     .bk-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
     .bk-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
     .bk-stat-ico.featured { background: linear-gradient(135deg, #43e97b, #38f9d7); }
     .bk-stat-ico.vitrin { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .bk-stat-ico.web { background: linear-gradient(135deg, #4facfe, #2374ab); }
     .bk-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
     .bk-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
 
@@ -78,6 +80,10 @@
         <div class="bk-stat-ico vitrin"><span class="material-icons">storefront</span></div>
         <div><div class="bk-stat-lbl">Vitrinde</div><div class="bk-stat-val">@vitrinCount</div></div>
     </div>
+    <div class="bk-stat">
+        <div class="bk-stat-ico web"><span class="material-icons">language</span></div>
+        <div><div class="bk-stat-lbl">Kurumsal Sitede</div><div class="bk-stat-val">@webCount</div></div>
+    </div>
 </div>
 
 <div class="bk-info">
@@ -132,8 +138,8 @@
     <div class="bk-section-head">
         <div class="bk-section-ico"><span class="material-icons">toggle_on</span></div>
         <div class="bk-section-title">
-            <h5>Toplu Aktif / Pasif</h5>
-            <p>Ürünleri B2C kanalında topluca aktifleştir veya pasifleştir</p>
+            <h5>Toplu Kanal Görünürlüğü</h5>
+            <p>Ürünleri mağazada veya kurumsal sitede topluca aç / kapat</p>
         </div>
     </div>
     <div class="bk-section-body">
@@ -146,6 +152,7 @@
                 <label>Yeni Durum</label>
                 <select class="bk-input" @bind="activeNewState">
                     <option>Aktif Yap</option><option>Pasif Yap</option>
+                    <option>Kurumsal Siteye Aç</option><option>Kurumsal Siteden Kaldır</option>
                 </select>
             </div>
             <div class="bk-actions">
@@ -212,6 +219,7 @@
     private int productCount;
     private int featuredCount;
     private int vitrinCount;
+    private int webCount;
     private string priceFilter = "";
     private string priceOp = "Yüzde Artır";
     private decimal priceValue = 10;
@@ -230,6 +238,7 @@
         productCount = Db.Products.Count(p => p.B2C);
         featuredCount = Db.Products.Count(p => p.IsFeatured);
         vitrinCount = Db.Products.Count(p => p.Vitrinurun == 1);
+        webCount = Db.Products.Count(p => p.ShowOnWeb);
     }
 
     private async Task PreviewPrice()
@@ -271,11 +280,33 @@
         var q = Db.Products.AsQueryable();
         if (!string.IsNullOrWhiteSpace(activeFilter)) q = q.Where(p => p.stokKodu.Contains(activeFilter));
         var products = await Task.Run(() => q.Take(5000).ToList());
-        bool target = activeNewState == "Aktif Yap";
-        foreach (var p in products) { p.B2C = target; p.mrecdate = DateTime.Now; }
+        foreach (var p in products)
+        {
+            switch (activeNewState)
+            {
+                case "Aktif Yap": p.B2C = true; break;
+                case "Pasif Yap": p.B2C = false; break;
+                case "Kurumsal Siteye Aç": p.ShowOnWeb = true; break;
+                case "Kurumsal Siteden Kaldır": p.ShowOnWeb = false; break;
+            }
+            p.mrecdate = DateTime.Now;
+        }
         await Db.SaveChangesAsync();
-        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tamamlandı", Detail = $"{products.Count} ürün {(target ? "aktifleştirildi" : "pasifleştirildi")}", Duration = 4000 });
+
+        // Kurumsal siteye açılan ürünlerin GioWeb'in okuduğu alanları (NameTr, Slug,
+        // Price, IsMaster) boşsa doldurulur — yoksa ürün orada isimsiz görünür.
+        if (activeNewState == "Kurumsal Siteye Aç")
+        {
+            var conn = Db.Database.GetDbConnection();
+            foreach (var p in products)
+                GioAnaWeb.Core.Catalog.ChannelPublish.ProductToWeb(conn, p.ID);
+            // Eşleme ham SQL ile yazdı; takip edilen kopyalar bayat kaldı.
+            Db.ChangeTracker.Clear();
+        }
+
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tamamlandı", Detail = $"{products.Count} ürün · {activeNewState}", Duration = 4000 });
         productCount = Db.Products.Count(p => p.B2C);
+        webCount = Db.Products.Count(p => p.ShowOnWeb);
     }
 
     private async Task ApplyVitrin()

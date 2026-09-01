@@ -247,6 +247,10 @@ public class ProductImportService
             ExternalUrl = sp.ProductUrl,
             IsActive = active,
             IsMaster = isMaster,
+            // Kanal: içe aktarma kurumsal sitenin işi, ürün mağazaya çıkmaz.
+            // `products` tablosu paylaşıldığı için bunu açıkça yazıyoruz — mağaza
+            // bayrağı `B2C` bu entity'de yok, kolonun DB varsayılanı (0) geçerli olur.
+            ShowOnWeb = true,
             CreatedAt = DateTime.UtcNow
         };
     }

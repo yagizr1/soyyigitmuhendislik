@@ -114,6 +114,13 @@
                 <div style="text-align:center;"><RadzenSwitch Value="@p.IsActive" Change="@(v => ToggleField(p, true, v))" /></div>
             </Template>
         </RadzenDataGridColumn>
+        @* Kanal bayrağı: `products` tablosu mağaza (GioNextB2C) ile ortak. Kapatılan
+           ürün global query filter yüzünden sitenin her yerinden düşer, panelde kalır. *@
+        <RadzenDataGridColumn TItem="Product" Property="ShowOnWeb" Title="@L["ShowOnWeb"]" Width="95px">
+            <Template Context="p">
+                <div style="text-align:center;" title="@L["ShowOnWebHint"]"><RadzenSwitch Value="@p.ShowOnWeb" Change="@(v => ToggleShowOnWeb(p, v))" /></div>
+            </Template>
+        </RadzenDataGridColumn>
         <RadzenDataGridColumn TItem="Product" Title="@L["Actions"]" Width="120px" Sortable="false" Filterable="false">
             <Template Context="p">
                 <div style="display:flex; gap:4px;">
@@ -155,6 +162,7 @@ else
                 <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
                     <div style="display:flex; gap:10px;">
                         <span style="display:flex; align-items:center; gap:5px; font-size:0.8rem; color:#475569; font-weight:700;"><RadzenSwitch Value="@p.IsActive" Change="@(v => ToggleField(p, true, v))" Style="transform:scale(0.8);" /> @L["IsActive"]</span>
+                        <span style="display:flex; align-items:center; gap:5px; font-size:0.8rem; color:#475569; font-weight:700;" title="@L["ShowOnWebHint"]"><RadzenSwitch Value="@p.ShowOnWeb" Change="@(v => ToggleShowOnWeb(p, v))" Style="transform:scale(0.8);" /> @L["ShowOnWeb"]</span>
                     </div>
                     <div style="display:flex; gap:8px;">
                         <div data-tooltip="@L["Edit"]" style="display:inline-flex; position:relative; z-index:1001;">
@@ -246,6 +254,23 @@ else
     private void OnAdd() => Nav.NavigateTo("/admin/products/edit/0");
 
     // Grid'ten doğrudan Aktif / Öne Çıkan değiştirme.
+    /// <summary>
+    /// Ürünü kurumsal sitede yayından kaldırır / geri açar. Bayrak mağaza tarafıyla
+    /// paylaşılan kanal sözleşmesinin parçası (<see cref="GioAnaWeb.Core.Catalog.CatalogChannel"/>).
+    ///
+    /// ToggleField'e eklenmedi: oradaki bool parametresi iki alan arasında seçim
+    /// yapıyor, üçüncüsünü taşıyamaz.
+    /// </summary>
+    private async Task ToggleShowOnWeb(Product p, bool value)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var e = await db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == p.Id);
+        if (e == null) return;
+        e.ShowOnWeb = value; p.ShowOnWeb = value;
+        await db.SaveChangesAsync();
+        Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+    }
+
     private async Task ToggleField(Product p, bool isActiveField, bool value)
     {
         using var db = await DbFactory.CreateDbContextAsync();

@@ -378,7 +378,12 @@
         ApplySectorFilter();
 
         using var db = await DbFactory.CreateDbContextAsync();
-        var cats = await db.Categories.IgnoreQueryFilters().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync();
+        // IgnoreQueryFilters + ShowOnWeb: `categories` mağaza (GioNextB2C) ile ortak.
+        // Filtreyi elle uyguluyoruz çünkü global filtre kapatıldığında yalnızca
+        // mağazaya ait kategoriler de listeye düşer — içe aktarılan ürün kurumsal
+        // sitede görünmeyen bir kategoriye bağlanamamalı.
+        var cats = await db.Categories.IgnoreQueryFilters()
+            .Where(c => c.IsActive && c.ShowOnWeb).OrderBy(c => c.SortOrder).ToListAsync();
         _ownCatOptions = cats.Select(c => new CategoryOption(c.Id, L.GetLocalizedProperty(c, "Name"))).ToList();
     }
 

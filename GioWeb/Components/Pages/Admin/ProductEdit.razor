@@ -340,7 +340,7 @@
         </RadzenRow>
 
         <RadzenRow Gap="2rem" class="mt-4">
-            <RadzenColumn Size="12" SizeMD="6">
+            <RadzenColumn Size="12" SizeMD="4">
                 <div class="form-group"><RadzenLabel Text="@L["Slug"]" Style="display:block; margin-bottom:4px;" /><RadzenTextBox @bind-Value="_edit.Slug" Style="width:100%;" /></div>
             </RadzenColumn>
             <RadzenColumn Size="4" SizeMD="2">
@@ -359,6 +359,14 @@
                 <div style="display:flex; align-items:center; gap:8px; margin-top:28px;">
                     <RadzenSwitch @bind-Value="_edit.IsMaster" />
                     <RadzenLabel Text="@L["IsMaster"]" Style="font-size:0.8rem;" />
+                </div>
+            </RadzenColumn>
+            @* Kanal bayrağı: `products` tablosu mağaza (GioNextB2C) ile ortak.
+               _edit doğrudan takip edilen entity, SetValues bunu kendiliğinden taşır. *@
+            <RadzenColumn Size="4" SizeMD="2">
+                <div style="display:flex; align-items:center; gap:8px; margin-top:28px;" title="@L["ShowOnWebHint"]">
+                    <RadzenSwitch @bind-Value="_edit.ShowOnWeb" />
+                    <RadzenLabel Text="@L["ShowOnWeb"]" Style="font-size:0.8rem;" />
                 </div>
             </RadzenColumn>
         </RadzenRow>

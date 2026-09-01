@@ -61,6 +61,13 @@
                 <RadzenSwitch Value="@c.IsActive" Disabled="true" />
             </Template>
         </RadzenDataGridColumn>
+        @* Kanal bayrağı: `categories` tablosu mağaza (GioNextB2C) ile ortak.
+           IsActive'in aksine bu doğrudan tıklanabilir — yayın kararı sık değişir. *@
+        <RadzenDataGridColumn TItem="Category" Property="ShowOnWeb" Title="@L["ShowOnWeb"]" Width="95px">
+            <Template Context="c">
+                <div title="@L["ShowOnWebHint"]"><RadzenSwitch Value="@c.ShowOnWeb" Change="@(v => ToggleShowOnWeb(c, v))" /></div>
+            </Template>
+        </RadzenDataGridColumn>
         <RadzenDataGridColumn TItem="Category" Title="@L["Actions"]" Width="150px" Sortable="false" Filterable="false">
             <Template Context="c">
                 <div style="display:flex; gap:4px;">
@@ -96,6 +103,7 @@ else
                     <div style="display:flex; gap:10px;">
                         
                             <RadzenSwitch Value="@c.IsActive" Disabled="true" Style="transform:scale(0.8);" /> @L["IsActive"]
+                            <RadzenSwitch Value="@c.ShowOnWeb" Change="@(v => ToggleShowOnWeb(c, v))" Style="transform:scale(0.8);" /> @L["ShowOnWeb"]
                         
                     </div>
                     <div style="display:flex; gap:8px;">
@@ -187,11 +195,14 @@ else
             </div>
 
             <RadzenRow Gap="1rem">
-                <RadzenColumn Size="6">
+                <RadzenColumn Size="4">
                     <div class="form-group"><RadzenLabel Text="@L["SortOrder"]" /><RadzenNumeric @bind-Value="_edit.SortOrder" Style="width:100%;" /></div>
                 </RadzenColumn>
-                <RadzenColumn Size="6">
+                <RadzenColumn Size="4">
                     <div class="form-group mt-3"><RadzenSwitch @bind-Value="_edit.IsActive" /><RadzenLabel Text="@L["IsActive"]" Style="margin-left:8px;" /></div>
+                </RadzenColumn>
+                <RadzenColumn Size="4">
+                    <div class="form-group mt-3" title="@L["ShowOnWebHint"]"><RadzenSwitch @bind-Value="_edit.ShowOnWeb" /><RadzenLabel Text="@L["ShowOnWeb"]" Style="margin-left:8px;" /></div>
                 </RadzenColumn>
             </RadzenRow>
 
@@ -217,7 +228,7 @@ else
     private string _searchQuery = "";
     private RadzenDataGrid<Category>? _grid;
     private List<Category> _categories = new();
-    private Category _edit = new() { IsActive = true };
+    private Category _edit = new() { IsActive = true, ShowOnWeb = true };
     private bool _showDialog, _isNew;
     private List<Category> _parentCategories = new();
     private ImageEditor? _imgEditor;
@@ -343,9 +354,24 @@ else
             .OrderBy(c => c.SortOrder).ToList();
     }
 
+    /// <summary>
+    /// Kategoriyi kurumsal sitede yayından kaldırır / geri açar. Kapatılan kategori
+    /// global query filter yüzünden siteden düşer ama panelde kalır (LoadData
+    /// IgnoreQueryFilters kullanıyor), yani karar geri alınabilir.
+    /// </summary>
+    private async Task ToggleShowOnWeb(Category c, bool value)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var e = await db.Categories.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == c.Id);
+        if (e == null) return;
+        e.ShowOnWeb = value; c.ShowOnWeb = value;
+        await db.SaveChangesAsync();
+        Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+    }
+
     private void OnAdd()
     {
-        _edit = new Category { IsActive = true, SortOrder = _categories.Count + 1 };
+        _edit = new Category { IsActive = true, ShowOnWeb = true, SortOrder = _categories.Count + 1 };
         _isNew = true;
         RefreshParentOptions();
         _showDialog = true;
@@ -354,7 +380,7 @@ else
 
     private void OnEdit(Category c)
     {
-        _edit = new Category { Id = c.Id, NameTr = c.NameTr, NameEn = c.NameEn, NameDe = c.NameDe, NameFr = c.NameFr, NameEs = c.NameEs, NameIt = c.NameIt, NamePt = c.NamePt, NameAr = c.NameAr, Slug = c.Slug, ImageUrl = c.ImageUrl, SortOrder = c.SortOrder, IsActive = c.IsActive, ParentId = c.ParentId };
+        _edit = new Category { Id = c.Id, NameTr = c.NameTr, NameEn = c.NameEn, NameDe = c.NameDe, NameFr = c.NameFr, NameEs = c.NameEs, NameIt = c.NameIt, NamePt = c.NamePt, NameAr = c.NameAr, Slug = c.Slug, ImageUrl = c.ImageUrl, SortOrder = c.SortOrder, IsActive = c.IsActive, ParentId = c.ParentId, ShowOnWeb = c.ShowOnWeb };
         _isNew = false;
         RefreshParentOptions();
         _showDialog = true;

@@ -14,7 +14,9 @@
     .gw-view-toggle button.active { background:#fff; color:#1a1d24; box-shadow:0 1px 3px rgba(0,0,0,.1); }
 
     .gw-grid { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow:hidden; }
-    .gw-thead, .gw-row { display:grid; grid-template-columns:60px 80px 100px 1.4fr 110px 130px 100px 100px 90px 80px 80px 130px; gap:10px; align-items:center; padding:12px 16px; }
+    .gw-thead, .gw-row { display:grid; grid-template-columns:60px 80px 100px 1.4fr 110px 130px 100px 100px 90px 70px 70px 80px 130px; gap:10px; align-items:center; padding:12px 16px; }
+    /* Kanal anahtarı: mağaza kırmızı, kurumsal site mavi — AdminCategoryGrid ile aynı. */
+    .gw-toggle.ch-web.on { background:#2374ab; }
     .gw-thead { background:#f8f9fa; font-weight:600; font-size:.78rem; color:#495057; text-transform:uppercase; letter-spacing:.5px; }
     .gw-row { border-top:1px solid #f1f3f5; transition:background .1s ease; font-size:.9rem; }
     .gw-row:hover { background:#fafbfc; }
@@ -62,6 +64,8 @@
             <option value="inactive">Pasif</option>
             <option value="featured">Öne çıkan</option>
             <option value="lowstock">Düşük stok</option>
+            <option value="web">Kurumsal sitede</option>
+            <option value="noweb">Kurumsal sitede değil</option>
         </select>
         <div class="gw-view-toggle">
             <button class="@(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons" style="font-size:18px;">view_module</span> Kart</button>
@@ -81,7 +85,7 @@ else if (viewMode == "list")
 {
     <div class="gw-grid">
         <div class="gw-thead">
-            <div>ID</div><div>GÖRSEL</div><div>STOK KODU</div><div>AD</div><div>KATEGORİ</div><div>MARKA</div><div style="text-align:right;">LİSTE FİY.</div><div style="text-align:right;">B2C FİYAT</div><div style="text-align:right;">STOK</div><div style="text-align:center;">B2C</div><div style="text-align:center;">VİTRİN</div><div style="text-align:center;">İŞLEM</div>
+            <div>ID</div><div>GÖRSEL</div><div>STOK KODU</div><div>AD</div><div>KATEGORİ</div><div>MARKA</div><div style="text-align:right;">LİSTE FİY.</div><div style="text-align:right;">B2C FİYAT</div><div style="text-align:right;">STOK</div><div style="text-align:center;" title="Mağazada görünsün mü">B2C</div><div style="text-align:center;">VİTRİN</div><div style="text-align:center;" title="Kurumsal sitede (GioWeb) görünsün mü">WEB</div><div style="text-align:center;">İŞLEM</div>
         </div>
         @foreach (var p in pageItems)
         {
@@ -102,6 +106,7 @@ else if (viewMode == "list")
                 <div class="gw-stock @(p.StokBakiye < 5 ? "low" : "ok")" style="text-align:right;">@p.StokBakiye.ToString("N0")</div>
                 <div style="text-align:center;"><button class="gw-toggle @(p.B2C ? "on" : "")" @onclick="() => ToggleB2C(p)"></button></div>
                 <div style="text-align:center;"><button class="gw-toggle @(p.Vitrinurun == 1 ? "on" : "")" @onclick="() => ToggleVitrin(p)"></button></div>
+                <div style="text-align:center;"><button class="gw-toggle ch-web @(p.ShowOnWeb ? "on" : "")" title="Kurumsal sitede göster" @onclick="() => ToggleShowOnWeb(p)"></button></div>
                 <div class="gw-actions" style="justify-content:center;">
                     <button class="gw-btn-edit" title="Düzenle" @onclick="() => Edit(p)"><span class="material-icons" style="font-size:16px;">edit</span></button>
                     <button class="gw-btn-del" title="Sil" @onclick="() => Delete(p)"><span class="material-icons" style="font-size:16px;">delete</span></button>
@@ -140,7 +145,10 @@ else
                         <span class="gw-stock @(p.StokBakiye < 5 ? "low" : "ok")">Stok: @p.StokBakiye.ToString("N0")</span>
                     </div>
                     <div class="gw-card-footer">
-                        <button class="gw-toggle @(p.B2C ? "on" : "")" @onclick="() => ToggleB2C(p)" title="B2C"></button>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <button class="gw-toggle @(p.B2C ? "on" : "")" @onclick="() => ToggleB2C(p)" title="Mağazada göster"></button>
+                            <button class="gw-toggle ch-web @(p.ShowOnWeb ? "on" : "")" @onclick="() => ToggleShowOnWeb(p)" title="Kurumsal sitede göster"></button>
+                        </div>
                         <div class="gw-actions">
                             <button class="gw-btn-edit" @onclick="() => Edit(p)"><span class="material-icons" style="font-size:14px;">edit</span></button>
                             <button class="gw-btn-del" @onclick="() => Delete(p)"><span class="material-icons" style="font-size:14px;">delete</span></button>
@@ -221,6 +229,9 @@ else
                         <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@editing.B2C" @onchange="@((ChangeEventArgs e) => editing.B2C = (bool)e.Value)" /> B2C'de Aktif</label>
                         <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@(editing.Vitrinurun == 1)" @onchange="@((ChangeEventArgs e) => editing.Vitrinurun = (bool)e.Value ? 1 : 0)" /> Vitrin'de Göster</label>
                         <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@editing.IsFeatured" @onchange="@((ChangeEventArgs e) => editing.IsFeatured = (bool)e.Value)" /> Öne Çıkan</label>
+                        @* Kanal bayrağı: `products` tablosu kurumsal site ile ortak. Açıldığında
+                           GioWeb'in okuduğu alanlar (NameTr, Slug, Price...) boşsa doldurulur. *@
+                        <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@editing.ShowOnWeb" @onchange="@((ChangeEventArgs e) => editing.ShowOnWeb = (bool)e.Value)" /> Kurumsal Sitede Göster</label>
                     </div>
                 }
 
@@ -504,6 +515,8 @@ else
             "inactive" => q.Where(p => !p.B2C),
             "featured" => q.Where(p => p.B2C && (p.IsFeatured || p.Vitrinurun == 1)),
             "lowstock" => q.Where(p => p.B2C && p.StokBakiye < 5),
+            "web" => q.Where(p => p.ShowOnWeb),
+            "noweb" => q.Where(p => !p.ShowOnWeb),
             _ => q
         };
         filtered = q.ToList();
@@ -519,6 +532,7 @@ else
             if (e == null) return;
             e.B2C = !e.B2C; e.mrecdate = DateTime.Now;
             await Db.SaveChangesAsync();
+            if (e.B2C) await SyncChannelFields(e, toWeb: false);
             p.B2C = e.B2C;
             StateHasChanged();
         }
@@ -546,6 +560,44 @@ else
             Console.WriteLine($"[ToggleVitrin] {inner.GetType().Name}: {inner.Message}");
             NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
         }
+    }
+
+    /// <summary>Ürünü kurumsal siteye (GioWeb) açar/kapatır.</summary>
+    private async Task ToggleShowOnWeb(Products p)
+    {
+        try
+        {
+            var e = await Db.Products.FindAsync(p.ID);
+            if (e == null) return;
+            e.ShowOnWeb = !e.ShowOnWeb; e.mrecdate = DateTime.Now;
+            await Db.SaveChangesAsync();
+            if (e.ShowOnWeb) await SyncChannelFields(e, toWeb: true);
+            p.ShowOnWeb = e.ShowOnWeb;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[ToggleShowOnWeb] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    /// <summary>
+    /// Bir kanala AÇILAN ürünün karşı taraftaki alanlarını doldurur. Bayrağı çevirmek
+    /// tek başına yetmez: GioWeb ürün adını NameTr'den, B2C stokAciklamasi'ndan okur;
+    /// eşleme olmadan ürün karşı sitede isimsiz ve slug'sız görünür.
+    ///
+    /// SaveChanges'tan SONRA çalışır ve entity yeniden okunur — eşleme ham SQL yazıyor,
+    /// takip edilen nesne bayat kalırsa sonraki kayıt onu geri yazardı.
+    /// </summary>
+    private async Task SyncChannelFields(Products e, bool toWeb)
+    {
+        if (e == null || e.ID <= 0) return;
+        var conn = Db.Database.GetDbConnection();
+        if (toWeb) GioAnaWeb.Core.Catalog.ChannelPublish.ProductToWeb(conn, e.ID);
+        else GioAnaWeb.Core.Catalog.ChannelPublish.ProductToB2C(conn, e.ID);
+        await Db.Entry(e).ReloadAsync();
     }
 
     private async Task LoadLookups()
@@ -678,6 +730,7 @@ else
                     entity.olcuBirimi1 = editing.olcuBirimi1;
                     entity.barkod1 = editing.barkod1;
                     entity.B2C = editing.B2C;
+                    entity.ShowOnWeb = editing.ShowOnWeb;
                     entity.Vitrinurun = editing.Vitrinurun;
                     entity.IsFeatured = editing.IsFeatured;
                     entity.resim = editing.resim;
@@ -689,6 +742,13 @@ else
                 }
             }
             await Db.SaveChangesAsync();
+            // Add sonrası SaveChanges ID'yi doldurur; ondan önce eşleme çalıştırılamaz.
+            var conn = Db.Database.GetDbConnection();
+            if (editing.B2C) GioAnaWeb.Core.Catalog.ChannelPublish.ProductToB2C(conn, editing.ID);
+            if (editing.ShowOnWeb) GioAnaWeb.Core.Catalog.ChannelPublish.ProductToWeb(conn, editing.ID);
+            // Eşleme ham SQL ile yazdı; takip edilen nesneler bayat. EF kimlik çözümlemesi
+            // yüzünden Load() eski değerleri döndürürdü, önce izleri temizliyoruz.
+            Db.ChangeTracker.Clear();
             dialogOpen = false;
             await Load();
             NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
@@ -699,15 +759,9 @@ else
         }
     }
 
-    private static string SlugifyName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return "";
-        var s = name.ToLowerInvariant()
-            .Replace("ç","c").Replace("ğ","g").Replace("ı","i").Replace("ö","o").Replace("ş","s").Replace("ü","u");
-        var sb = new System.Text.StringBuilder();
-        foreach (var ch in s) sb.Append(char.IsLetterOrDigit(ch) ? ch : '-');
-        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
-    }
+    // Kanal eşlemesi de Slug üretiyor; iki yerde farklı kural olursa aynı ürün
+    // iki sitede farklı adresle görünür. Tek tanım Core'da.
+    private static string SlugifyName(string name) => GioAnaWeb.Core.Catalog.ChannelPublish.Slugify(name);
 
     // ─── Variant inline yönetim (modal içinde) ──────────────────────────
     private void OpenAddVariant()
