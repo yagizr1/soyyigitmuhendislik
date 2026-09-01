@@ -1,0 +1,65 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+
+@*
+   Frues Products sayfası hero: sage green band + "Products" başlık + breadcrumb +
+   6 dairesel kategori ikonu (image circle crop + ad altta beyaz).
+*@
+
+<section class="frues-sage-hero">
+    <div class="pub-container">
+        <h1 class="frues-sage-title">Products</h1>
+        <div class="frues-sage-breadcrumb">
+            <a href="/">Home</a> <span>›</span> <span class="active">Products</span>
+        </div>
+        @if (Categories?.Any() == true)
+        {
+            <div class="frues-sage-circles">
+                @foreach (var c in Categories.Take(6))
+                {
+                    <a href="@($"/urunler?cat={c.Id}")" class="frues-sage-circle">
+                        <div class="frues-sage-circle-img">
+                            @if (!string.IsNullOrEmpty(c.ImageUrl))
+                            {
+                                <img src="@c.ImageUrl" alt="@L.GetLocalizedProperty(c, "Name")" />
+                            }
+                            else
+                            {
+                                <span style="font-size:2rem;color:#888;">📦</span>
+                            }
+                        </div>
+                        <span class="frues-sage-circle-name">@L.GetLocalizedProperty(c, "Name")</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<style>
+    .frues-sage-hero { background: linear-gradient(180deg, #7a9b6a 0%, #6b8e5a 100%); padding: 56px 0 36px; color: #fff; }
+    .frues-sage-title { font-size: 3rem; font-weight: 900; letter-spacing: -1px; text-align: center; margin: 0 0 12px; color: #fff; font-family: var(--font); }
+    .frues-sage-breadcrumb { text-align: center; font-size: 0.85rem; color: rgba(255,255,255,0.85); margin: 0 0 30px; }
+    .frues-sage-breadcrumb a { color: rgba(255,255,255,0.85); text-decoration: none; transition: color 0.2s; }
+    .frues-sage-breadcrumb a:hover { color: #fff; }
+    .frues-sage-breadcrumb .active { color: #fff; font-weight: 700; }
+    .frues-sage-breadcrumb span { margin: 0 6px; }
+    .frues-sage-circles { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+    .frues-sage-circle { display: flex; flex-direction: column; align-items: center; gap: 10px; text-decoration: none; color: #fff; transition: transform 0.25s; }
+    .frues-sage-circle:hover { transform: translateY(-4px); }
+    .frues-sage-circle-img { width: 90px; height: 90px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+    .frues-sage-circle-img img { width: 100%; height: 100%; object-fit: cover; }
+    .frues-sage-circle-name { font-size: 0.95rem; font-weight: 700; color: #fff; letter-spacing: 0.3px; }
+
+    @@media (max-width: 768px) {
+        .frues-sage-title { font-size: 2rem; }
+        .frues-sage-circles { gap: 16px; }
+        .frues-sage-circle-img { width: 68px; height: 68px; }
+        .frues-sage-circle-name { font-size: 0.78rem; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Category> Categories { get; set; } = new();
+}

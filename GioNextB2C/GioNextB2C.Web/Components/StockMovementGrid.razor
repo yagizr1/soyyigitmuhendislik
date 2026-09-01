@@ -1,0 +1,618 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .sm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .sm-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .sm-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .sm-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .sm-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .sm-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+    .sm-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .sm-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .sm-stat-ico.in { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .sm-stat-ico.out { background: linear-gradient(135deg, #ff5e62, #ff2d55); }
+    .sm-stat-ico.adj { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .sm-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .sm-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .sm-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .sm-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .sm-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .sm-toolbar-right { display: flex; gap: 8px; align-items: center; }
+
+    .sm-searchbar { background: #fff; border: 1px solid #ececec; border-radius: 14px; padding: 14px 16px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; flex-direction: column; gap: 10px; }
+    .sm-searchrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .sm-search-wrap { position: relative; flex: 1; min-width: 240px; }
+    .sm-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .sm-search-input { width: 100%; padding: 11px 16px 11px 42px; border-radius: 10px; border: 1.5px solid #e2e8f0; font-size: .92rem; box-sizing: border-box; transition: all .15s; }
+    .sm-search-input:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .sm-filter-sel { padding: 11px 14px; border-radius: 10px; border: 1.5px solid #e2e8f0; font-size: .88rem; background: #fff; cursor: pointer; min-width: 140px; }
+    .sm-filter-sel:focus { outline: none; border-color: #c0392b; }
+    .sm-clear-btn { background: none; border: none; cursor: pointer; color: #94a3b8; padding: 8px; border-radius: 8px; }
+    .sm-clear-btn:hover { background: #f1f5f9; color: #475569; }
+
+    .sm-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .sm-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .85rem; font-weight: 600; transition: all .15s; }
+    .sm-view-btn:hover { background: #f1f5f9; }
+    .sm-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .sm-view-btn .material-icons { font-size: 18px; }
+
+    .sm-btn { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .sm-btn:hover { transform: translateY(-1px); }
+    .sm-btn .material-icons { font-size: 18px; }
+
+    .sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .sm-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; padding: 16px 18px 14px 22px; position: relative; transition: all .2s; display: flex; flex-direction: column; gap: 8px; }
+    .sm-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .sm-card.in::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .sm-card.out::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+    .sm-card.adj::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .sm-card.ret::before { background: linear-gradient(180deg, #a18cd1, #fbc2eb); }
+    .sm-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+
+    .sm-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .sm-card-type { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .sm-card-type.in { background: #d4edda; color: #155724; }
+    .sm-card-type.out { background: #f8d7da; color: #721c24; }
+    .sm-card-type.adj { background: #fff3cd; color: #856404; }
+    .sm-card-type.ret { background: #e9d5ff; color: #5b21b6; }
+    .sm-card-id { font-size: .72rem; color: #999; font-family: 'Menlo', monospace; }
+
+    .sm-card-qty { font-size: 2.1rem; font-weight: 800; line-height: 1; margin: 4px 0; }
+    .sm-card-qty.pos { color: #28a745; }
+    .sm-card-qty.neg { color: #dc3545; }
+    .sm-card-prod { font-size: .82rem; color: #1a1d24; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+    .sm-card-meta { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px dashed #e0e0e0; font-size: .76rem; color: #888; }
+    .sm-card-note { background: #f9f9f9; padding: 7px 10px; border-radius: 6px; font-size: .78rem; color: #555; font-style: italic; }
+
+    .sm-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .sm-empty-ico { color: #d0d0d0; margin-bottom: 12px; }
+
+    .grid-container { padding: 0; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .qty-pos { color: #28a745; font-weight: 700; }
+    .qty-neg { color: #dc3545; font-weight: 700; }
+</style>
+
+<div class="sm-stats">
+    <div class="sm-stat">
+        <div class="sm-stat-ico total"><span class="material-icons">inventory_2</span></div>
+        <div>
+            <div class="sm-stat-lbl">Toplam Hareket</div>
+            <div class="sm-stat-val">@(items?.Count ?? 0)</div>
+        </div>
+    </div>
+    <div class="sm-stat">
+        <div class="sm-stat-ico in"><span class="material-icons">trending_up</span></div>
+        <div>
+            <div class="sm-stat-lbl">Giriş (+)</div>
+            <div class="sm-stat-val" style="color:#28a745;">@inCount</div>
+        </div>
+    </div>
+    <div class="sm-stat">
+        <div class="sm-stat-ico out"><span class="material-icons">trending_down</span></div>
+        <div>
+            <div class="sm-stat-lbl">Çıkış (-)</div>
+            <div class="sm-stat-val" style="color:#dc3545;">@outCount</div>
+        </div>
+    </div>
+    <div class="sm-stat">
+        <div class="sm-stat-ico adj"><span class="material-icons">tune</span></div>
+        <div>
+            <div class="sm-stat-lbl">Düzeltme</div>
+            <div class="sm-stat-val">@adjCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="sm-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">inventory</span> Stok Hareketleri</h3>
+    <div class="sm-toolbar-right">
+        <div class="sm-view-toggle">
+            <button class="sm-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"' title="Kart Görünümü"><span class="material-icons">grid_view</span> Kart</button>
+            <button class="sm-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"' title="Tablo Görünümü"><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+        <button class="sm-btn" @onclick="AdjustStock"><span class="material-icons">edit</span> Manuel Düzeltme</button>
+    </div>
+</div>
+
+<div class="sm-searchbar">
+    <div class="sm-searchrow">
+        <div class="sm-search-wrap">
+            <span class="material-icons">search</span>
+            <input class="sm-search-input" placeholder="🔍 Ürün ID, sipariş no veya not içeriği ara..." @bind="searchText" @bind:event="oninput" />
+        </div>
+        <select class="sm-filter-sel" @bind="typeFilter">
+            <option value="">📋 Tip: Tümü</option>
+            <option value="0">🛒 Alım</option>
+            <option value="1">💰 Satış</option>
+            <option value="2">⚙️ Düzeltme</option>
+            <option value="3">↩️ İade</option>
+        </select>
+        <select class="sm-filter-sel" @bind="dateFilter">
+            <option value="">📅 Tarih: Tümü</option>
+            <option value="today">Bugün</option>
+            <option value="week">Son 7 gün</option>
+            <option value="month">Son 30 gün</option>
+        </select>
+        <select class="sm-filter-sel" @bind="qtyFilter">
+            <option value="">↕️ Yön: Tümü</option>
+            <option value="pos">Sadece Giriş (+)</option>
+            <option value="neg">Sadece Çıkış (−)</option>
+        </select>
+        @if (!string.IsNullOrEmpty(searchText) || !string.IsNullOrEmpty(typeFilter) || !string.IsNullOrEmpty(dateFilter) || !string.IsNullOrEmpty(qtyFilter))
+        {
+            <button class="sm-clear-btn" title="Filtreleri temizle" @onclick="ClearFilters"><span class="material-icons">close</span></button>
+        }
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:#94a3b8;">
+        <span>@filteredItems.Count() / @(items?.Count ?? 0) hareket gösteriliyor</span>
+    </div>
+</div>
+
+@if (items == null || !filteredItems.Any())
+{
+    <div class="sm-empty">
+        <div class="sm-empty-ico"><span class="material-icons" style="font-size:4rem;">inventory_2</span></div>
+        <h4 style="color:#555;margin:0 0 6px;">Henüz stok hareketi yok</h4>
+        <p style="color:#999;margin:0;">İlk satış veya alımda otomatik olarak hareket oluşturulur.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="sm-grid">
+        @foreach (var m in filteredItems)
+        {
+            var typeCls = TypeClass(m.MovementType);
+            var isPos = m.Quantity >= 0;
+            <RadzenCard class="@($"sm-card {typeCls}")" Style="padding:16px 18px 14px 22px;">
+                <div class="sm-card-head">
+                    <span class="sm-card-type @typeCls">@TypeLabel(m.MovementType)</span>
+                    <span class="sm-card-id">#@m.MovementId</span>
+                </div>
+                <div class="sm-card-qty @(isPos ? "pos" : "neg")">@(isPos ? "+" : "")@m.Quantity.ToString("N2")</div>
+                <div class="sm-card-prod"><span class="material-icons" style="font-size:15px;color:#888;">shopping_bag</span> Ürün #@m.ProductId</div>
+                @if (!string.IsNullOrWhiteSpace(m.Note))
+                {
+                    <div class="sm-card-note">📝 @m.Note</div>
+                }
+                <div class="sm-card-meta">
+                    <span><span class="material-icons" style="font-size:13px;">schedule</span> @m.CreatedDate.ToString("dd.MM.yyyy HH:mm")</span>
+                    @if (m.OrderId.HasValue && m.OrderId > 0)
+                    {
+                        <span>📦 Sip #@m.OrderId</span>
+                    }
+                </div>
+                <div style="display:flex;gap:6px;justify-content:flex-end;padding-top:10px;border-top:1px dashed #f1f5f9;margin-top:4px;">
+                    <button type="button" class="gn-btn gn-btn-light" style="padding:6px 10px;font-size:.78rem;" title="Düzenle" @onclick="@(() => EditMovement(m))"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                    <button type="button" class="gn-btn" style="padding:6px 10px;font-size:.78rem;background:#fee2e2;color:#991b1b;" title="Sil" @onclick="@(() => DeleteMovement(m))"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@filteredItems" TItem="StockMovement" AllowPaging="true" PageSize="20" AllowSorting="true" Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="StockMovement" Property="MovementId" Title="ID" Width="60px" />
+                <RadzenDataGridColumn TItem="StockMovement" Title="Tarih" Width="140px">
+                    <Template Context="m">@m.CreatedDate.ToString("dd.MM.yyyy HH:mm")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StockMovement" Property="ProductId" Title="Ürün ID" Width="80px" />
+                <RadzenDataGridColumn TItem="StockMovement" Title="Tip" Width="120px">
+                    <Template Context="m">@TypeLabel(m.MovementType)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StockMovement" Title="Miktar" Width="100px" TextAlign="TextAlign.Right">
+                    <Template Context="m"><span class="@(m.Quantity >= 0 ? "qty-pos" : "qty-neg")">@(m.Quantity >= 0 ? "+" : "")@m.Quantity.ToString("N2")</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="StockMovement" Property="OrderId" Title="Sipariş #" Width="100px" />
+                <RadzenDataGridColumn TItem="StockMovement" Property="Note" Title="Not" />
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">edit_note</span> Manuel Stok Düzeltme</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div style="background:#fff8e1; border-left:3px solid #f39c12; padding:10px 12px; border-radius:4px; font-size:.82rem; margin-bottom:10px;">
+                    <strong>ℹ️ Bilgi:</strong> Düzeltme miktarı <strong>+</strong> ise stoğa eklenir, <strong>-</strong> ise düşülür. Hem <code>StockMovement</code> kaydı hem de <code>Products.StokBakiye</code> güncellenir.
+                </div>
+                <div>
+                    <label>Ürün *</label>
+                    <div style="display:flex;gap:8px;">
+                        <input @bind="adjProductIdInput" placeholder="Stok kodu yaz veya seç..." style="flex:1;" />
+                        <button type="button" class="gn-btn gn-btn-primary" style="flex:none;padding:8px 14px;" @onclick="OpenProductPicker"><span class="material-icons">search</span> Ürün Seç</button>
+                    </div>
+                </div>
+                @if (adjProduct != null)
+                {
+                    <div style="background:#e8f4fd; padding:10px 12px; border-radius:6px; font-size:.85rem;display:flex;align-items:center;gap:10px;">
+                        @if (!string.IsNullOrEmpty(adjProduct.resim))
+                        {
+                            <img src="@adjProduct.resim" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e0e7ef;" />
+                        }
+                        <div style="flex:1;">
+                            ✓ <strong>@adjProduct.stokKodu</strong> — @adjProduct.StokAciklamaB2C<br/>
+                            <small>Mevcut stok: <strong>@adjProduct.StokBakiye.ToString("N2")</strong></small>
+                        </div>
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(adjProductIdInput))
+                {
+                    <div style="background:#fef2f2; color:#991b1b; padding:8px 12px; border-radius:6px; font-size:.85rem;">⚠ Ürün bulunamadı.</div>
+                }
+                <div class="row2">
+                    <div><label>Düzeltme Miktarı (+/-) *</label><input type="number" step="0.01" @bind="adjQuantity" placeholder="örn: 10 veya -5" /></div>
+                    <div><label>Yeni Stok (öngörü)</label><input type="text" value="@((adjProduct != null ? (adjProduct.StokBakiye + adjQuantity).ToString("N2") : "—"))" disabled /></div>
+                </div>
+                <div><label>Açıklama / Sebep *</label><textarea @bind="adjNote" placeholder="örn: Sayım sonrası fark, hasar, hediyeler..."></textarea></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="ConfirmAdjust" disabled="@(adjProduct == null || adjQuantity == 0 || string.IsNullOrWhiteSpace(adjNote))"><span class="material-icons">save</span> Uygula</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteMoveConfirmOpen && deleteMoveTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteMoveConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Stok Hareketi Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteMoveConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;">
+                    <strong>#@deleteMoveTarget.MovementId</strong> — Ürün #@deleteMoveTarget.ProductId — <strong>@(deleteMoveTarget.Quantity >= 0 ? "+" : "")@deleteMoveTarget.Quantity.ToString("N2")</strong>
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Stok bakiyesi de bu miktar kadar geri düzeltilir.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteMoveConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDeleteMovement"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (pickerOpen)
+{
+    <div class="gn-modal-bd" style="z-index:1200;" @onclick="@(() => pickerOpen = false)">
+        <div class="gn-modal" style="max-width:780px;max-height:85vh;display:flex;flex-direction:column;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#eef2ff,#dbeafe);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#1e3a8a;"><span class="material-icons" style="color:#2563eb;">inventory_2</span> Ürün Seç</h5>
+                <button class="gn-modal-close" @onclick="@(() => pickerOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div style="padding:14px 20px;border-bottom:1px solid #f1f5f9;background:#f8fafc;display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" placeholder="🔍 Stok kodu, ürün adı, marka, model..." style="flex:1;min-width:240px;padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;font-size:.88rem;" @bind="pickerSearch" @bind:event="oninput" />
+                <select @bind="pickerStockFilter" style="padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;font-size:.85rem;">
+                    <option value="">Tüm Stok</option>
+                    <option value="instock">Stokta (≥1)</option>
+                    <option value="lowstock">Az Stok (1-5)</option>
+                    <option value="outofstock">Stokta Yok (0)</option>
+                </select>
+                <select @bind="pickerActiveFilter" style="padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;font-size:.85rem;">
+                    <option value="active">Sadece Aktif (B2C)</option>
+                    <option value="all">Tümü</option>
+                </select>
+            </div>
+            <div style="flex:1;overflow:auto;padding:0;">
+                @{
+                    var pickerResults = FilteredPickerProducts.Take(80).ToList();
+                }
+                @if (pickerResults.Count == 0)
+                {
+                    <div style="padding:40px 20px;text-align:center;color:#94a3b8;">
+                        <span class="material-icons" style="font-size:48px;color:#cbd5e1;">search_off</span>
+                        <p style="margin:10px 0 0;">Eşleşen ürün yok</p>
+                    </div>
+                }
+                else
+                {
+                    <table style="width:100%;border-collapse:collapse;font-size:.86rem;">
+                        <thead style="background:#f8fafc;position:sticky;top:0;z-index:1;">
+                            <tr style="border-bottom:1px solid #e2e8f0;">
+                                <th style="text-align:left;padding:10px 14px;font-weight:700;color:#475569;">Görsel</th>
+                                <th style="text-align:left;padding:10px 14px;font-weight:700;color:#475569;">Stok Kodu</th>
+                                <th style="text-align:left;padding:10px 14px;font-weight:700;color:#475569;">Ürün Adı</th>
+                                <th style="text-align:right;padding:10px 14px;font-weight:700;color:#475569;">Stok</th>
+                                <th style="text-align:right;padding:10px 14px;font-weight:700;color:#475569;">Fiyat</th>
+                                <th style="padding:10px 14px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in pickerResults)
+                            {
+                                <tr style="border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background .15s;" @onclick="@(() => PickProduct(p))" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+                                    <td style="padding:8px 14px;">
+                                        @if (!string.IsNullOrEmpty(p.resim))
+                                        {
+                                            <img src="@p.resim" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid #e0e7ef;" />
+                                        }
+                                        else
+                                        {
+                                            <div style="width:36px;height:36px;background:#f1f5f9;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><span class="material-icons" style="font-size:18px;">image</span></div>
+                                        }
+                                    </td>
+                                    <td style="padding:8px 14px;font-family:monospace;font-weight:700;color:#0f172a;">@p.stokKodu</td>
+                                    <td style="padding:8px 14px;color:#334155;">@p.StokAciklamaB2C</td>
+                                    <td style="padding:8px 14px;text-align:right;font-weight:600;color:@(p.StokBakiye <= 0 ? "#dc2626" : p.StokBakiye < 5 ? "#f59e0b" : "#16a34a");">@p.StokBakiye.ToString("N2")</td>
+                                    <td style="padding:8px 14px;text-align:right;color:#475569;">₺@p.B2Csatisfiyati.ToString("N2")</td>
+                                    <td style="padding:8px 14px;text-align:center;">
+                                        <button type="button" class="gn-btn gn-btn-primary" style="padding:5px 10px;font-size:.75rem;"><span class="material-icons" style="font-size:14px;">check</span> Seç</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+            <div style="padding:10px 20px;border-top:1px solid #f1f5f9;background:#f8fafc;color:#64748b;font-size:.78rem;">
+                Toplam @FilteredPickerProducts.Count() sonuç · ilk 80 gösteriliyor · arama ile daralt
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<StockMovement> items;
+    private string viewMode = "card";
+    private bool dialogOpen = false;
+    private string adjProductIdInput;
+    private GioNextB2C.Db.Entities.Concrete.Products adjProduct;
+    private decimal adjQuantity = 0;
+    private string adjNote;
+
+    // Stok hareketi düzenleme + silme
+    private StockMovement deleteMoveTarget;
+    private bool deleteMoveConfirmOpen = false;
+    private void DeleteMovement(StockMovement m) { deleteMoveTarget = m; deleteMoveConfirmOpen = true; }
+    private async Task ConfirmDeleteMovement()
+    {
+        var m = deleteMoveTarget;
+        deleteMoveConfirmOpen = false;
+        if (m == null) return;
+        try
+        {
+            var ent = await Db.StockMovement.FindAsync(m.MovementId);
+            if (ent == null) return;
+            // Stok bakiyesini geri al
+            var prod = await Db.Products.FindAsync(ent.ProductId);
+            if (prod != null) { prod.StokBakiye -= ent.Quantity; prod.mrecdate = DateTime.Now; }
+            Db.StockMovement.Remove(ent);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"#{m.MovementId} hareketi silindi, stok bakiyesi düzeltildi.");
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    private void EditMovement(StockMovement m)
+    {
+        dialogOpen = true;
+        editingMovementId = m.MovementId;
+        adjProduct = Db.Products.AsNoTracking().FirstOrDefault(p => p.ID == m.ProductId);
+        adjProductIdInput = adjProduct?.stokKodu ?? m.ProductId.ToString();
+        _lastIdLookup = adjProductIdInput;
+        adjQuantity = m.Quantity;
+        adjNote = m.Note;
+        StateHasChanged();
+    }
+    private int? editingMovementId;
+
+    // Ürün Seç popup state
+    private bool pickerOpen = false;
+    private string pickerSearch = "";
+    private string pickerStockFilter = "";
+    private string pickerActiveFilter = "active";
+    private List<GioNextB2C.Db.Entities.Concrete.Products> pickerAllProducts;
+
+    private void OpenProductPicker()
+    {
+        if (pickerAllProducts == null)
+        {
+            pickerAllProducts = Db.Products.AsNoTracking()
+                .OrderBy(p => p.stokKodu)
+                .Take(2000)
+                .ToList();
+        }
+        pickerSearch = "";
+        pickerStockFilter = "";
+        pickerActiveFilter = "active";
+        pickerOpen = true;
+        StateHasChanged();
+    }
+
+    private void PickProduct(GioNextB2C.Db.Entities.Concrete.Products p)
+    {
+        adjProduct = p;
+        adjProductIdInput = p.stokKodu;
+        _lastIdLookup = adjProductIdInput;
+        pickerOpen = false;
+        StateHasChanged();
+    }
+
+    private IEnumerable<GioNextB2C.Db.Entities.Concrete.Products> FilteredPickerProducts
+    {
+        get
+        {
+            if (pickerAllProducts == null) return Enumerable.Empty<GioNextB2C.Db.Entities.Concrete.Products>();
+            IEnumerable<GioNextB2C.Db.Entities.Concrete.Products> q = pickerAllProducts;
+            if (pickerActiveFilter == "active") q = q.Where(p => p.B2C);
+            if (pickerStockFilter == "instock") q = q.Where(p => p.StokBakiye > 0);
+            else if (pickerStockFilter == "lowstock") q = q.Where(p => p.StokBakiye > 0 && p.StokBakiye < 5);
+            else if (pickerStockFilter == "outofstock") q = q.Where(p => p.StokBakiye <= 0);
+            if (!string.IsNullOrWhiteSpace(pickerSearch))
+            {
+                var s = pickerSearch.Trim();
+                q = q.Where(p =>
+                    (p.stokKodu ?? "").Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                    (p.StokAciklamaB2C ?? "").Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                    (p.stokAciklamasi ?? "").Contains(s, StringComparison.OrdinalIgnoreCase));
+            }
+            return q;
+        }
+    }
+
+    private int inCount, outCount, adjCount;
+
+    private string searchText = "";
+    private string typeFilter = "";
+    private string dateFilter = "";
+    private string qtyFilter = "";
+
+    private IEnumerable<StockMovement> filteredItems
+    {
+        get
+        {
+            if (items == null) return Enumerable.Empty<StockMovement>();
+            var q = items.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                var s = searchText.ToLowerInvariant();
+                q = q.Where(m =>
+                    m.ProductId.ToString().Contains(s) ||
+                    (m.OrderId?.ToString() ?? "").Contains(s) ||
+                    (m.Note ?? "").ToLowerInvariant().Contains(s) ||
+                    m.MovementId.ToString().Contains(s));
+            }
+            if (!string.IsNullOrEmpty(typeFilter) && int.TryParse(typeFilter, out var tf))
+                q = q.Where(m => m.MovementType == tf);
+            if (dateFilter == "today") q = q.Where(m => m.CreatedDate.Date == DateTime.Today);
+            else if (dateFilter == "week") q = q.Where(m => m.CreatedDate >= DateTime.Today.AddDays(-7));
+            else if (dateFilter == "month") q = q.Where(m => m.CreatedDate >= DateTime.Today.AddDays(-30));
+            if (qtyFilter == "pos") q = q.Where(m => m.Quantity >= 0);
+            else if (qtyFilter == "neg") q = q.Where(m => m.Quantity < 0);
+            return q;
+        }
+    }
+
+    private void ClearFilters()
+    {
+        searchText = "";
+        typeFilter = "";
+        dateFilter = "";
+        qtyFilter = "";
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        items = await Task.Run(() => Db.StockMovement.OrderByDescending(s => s.CreatedDate).Take(500).ToList());
+        inCount = items.Count(m => m.MovementType == 0);
+        outCount = items.Count(m => m.MovementType == 1);
+        adjCount = items.Count(m => m.MovementType == 2);
+        StateHasChanged();
+    }
+
+    private string TypeClass(int t) => t switch
+    {
+        0 => "in", 1 => "out", 2 => "adj", 3 => "ret", _ => "adj"
+    };
+
+    private string TypeLabel(int t) => t switch
+    {
+        0 => "🛒 Alım", 1 => "💰 Satış", 2 => "⚙️ Düzeltme", 3 => "↩️ İade", _ => "?"
+    };
+
+    private void AdjustStock()
+    {
+        adjProductIdInput = ""; adjProduct = null; adjQuantity = 0; adjNote = "";
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void CloseDialog() => dialogOpen = false;
+
+    private string _lastIdLookup;
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (adjProductIdInput != _lastIdLookup)
+        {
+            _lastIdLookup = adjProductIdInput;
+            if (string.IsNullOrWhiteSpace(adjProductIdInput)) { adjProduct = null; }
+            else
+            {
+                if (int.TryParse(adjProductIdInput, out var pid))
+                    adjProduct = Db.Products.AsNoTracking().FirstOrDefault(p => p.ID == pid);
+                if (adjProduct == null)
+                    adjProduct = Db.Products.AsNoTracking().FirstOrDefault(p => p.stokKodu == adjProductIdInput);
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConfirmAdjust()
+    {
+        if (adjProduct == null || adjQuantity == 0 || string.IsNullOrWhiteSpace(adjNote))
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Ürün, miktar ve açıklama zorunlu.", Duration = 2500 });
+            return;
+        }
+        try
+        {
+            var prod = await Db.Products.FindAsync(adjProduct.ID);
+
+            if (editingMovementId.HasValue)
+            {
+                // Mevcut hareketi düzenle — eski miktarı geri al, yeniyi uygula
+                var existing = await Db.StockMovement.FindAsync(editingMovementId.Value);
+                if (existing != null)
+                {
+                    if (prod != null) prod.StokBakiye -= existing.Quantity;
+                    existing.ProductId = adjProduct.ID;
+                    existing.Quantity = adjQuantity;
+                    existing.Note = adjNote;
+                    if (prod != null) prod.StokBakiye += adjQuantity;
+                }
+            }
+            else
+            {
+                var mv = new StockMovement
+                {
+                    ProductId = adjProduct.ID,
+                    Quantity = adjQuantity,
+                    MovementType = 2,
+                    Note = adjNote,
+                    CreatedDate = DateTime.Now
+                };
+                Db.StockMovement.Add(mv);
+                if (prod != null) prod.StokBakiye += adjQuantity;
+            }
+            if (prod != null) prod.mrecdate = DateTime.Now;
+
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            editingMovementId = null;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Detail = $"{adjProduct.stokKodu}: {adjQuantity:+0.##;-0.##} → yeni stok {prod?.StokBakiye.ToString("N2")}", Duration = 4000 });
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
+        }
+    }
+}

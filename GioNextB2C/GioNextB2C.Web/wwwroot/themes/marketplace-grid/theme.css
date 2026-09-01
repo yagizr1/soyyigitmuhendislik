@@ -1,0 +1,50 @@
+/* Marketplace Grid — Trendyol/Amazon yoğun grid, sarı/turuncu CTA, hızlı bilgi */
+:root {
+  --primary: #ff9900;
+  --secondary: #232f3e;
+  --accent: #f3a847;
+  --text: #0f1111;
+  --bg: #ffffff;
+  --bg-alt: #f4f4f4;
+  --muted: #565959;
+  --border: #d5d9d9;
+  --radius: 4px;
+  --container: 1500px;
+  --font-sans: 'Amazon Ember', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+body { font-family: var(--font-sans); background: var(--bg-alt); color: var(--text); font-size: 14px; }
+
+a { color: #007185; }
+a:hover { color: #c45500; text-decoration: underline; }
+
+.btn-primary, .btn--primary {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--text) !important;
+  border-radius: var(--radius) !important;
+  padding: 8px 16px !important;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 2px 5px rgba(213,217,217,.5);
+}
+.btn-primary:hover { background: #f0a040 !important; }
+
+.product-card {
+  background: #fff !important;
+  border-radius: var(--radius) !important;
+  padding: 12px;
+  box-shadow: none !important;
+  border: 1px solid transparent;
+}
+.product-card:hover { border-color: var(--primary); }
+.product-name { font-size: 14px; font-weight: 400; line-height: 1.3; color: #0066c0 !important; }
+.product-name:hover { color: #c45500 !important; }
+.product-price { color: #b12704 !important; font-size: 1.4rem; font-weight: 400; }
+
+.site-header { background: var(--secondary) !important; }
+.site-header, .site-header a, .navbar a { color: #fff !important; }
+
+.section-title { font-size: 18px; font-weight: 700; padding: 12px 16px; background: #fff; border-radius: var(--radius); }
+
+footer { background: var(--secondary) !important; color: #fff !important; }

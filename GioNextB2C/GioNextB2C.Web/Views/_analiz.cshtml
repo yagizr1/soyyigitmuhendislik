@@ -1,0 +1,255 @@
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContext
+@{
+    var path = HttpContext?.HttpContext?.Request?.Path.Value?.ToLower() ?? "/analiz";
+    string Active(string href) => path == href.ToLower() ? "active" : "";
+    var userName = HttpContext?.HttpContext?.Session?.GetString("UserName") ?? "Sistem Yöneticisi";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewBag.Title - GioNextB2C Analiz</title>
+    <base href="/" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="/_content/Radzen.Blazor/css/material-base.css" />
+    <style>
+        * { box-sizing: border-box; }
+        body, html { margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #1a1d24; min-height: 100vh; }
+
+        .ana-shell { display: block; padding-left: 260px; min-height: 100vh; transition: padding-left .25s; }
+        .ana-shell.collapsed { padding-left: 72px; }
+        .ana-sidebar { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); color: #e2e8f0; padding: 0; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; width: 260px; overflow-y: auto; overflow-x: visible; box-shadow: 2px 0 20px rgba(0,0,0,.15); z-index: 150; transition: width .25s; }
+        .ana-shell.collapsed .ana-sidebar { width: 72px; }
+        .ana-sidebar-brand { padding: 22px 24px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; transition: padding .2s; }
+        .ana-shell.collapsed .ana-sidebar-brand { padding: 16px 8px; justify-content: center; }
+        .ana-shell.collapsed .ana-sidebar-brand .brand-text { display: none; }
+        .ana-shell.collapsed .ana-back-btn { padding: 10px 0; justify-content: center; margin: 14px 8px 18px; }
+        .ana-shell.collapsed .ana-back-btn .back-text { display: none; }
+        .ana-shell.collapsed .ana-nav { padding: 0 8px 24px; }
+        .ana-shell.collapsed .ana-nav-item { padding: 12px 0; justify-content: center; }
+        .ana-shell.collapsed .ana-nav-item .nav-text, .ana-shell.collapsed .ana-nav-item .ana-nav-badge { display: none; }
+        .ana-shell.collapsed .ana-sidebar-foot { display: none; }
+
+        /* Yuvarlak toggle buton (admin paneliyle aynı pattern) */
+        .ana-edge-toggle {
+            position: fixed; top: 38px; left: 246px; width: 30px; height: 30px;
+            border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff; border: 3px solid #fff; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; z-index: 200;
+            box-shadow: 0 4px 14px rgba(102,126,234,.45); transition: all .25s;
+        }
+        .ana-shell.collapsed .ana-edge-toggle { left: 58px; }
+        .ana-edge-toggle:hover { transform: scale(1.12); box-shadow: 0 6px 20px rgba(102,126,234,.6); }
+        .ana-edge-toggle .material-icons { font-size: 18px; transition: transform .25s; }
+        .ana-shell.collapsed .ana-edge-toggle .material-icons { transform: rotate(180deg); }
+        @@media (max-width: 900px) { .ana-edge-toggle { display: none; } }
+
+        /* Mobil hamburger */
+        .ana-mobile-toggle { display: none; background: transparent; border: none; padding: 8px; cursor: pointer; color: #475569; }
+        .ana-mobile-toggle .material-icons { font-size: 26px; }
+        @@media (max-width: 900px) {
+            .ana-mobile-toggle { display: inline-flex; }
+            .ana-shell, .ana-shell.collapsed { padding-left: 0 !important; }
+            .ana-sidebar {
+                position: fixed !important;
+                top: 0 !important; left: 0 !important; bottom: 0 !important;
+                width: 280px !important;
+                transform: translateX(-100%);
+                transition: transform .25s;
+                z-index: 1000;
+            }
+            .ana-shell.mobile-open .ana-sidebar { transform: translateX(0); box-shadow: 0 0 40px rgba(0,0,0,.5); }
+            .ana-shell.mobile-open::before { content: ''; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 999; backdrop-filter: blur(2px); }
+            .ana-main { min-height: 100vh; }
+        }
+        .ana-sidebar-brand .logo-circle { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .ana-sidebar-brand .brand-name { font-size: 1.05rem; font-weight: 800; }
+        .ana-sidebar-brand .brand-sub { font-size: .68rem; color: #94a3b8; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; }
+
+        .ana-back-btn { margin: 14px 16px 18px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.06); color: #cbd5e1; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .85rem; transition: all .15s; border: 1px solid rgba(255,255,255,.08); }
+        .ana-back-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+
+        .ana-nav { padding: 0 12px 24px; display: flex; flex-direction: column; gap: 6px; }
+        .ana-nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; color: #cbd5e1; text-decoration: none; font-weight: 600; font-size: .9rem; transition: all .2s; position: relative; overflow: hidden; }
+        .ana-nav-item .material-icons { font-size: 22px; color: #94a3b8; }
+        .ana-nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+        .ana-nav-item:hover .material-icons { color: #fff; }
+        .ana-nav-item.active { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; box-shadow: 0 4px 14px rgba(102,126,234,.35); }
+        .ana-nav-item.active .material-icons { color: #fff; }
+        .ana-nav-item .ana-nav-badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.15); font-size: .7rem; font-weight: 700; }
+
+        .ana-sidebar-foot { margin-top: auto; padding: 16px 20px; border-top: 1px solid rgba(255,255,255,.08); font-size: .76rem; color: #64748b; }
+
+        .ana-main { display: flex; flex-direction: column; min-height: 100vh; background: #f1f5f9; }
+        .ana-topbar { background: #fff; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,.04); position: sticky; top: 0; z-index: 50; }
+        .ana-topbar h1 { margin: 0; font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .ana-topbar h1 .material-icons { color: #667eea; }
+        .ana-topbar-right { display: flex; align-items: center; gap: 10px; }
+        .ana-user-chip { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: linear-gradient(135deg, #f1f5f9, #e2e8f0); font-weight: 600; font-size: .85rem; }
+        .ana-user-chip .material-icons { color: #667eea; font-size: 18px; }
+
+        .ana-canvas { padding: 32px; max-width: 1600px; width: 100%; margin: 0 auto; flex: 1; }
+
+        a { color: inherit; }
+        @@media (max-width: 900px) {
+            .ana-shell { grid-template-columns: 1fr; }
+            .ana-sidebar { position: relative; height: auto; }
+        }
+    </style>
+    @RenderSection("Head", required: false)
+</head>
+<body>
+<div class="ana-shell" id="anaShell">
+    <button type="button" class="ana-edge-toggle" onclick="window.__toggleAnaSidebar()" title="Menüyü daralt/genişlet">
+        <span class="material-icons">chevron_left</span>
+    </button>
+    <aside class="ana-sidebar">
+        <div class="ana-sidebar-brand">
+            <div class="logo-circle">📊</div>
+            <div class="brand-text">
+                <div class="brand-name">GioNext Analiz</div>
+                <div class="brand-sub">BI · Raporlama · AI</div>
+            </div>
+        </div>
+
+        <a href="/admin/index" class="ana-back-btn">
+            <span class="material-icons" style="font-size:18px;">arrow_back</span>
+            <span class="back-text">Admin Panele Dön</span>
+        </a>
+
+        <nav class="ana-nav">
+            <a href="/analiz" class="ana-nav-item @Active("/analiz")"><span class="material-icons">dashboard</span> <span class="nav-text">Genel Bakış</span></a>
+            <a href="/analiz/insights" class="ana-nav-item @Active("/analiz/insights")"><span class="material-icons">insights</span> <span class="nav-text">İş Zekası</span></a>
+            <a href="/analiz/map" class="ana-nav-item @Active("/analiz/map")"><span class="material-icons">map</span> <span class="nav-text">Türkiye Haritası</span></a>
+            <a href="/analiz/targets" class="ana-nav-item @Active("/analiz/targets")"><span class="material-icons">flag</span> <span class="nav-text">Hedef Analiz</span></a>
+            <a href="/analiz/ai-coach" class="ana-nav-item @Active("/analiz/ai-coach")"><span class="material-icons">psychology</span> <span class="nav-text">AI Koç</span> <span class="ana-nav-badge">YENİ</span></a>
+        </nav>
+
+        <div class="ana-sidebar-foot">
+            v1.0 · @DateTime.Now.Year<br />
+            Powered by Groq + OpenAI
+        </div>
+    </aside>
+
+    <main class="ana-main">
+        <div class="ana-topbar">
+            <button type="button" class="ana-mobile-toggle" onclick="window.__toggleAnaMobile && window.__toggleAnaMobile()" title="Menü">
+                <span class="material-icons">menu</span>
+            </button>
+            <h1><span class="material-icons">@ViewBag.Icon</span> @ViewBag.Title</h1>
+            <div class="ana-topbar-right">
+                <button onclick="gioOpenPdf()" type="button" title="Tüm analizi PDF olarak indir" style="padding:8px 14px;border-radius:10px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-weight:700;font-size:.85rem;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 10px rgba(22,163,74,.3);">
+                    <span class="material-icons" style="font-size:16px;">picture_as_pdf</span> PDF Al
+                </button>
+                <div class="ana-user-chip"><span class="material-icons">person</span> @userName</div>
+                <a href="/Account/AdminLogout" style="padding:8px 14px;border-radius:10px;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;font-weight:700;font-size:.85rem;text-decoration:none;display:inline-flex;align-items:center;gap:6px;"><span class="material-icons" style="font-size:16px;">logout</span> ÇIKIŞ</a>
+            </div>
+        </div>
+        <div class="ana-canvas">
+            @RenderBody()
+        </div>
+    </main>
+</div>
+
+<!-- PDF Önizleme Modal — NatraAtik tarzı overlay + iframe -->
+<div id="gioPdfOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.78);backdrop-filter:blur(4px);z-index:99998;align-items:center;justify-content:center;padding:24px;">
+    <div id="gioPdfModal" style="background:#fff;border-radius:16px;width:100%;max-width:1100px;height:92vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.4);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;">
+            <div style="display:flex;align-items:center;gap:10px;font-weight:800;font-size:1rem;">
+                <span class="material-icons">picture_as_pdf</span>
+                <span>GioNext Analiz Raporu — PDF Önizleme</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+                <a id="gioPdfOpenTab" href="#" target="_blank" title="Yeni sekmede aç" style="width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.18);border:none;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">
+                    <span class="material-icons" style="font-size:18px;">open_in_new</span>
+                </a>
+                <a id="gioPdfDownload" href="#" download="gionext-analiz.pdf" title="İndir" style="width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.18);border:none;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">
+                    <span class="material-icons" style="font-size:18px;">download</span>
+                </a>
+                <button onclick="gioClosePdf()" title="Kapat" style="width:38px;height:38px;border-radius:10px;background:rgba(220,38,38,.85);border:none;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+                    <span class="material-icons" style="font-size:18px;">close</span>
+                </button>
+            </div>
+        </div>
+        <div id="gioPdfLoading" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f1f5f9;gap:14px;">
+            <div style="width:48px;height:48px;border:4px solid #e2e8f0;border-top-color:#667eea;border-radius:50%;animation:gioSpin 1s linear infinite;"></div>
+            <div style="color:#475569;font-weight:600;">PDF hazırlanıyor — KPI, RFM, hedef ve AI yorumu derleniyor...</div>
+        </div>
+        <iframe id="gioPdfFrame" src="about:blank" style="display:none;flex:1;border:none;background:#525659;"></iframe>
+    </div>
+</div>
+<style>
+    @@keyframes gioSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    #gioPdfOverlay.open { display: flex !important; }
+    body.gio-pdf-open { overflow: hidden; }
+</style>
+<script>
+    (function(){
+        var LS = 'gn_ana_sidebar_collapsed';
+        var shell = document.getElementById('anaShell');
+        if (shell && localStorage.getItem(LS) === '1') shell.classList.add('collapsed');
+        window.__toggleAnaSidebar = function(){
+            if (!shell) return;
+            var c = shell.classList.toggle('collapsed');
+            try { localStorage.setItem(LS, c ? '1' : '0'); } catch(e){}
+        };
+        window.__toggleAnaMobile = function(){
+            if (!shell) return;
+            shell.classList.toggle('mobile-open');
+        };
+        // Mobil sidebar dışına tıklayınca kapat
+        document.addEventListener('click', function(e){
+            if (!shell || !shell.classList.contains('mobile-open')) return;
+            if (e.target.closest('.ana-sidebar') || e.target.closest('.ana-mobile-toggle')) return;
+            shell.classList.remove('mobile-open');
+        });
+    })();
+    function gioOpenPdf() {
+        const d = new Date();
+        const url = `/analiz/api/export-pdf?year=${d.getFullYear()}&month=${d.getMonth() + 1}&ai=true&t=${Date.now()}`;
+        const overlay = document.getElementById('gioPdfOverlay');
+        const frame = document.getElementById('gioPdfFrame');
+        const loading = document.getElementById('gioPdfLoading');
+        const openTab = document.getElementById('gioPdfOpenTab');
+        const dl = document.getElementById('gioPdfDownload');
+        openTab.href = url;
+        dl.href = url;
+        dl.download = `gionext-analiz-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}.pdf`;
+        frame.style.display = 'none';
+        loading.style.display = 'flex';
+        frame.src = url;
+        frame.onload = function () {
+            loading.style.display = 'none';
+            frame.style.display = 'block';
+        };
+        overlay.classList.add('open');
+        document.body.classList.add('gio-pdf-open');
+    }
+    function gioClosePdf() {
+        const overlay = document.getElementById('gioPdfOverlay');
+        const frame = document.getElementById('gioPdfFrame');
+        overlay.classList.remove('open');
+        document.body.classList.remove('gio-pdf-open');
+        frame.src = 'about:blank';
+        document.getElementById('gioPdfFrame').style.display = 'none';
+        document.getElementById('gioPdfLoading').style.display = 'flex';
+    }
+    // ESC ile kapat + overlay tıklamasında kapat
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') gioClosePdf();
+    });
+    document.getElementById('gioPdfOverlay').addEventListener('click', function (e) {
+        if (e.target.id === 'gioPdfOverlay') gioClosePdf();
+    });
+</script>
+<script src="/_framework/blazor.server.js"></script>
+<script src="/js/modern-alert.js"></script>
+<script src="/js/admin-tooltip.js"></script>
+<script src="/js/flag-emoji.js"></script>
+@RenderSection("Scripts", required: false)
+</body>
+</html>

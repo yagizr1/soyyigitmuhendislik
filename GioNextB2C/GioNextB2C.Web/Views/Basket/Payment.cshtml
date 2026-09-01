@@ -1,0 +1,54 @@
+@using Microsoft.AspNetCore.Http
+@using Iyzipay
+@using Iyzipay.Model
+@using Iyzipay.Request
+@using NUnit.Framework;
+@model GioNextB2C.Web.Models.CartSummaryViewModel
+<div class="checkout block" style="padding-top:50px;">
+    <div class="pub-container">
+        <div class="fx-steps">
+            <div class="fx-steps__item is-done"><span class="fx-steps__num">&#10003;</span> Sepet</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item is-done"><span class="fx-steps__num">&#10003;</span> Adres</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item is-active"><span class="fx-steps__num">3</span> Ödeme</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item"><span class="fx-steps__num">4</span> Onay</div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-2"></div>
+            <div class="col-md-8" style="margin-top:40px">
+                @if (@ViewBag.error != null)
+                {
+                    <div class="alert alert-danger mb-3">
+                        <strong>Hata:</strong> @ViewBag.error
+                        <br />
+                        <a href="/cart" class="btn btn-primary mt-2">Sepete Dön</a>
+                    </div>
+                }
+                else if (ViewBag.iyzico != null && !string.IsNullOrEmpty(ViewBag.iyzico.ToString()))
+                {
+                    <h3 class="mb-3">Ödeme Bilgileri</h3>
+                    <div id="iyzipay-checkout-form" class="responsive"></div>
+                }
+                else
+                {
+                    <div class="alert alert-warning mb-3">
+                        <strong>Uyarı:</strong> Ödeme formu yüklenemedi. Lütfen sayfayı yenileyin veya sepetinizi kontrol edin.
+                        <br />
+                        <a href="/cart" class="btn btn-primary mt-2">Sepete Dön</a>
+                    </div>
+                }
+            </div>
+            <div class="col-md-2"></div>
+        </div>
+    </div>
+</div>
+
+@if (ViewBag.iyzico != null && !string.IsNullOrEmpty(ViewBag.iyzico.ToString()))
+{
+    @Html.Raw(ViewBag.iyzico)
+}
+
+

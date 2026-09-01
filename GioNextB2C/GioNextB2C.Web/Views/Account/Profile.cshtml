@@ -1,0 +1,219 @@
+@using Microsoft.AspNetCore.Http
+@model GioNextB2C.Web.Models.CartSummaryViewModel
+@{
+    var user = Model.UserList.FirstOrDefault();
+    var userId = Context.Session.GetString("userid");
+    string userInitials = "U";
+    if (user != null && !string.IsNullOrEmpty(user.UserName))
+    {
+        var parts = user.UserName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        userInitials = parts.Length >= 2 ? $"{parts[0][0]}{parts[1][0]}".ToUpper() : user.UserName.Substring(0, Math.Min(2, user.UserName.Length)).ToUpper();
+    }
+}
+
+<style>
+    .gn-acc { padding: 32px 0 80px; background: #f7f8fa; min-height: 60vh; }
+
+    .gn-sidenav {
+        background: var(--surface); border-radius: 14px; padding: 22px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.05);
+        position: sticky; top: 90px;
+    }
+    .gn-sidenav h4 {
+        font-size: 12px !important; font-weight: 700 !important;
+        color: #6b7280 !important; text-transform: uppercase; letter-spacing: .8px;
+        margin: 0 0 14px !important; padding-bottom: 12px; border-bottom: 1px solid #f0f1f3;
+    }
+    .gn-sidenav ul { list-style: none; padding: 0; margin: 0; }
+    .gn-sidenav li a {
+        display: flex; align-items: center; gap: 10px;
+        padding: 11px 14px; border-radius: 10px;
+        color: var(--theme-text); text-decoration: none !important;
+        font-size: 14px; font-weight: 500;
+        transition: all .15s ease; margin-bottom: 4px;
+    }
+    .gn-sidenav li a i { width: 18px; text-align: center; color: #9ca3af; }
+    .gn-sidenav li a:hover {
+        background: color-mix(in srgb, var(--theme-primary) 8%, transparent);
+        color: var(--theme-primary);
+    }
+    .gn-sidenav li a:hover i { color: var(--theme-primary); }
+    .gn-sidenav li.active a {
+        background: var(--theme-primary);
+        color: #fff;
+        box-shadow: 0 6px 14px color-mix(in srgb, var(--theme-primary) 30%, transparent);
+    }
+    .gn-sidenav li.active a i { color: #fff; }
+    .gn-sidenav__divider { height: 1px; background: #f0f1f3; margin: 12px 0; list-style: none; }
+
+    .gn-form-card {
+        background: var(--surface); border-radius: 14px; padding: 28px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.05);
+        border-top: 4px solid var(--theme-primary);
+    }
+    .gn-form-card__header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #f0f1f3; }
+    .gn-avatar-md {
+        width: 56px; height: 56px; border-radius: 50%;
+        background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
+        color: #fff; font-weight: 700; font-size: 20px;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+    .gn-form-card__title { margin: 0; font-size: 20px; font-weight: 800; color: var(--theme-text); }
+    .gn-form-card__subtitle { margin: 2px 0 0; font-size: 13px; color: #6b7280; }
+
+    .gn-field { margin-bottom: 18px; }
+    .gn-field label {
+        display: block; font-size: 12.5px; font-weight: 600;
+        color: #4b5563; margin-bottom: 6px;
+        text-transform: uppercase; letter-spacing: .4px;
+    }
+    .gn-field .form-control,
+    .gn-field input[type="text"],
+    .gn-field input[type="email"],
+    .gn-field input[type="tel"],
+    .gn-field textarea {
+        width: 100%; height: 44px;
+        background: #f7f8fa !important;
+        border: 1px solid #e3e6ea !important;
+        border-radius: 10px !important;
+        padding: 0 14px !important;
+        font-size: 14px !important;
+        color: var(--theme-text) !important;
+        transition: all .15s ease;
+        box-shadow: none !important;
+    }
+    .gn-field textarea { height: 96px; padding: 12px 14px !important; resize: vertical; }
+    .gn-field .form-control:focus,
+    .gn-field input:focus,
+    .gn-field textarea:focus {
+        background: var(--surface) !important;
+        border-color: var(--theme-primary) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent) !important;
+        outline: none !important;
+    }
+    .gn-field-icon {
+        position: relative;
+    }
+    .gn-field-icon .form-control { padding-left: 42px !important; }
+    .gn-field-icon::before {
+        content: ""; position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+        width: 16px; height: 16px; color: #9ca3af; opacity: .8;
+    }
+
+    .gn-form-actions {
+        display: flex; gap: 10px; justify-content: flex-end;
+        padding-top: 18px; border-top: 1px solid #f0f1f3; margin-top: 8px;
+    }
+    .gn-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 11px 24px; border-radius: 999px;
+        font-size: 13.5px; font-weight: 600; letter-spacing: .3px;
+        cursor: pointer; transition: all .18s ease;
+        border: 1px solid transparent;
+    }
+    .gn-btn--primary {
+        background: var(--theme-primary) !important;
+        color: #fff !important; border: none !important;
+        box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 30%, transparent);
+    }
+    .gn-btn--primary:hover {
+        background: var(--theme-secondary) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-primary) 40%, transparent);
+    }
+    .gn-btn--ghost {
+        background: var(--surface) !important; color: var(--theme-text) !important;
+        border: 1px solid #e3e6ea !important; text-decoration: none !important;
+    }
+    .gn-btn--ghost:hover { background: #f7f8fa !important; }
+    @@media (max-width: 991px) { .gn-sidenav { position: static; margin-bottom: 18px; } }
+</style>
+
+<div class="fx-page">
+    <div class="pub-container">
+        <div class="row">
+            <!-- Sol menü -->
+            <div class="col-12 col-lg-3">
+                <div class="fx-card">
+                    <h4>Menü</h4>
+                    <ul>
+                        <li><a href="/dasboard?id=@userId"><i class="fa fa-th-large"></i> Dashboard</a></li>
+                        <li class="active"><a href="/profil?id=@userId"><i class="fa fa-user-edit"></i> Profil Düzenle</a></li>
+                        <li><a href="/adres?id=@userId"><i class="fa fa-map-marker-alt"></i> Adres</a></li>
+                        <li class="gn-sidenav__divider"></li>
+                        <li><a href="/logout"><i class="fa fa-sign-out-alt"></i> Çıkış Yap</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Profil formu -->
+            <div class="col-12 col-lg-9">
+                <div class="fx-card" style="margin-bottom:16px;">
+                    <div class="fx-card__head">
+                        <div class="gn-avatar-md">@userInitials</div>
+                        <div>
+                            <h2 class="gn-form-card__title">Profil & Adres Bilgileri</h2>
+                            <p class="gn-form-card__subtitle">Kişisel bilgilerinizi ve adresinizi güncelleyin.</p>
+                        </div>
+                    </div>
+
+                    @if (TempData["mesaj"] != null)
+                    {
+                        <div class="alert alert-success" role="alert" style="border-radius:10px;">@TempData["mesaj"]</div>
+                    }
+
+                    @if (user != null)
+                    {
+                        <form action="/profil?id=@userId" method="post">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="fx-field">
+                                        <label><i class="fa fa-user" style="margin-right:5px;"></i> Adınız & Soyadınız</label>
+                                        <input type="text" name="UserName" class="form-control" value="@user.UserName" placeholder="Ad Soyad">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="fx-field">
+                                        <label><i class="fa fa-id-card" style="margin-right:5px;"></i> T.C. Kimlik No</label>
+                                        <input type="text" name="TC" class="form-control" value="@user.TC" placeholder="11 haneli T.C." maxlength="11">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="fx-field">
+                                        <label><i class="fa fa-envelope" style="margin-right:5px;"></i> E-posta Adresi</label>
+                                        <input type="email" class="form-control" name="UserEmail" value="@user.UserEmail" placeholder="ornek@mail.com">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="fx-field">
+                                        <label><i class="fa fa-phone" style="margin-right:5px;"></i> Telefon</label>
+                                        <input type="text" class="form-control" name="UserPhone" value="@user.UserPhone" placeholder="0500 000 00 00">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="fx-field">
+                                <label><i class="fa fa-map-marker-alt" style="margin-right:5px;"></i> Adres</label>
+                                <input type="text" class="form-control" name="UserAddress" value="@user.UserAddress" placeholder="Cadde / Sokak / No">
+                            </div>
+
+                            <div class="fx-field">
+                                <label><i class="fa fa-info-circle" style="margin-right:5px;"></i> Adres Açıklaması</label>
+                                <textarea class="form-control" name="UserAddressAciklama" placeholder="Apartman, daire numarası, tarif vb.">@user.UserAddressAciklama</textarea>
+                            </div>
+
+                            <div class="fx-form-actions">
+                                <a href="/dasboard?id=@userId" class="fx-btn fx-btn--ghost"><i class="fa fa-arrow-left"></i> Vazgeç</a>
+                                <button type="submit" class="fx-btn fx-btn--primary"><i class="fa fa-save"></i> Güncelle</button>
+                            </div>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

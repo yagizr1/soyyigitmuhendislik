@@ -1,0 +1,60 @@
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject WishlistService Wishlist
+
+@*
+   Frues Home-5 header — Frues1 ile yapısal benzer ama bg slight off-white
+   ve nav daha kompakt. Showcase-tarzı; alt hero 6-grid kategori vitrini.
+*@
+
+<header class="frues5-header">
+    <div class="pub-container frues5-row">
+        <a href="/" class="frues5-logo">
+            @if (!string.IsNullOrEmpty(LogoUrl)) { <img src="@LogoUrl" alt="@(CompanyName ?? "GioWeb")" /> }
+            else { <span class="frues5-logo-text">@(CompanyName ?? "GioWeb")</span> }
+        </a>
+
+        <nav class="frues5-nav">
+            <a href="/" class="frues5-link @ActiveClass("/")">@L["Home"]</a>
+            <a href="/urunler" class="frues5-link @ActiveClass("/urunler")">@L["Products"]</a>
+            <a href="/koleksiyonlar" class="frues5-link @ActiveClass("/koleksiyonlar")">@L["Collections"]</a>
+            <a href="/blog" class="frues5-link @ActiveClass("/blog")">@L["Blog"]</a>
+            <a href="/iletisim" class="frues5-link @ActiveClass("/iletisim")">@L["Contact"]</a>
+        </nav>
+
+        <div class="frues5-icons">
+            <button class="frues5-icon-btn" @onclick="OnSearchToggle" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <a href="/urunler?fav=1" class="frues5-icon-btn" aria-label="Favorites">
+                <i class="fa-regular fa-heart"></i>
+                @if (Wishlist.Items.Any()) { <span class="frues5-badge">@Wishlist.Items.Count</span> }
+            </a>
+        </div>
+    </div>
+</header>
+
+<style>
+    .frues5-header { position: sticky; top: 0; z-index: 1001; background: #fafaf7; border-bottom: 1px solid rgba(0,0,0,0.05); }
+    .frues5-row { display: flex; align-items: center; justify-content: space-between; height: 78px; gap: 24px; }
+    .frues5-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+    .frues5-logo img { height: 44px; }
+    .frues5-logo-text { font-size: 1.6rem; font-weight: 900; letter-spacing: -0.5px; color: var(--primary, #6b8e5a); font-family: var(--font); }
+    .frues5-nav { display: flex; gap: 24px; align-items: center; }
+    .frues5-link { font-size: 0.92rem; font-weight: 600; color: #1a1a1a; text-decoration: none; padding: 8px 0; position: relative; transition: color 0.2s; font-family: var(--font); }
+    .frues5-link:hover, .frues5-link.active { color: var(--primary, #6b8e5a); }
+    .frues5-link.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--primary, #6b8e5a); }
+    .frues5-icons { display: flex; gap: 8px; align-items: center; }
+    .frues5-icon-btn { width: 38px; height: 38px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: #1a1a1a; font-size: 1.05rem; text-decoration: none; transition: background 0.18s; }
+    .frues5-icon-btn:hover { background: #fff; }
+    .frues5-badge { position: absolute; top: 4px; right: 4px; background: var(--primary, #6b8e5a); color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; justify-content: center; }
+
+    @@media (max-width: 1024px) { .frues5-header { display: none; } }
+</style>
+
+@code {
+    [Parameter] public string? LogoUrl { get; set; }
+    [Parameter] public string? CompanyName { get; set; }
+    [Parameter] public EventCallback OnSearchClicked { get; set; }
+    private string ActiveClass(string path) => Nav.Uri.EndsWith(path, StringComparison.OrdinalIgnoreCase) || (path == "/" && new Uri(Nav.Uri).AbsolutePath == "/") ? "active" : "";
+    private async Task OnSearchToggle() { if (OnSearchClicked.HasDelegate) await OnSearchClicked.InvokeAsync(); }
+}

@@ -1,0 +1,16 @@
+@model GioNextB2C.Web.Models.ProductAddViewsModel
+@*
+    Generic modern fallback — ThemeProfile DB'de var ama Views/Home/<code>.cshtml yok.
+    Frues-style layout (header/hero/products/footer) + profile renkleriyle dinamik palet.
+    ByThemeCode action ViewBag.GenericThemeCode + PreviewThemeProfile geçer.
+*@
+@{
+    Layout = "~/Views/_view-frues.cshtml";
+    var code = ViewBag.GenericThemeCode as string ?? "modern-generic";
+    ViewData["FruesTheme"] = code;
+    ViewData["FruesVariant"] = 1;
+}
+
+@await Component.InvokeAsync("FruesHomeHero", new { variant = 1 })
+
+@await Component.InvokeAsync("FruesProductCircles", new { take = 9, title = "Vitrin" })

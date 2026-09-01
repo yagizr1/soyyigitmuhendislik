@@ -1,0 +1,54 @@
+@model GioNextB2C.Db.Entities.Concrete.BlogPost
+@{
+    var culture = ViewBag.Culture as string ?? "tr";
+    ViewBag.seoTitle = !string.IsNullOrEmpty(Model.MetaTitle) ? Model.MetaTitle : Model.Title.Get(culture);
+    ViewBag.seoDescription = !string.IsNullOrEmpty(Model.MetaDescription) ? Model.MetaDescription : Model.Excerpt.Get(culture);
+    var related = ViewBag.Related as List<GioNextB2C.Db.Entities.Concrete.BlogPost> ?? new();
+}
+
+<article class="container" style="padding: 32px 16px; max-width: 900px; margin: 0 auto;">
+    @if (!string.IsNullOrWhiteSpace(Model.CoverImagePath))
+    {
+        <img src="@Model.CoverImagePath" alt="@Model.Title.Get(culture)" style="width:100%; height: 400px; object-fit: cover; border-radius: 16px; margin-bottom: 32px;" />
+    }
+    <h1 style="font-weight: 700; margin-bottom: 12px; font-size: clamp(1.8rem, 4vw, 3rem);">@Model.Title.Get(culture)</h1>
+    <p style="color:#6c757d; margin-bottom: 32px;">
+        @((Model.PublishedDate ?? Model.CreatedAt).ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")))
+        · 👁 @Model.ViewCount görüntüleme
+    </p>
+    @{
+        var excerpt = Model.Excerpt.Get(culture);
+        if (!string.IsNullOrWhiteSpace(excerpt))
+        {
+            <p style="font-size: 1.2rem; color:#495057; line-height: 1.6; margin-bottom: 24px; font-style: italic;">@excerpt</p>
+        }
+    }
+    <div class="blog-body" style="font-size: 1.05rem; line-height: 1.7; color: #2d3436;">
+        @Html.Raw(Model.Body.Get(culture))
+    </div>
+</article>
+
+@if (related.Any())
+{
+    <section class="container" style="max-width: 1280px; padding: 32px 16px;">
+        <h3 style="font-weight: 700; margin-bottom: 24px;">📚 İlgili Yazılar</h3>
+        <div class="row">
+            @foreach (var r in related)
+            {
+                <div class="col-md-4 mb-4">
+                    <a href="/blog/@r.Slug" style="text-decoration: none; color: inherit;">
+                        <div style="background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-1);">
+                            @if (!string.IsNullOrWhiteSpace(r.CoverImagePath))
+                            {
+                                <img src="@r.CoverImagePath" alt="@r.TitleTr" style="width:100%; height: 160px; object-fit: cover;" />
+                            }
+                            <div style="padding: 16px;">
+                                <h6 style="font-weight: 600; margin: 0;">@r.Title.Get(culture)</h6>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </section>
+}

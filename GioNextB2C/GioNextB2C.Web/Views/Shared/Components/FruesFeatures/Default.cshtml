@@ -1,0 +1,40 @@
+@model bool
+@*
+   Frues features bar — 4 sütun trust badge (Shopify demo "Free Shipping / Money Back / 24/7 Support / Best Quality")
+   Settings.FeaturesVisible=false ise hiç render etmez.
+*@
+@if (!Model) { return; }
+<section class="frues-features">
+    <div class="pub-container">
+        <div class="frues-features-grid">
+            <div class="frues-feature-item">
+                <div class="frues-feature-icon"><i class="fa-solid fa-truck-fast"></i></div>
+                <div class="frues-feature-body">
+                    <h4>Ücretsiz Kargo</h4>
+                    <p>Belirli tutarın üzeri</p>
+                </div>
+            </div>
+            <div class="frues-feature-item">
+                <div class="frues-feature-icon"><i class="fa-solid fa-rotate-left"></i></div>
+                <div class="frues-feature-body">
+                    <h4>14 Gün İade</h4>
+                    <p>Koşulsuz iade garantisi</p>
+                </div>
+            </div>
+            <div class="frues-feature-item">
+                <div class="frues-feature-icon"><i class="fa-solid fa-headset"></i></div>
+                <div class="frues-feature-body">
+                    <h4>7/24 Destek</h4>
+                    <p>İstediğiniz an iletişim</p>
+                </div>
+            </div>
+            <div class="frues-feature-item">
+                <div class="frues-feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                <div class="frues-feature-body">
+                    <h4>Güvenli Ödeme</h4>
+                    <p>SSL & 3D Secure</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

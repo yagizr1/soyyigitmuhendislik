@@ -1,0 +1,59 @@
+@using GioWeb.Services
+@inject LocalizationService L
+
+@*
+   Frues-esinli sayfa başlık şeridi — sage band + büyük başlık + breadcrumb.
+   ProductsVariant.FruesSageCircles aktifken tüm public sayfaların üstüne konur.
+*@
+
+<section class="frues-page-header">
+    <div class="pub-container">
+        <h1 class="frues-page-title">@Title</h1>
+        @if (Crumbs?.Any() == true)
+        {
+            <div class="frues-page-crumbs">
+                <a href="/">Home</a>
+                @foreach (var c in Crumbs)
+                {
+                    <span>›</span>
+                    @if (!string.IsNullOrEmpty(c.Url))
+                    {
+                        <a href="@c.Url">@c.Label</a>
+                    }
+                    else
+                    {
+                        <span class="active">@c.Label</span>
+                    }
+                }
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(Subtitle))
+        {
+            <p class="frues-page-sub">@Subtitle</p>
+        }
+    </div>
+</section>
+
+<style>
+    .frues-page-header { background: linear-gradient(180deg, #7a9b6a 0%, #6b8e5a 100%); padding: 56px 0 36px; color: #fff; }
+    .frues-page-title { font-size: 3rem; font-weight: 900; letter-spacing: -1px; text-align: center; margin: 0 0 12px; color: #fff; font-family: var(--font, 'Inter', sans-serif); }
+    .frues-page-crumbs { text-align: center; font-size: 0.85rem; color: rgba(255,255,255,0.85); margin: 0; }
+    .frues-page-crumbs a { color: rgba(255,255,255,0.85); text-decoration: none; transition: color 0.2s; }
+    .frues-page-crumbs a:hover { color: #fff; }
+    .frues-page-crumbs .active { color: #fff; font-weight: 700; }
+    .frues-page-crumbs span { margin: 0 6px; }
+    .frues-page-sub { text-align: center; color: rgba(255,255,255,0.92); font-size: 1rem; margin: 14px auto 0; max-width: 640px; line-height: 1.55; }
+
+    @@media (max-width: 768px) {
+        .frues-page-title { font-size: 1.9rem; }
+        .frues-page-header { padding: 36px 0 24px; }
+    }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public List<Crumb>? Crumbs { get; set; }
+
+    public record Crumb(string Label, string? Url = null);
+}

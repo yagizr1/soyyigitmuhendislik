@@ -1,0 +1,186 @@
+@using GioNextB2C.Web.Models
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@{ NatraDbContext db = new NatraDbContext();}
+@model OrderViewModel
+@{
+    var first = Model.OrderList.OrderBy(x => x.OrderHId).FirstOrDefault();
+    var orderUser = first != null ? db.User.FirstOrDefault(c => c.ID == first.UserID) : null;
+    var orderNumber = Model.OrderList.FirstOrDefault()?.OrderNumber;
+    var orderDate = first?.AddedDate;
+    decimal sepetToplami = Convert.ToDecimal(ViewBag.sepettoplam ?? 0);
+    decimal kargoUcreti = first?.Kargo ?? 0;
+    decimal toplam = sepetToplami + kargoUcreti;
+    int? status = first?.Status;
+    string paymentName = first?.PaymentType switch
+    {
+        1 => "Sanal Pos",
+        2 => "Kapıda Ödeme",
+        3 => "Havale / EFT",
+        _ => "—"
+    };
+}
+
+<style>
+    .gn-acc { padding: 32px 0 80px; background: #f7f8fa; min-height: 60vh; }
+    .gn-cart-breadcrumb { font-size: 12.5px; color: #6b7280; margin-bottom: 14px; }
+    .gn-cart-breadcrumb a { color: #6b7280; text-decoration: none !important; }
+    .gn-cart-breadcrumb .cur { color: var(--theme-primary); font-weight: 600; }
+
+    .gn-order-head {
+        background: var(--surface); border-radius: 16px; padding: 22px 26px;
+        box-shadow: 0 8px 24px rgba(15,23,42,.05);
+        border-top: 4px solid var(--theme-primary);
+        margin-bottom: 18px;
+        display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    }
+    .gn-order-head__left h1 { margin: 0; font-size: 22px; font-weight: 800; color: var(--theme-text); display: flex; align-items: center; gap: 10px; }
+    .gn-order-head__left h1::before { content: ""; display: inline-block; width: 5px; height: 24px; background: var(--theme-primary); border-radius: 3px; }
+    .gn-order-head__meta { display: flex; gap: 14px; margin-top: 6px; font-size: 12.5px; color: #6b7280; }
+    .gn-order-head__meta .gn-mi { display: inline-flex; align-items: center; gap: 5px; }
+    .gn-order-head__meta i { color: var(--theme-primary); }
+    .gn-status-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 14px; border-radius: 999px;
+        font-size: 12px; font-weight: 700; letter-spacing: .3px;
+    }
+    .gn-status-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .gn-status-prep { background: #fff7ed; color: #c2410c; }
+    .gn-status-shipping { background: #eff6ff; color: #1d4ed8; }
+    .gn-status-cancel { background: #fef2f2; color: #b91c1c; }
+    .gn-status-unpaid { background: #f3f4f6; color: #4b5563; }
+    .gn-status-other { background: #f3f4f6; color: #4b5563; }
+
+    .gn-card { background: var(--surface); border-radius: 16px; padding: 22px; box-shadow: 0 8px 24px rgba(15,23,42,.05); margin-bottom: 18px; }
+    .gn-card__title { font-size: 16px; font-weight: 800; color: var(--theme-text); margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f1f3; display: flex; align-items: center; gap: 8px; }
+    .gn-card__title::before { content: ""; width: 4px; height: 18px; background: var(--theme-primary); border-radius: 2px; }
+
+    .gn-product-row { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid #f3f4f6; }
+    .gn-product-row:last-child { border-bottom: none; }
+    .gn-product-row img { width: 72px; height: 72px; border-radius: 10px; border: 1px solid #eef0f2; object-fit: cover; padding: 2px; background: var(--surface-2); flex-shrink: 0; }
+    .gn-product-info { flex: 1; min-width: 0; }
+    .gn-product-name { font-size: 14px; font-weight: 600; color: var(--theme-text); line-height: 1.4; margin-bottom: 4px; }
+    .gn-product-meta { font-size: 12px; color: #6b7280; display: flex; gap: 10px; }
+    .gn-product-meta .sep { color: #d1d5db; }
+    .gn-variant-pill {
+        display: inline-flex; align-items: center; margin-top: 6px;
+        padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+        background: rgba(var(--theme-primary-rgb, 192,57,43), .08);
+        color: var(--theme-primary);
+        border: 1px solid rgba(var(--theme-primary-rgb, 192,57,43), .18);
+    }
+    .gn-product-price { font-size: 15px; font-weight: 700; color: var(--theme-primary); white-space: nowrap; }
+
+    .gn-info-list { list-style: none; padding: 0; margin: 0; }
+    .gn-info-list li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; font-size: 13.5px; border-bottom: 1px solid #f3f4f6; }
+    .gn-info-list li:last-child { border-bottom: none; }
+    .gn-info-list .lbl { color: #6b7280; font-weight: 500; }
+    .gn-info-list .val { color: var(--theme-text); font-weight: 600; text-align: right; }
+    .gn-info-list .val-primary { color: var(--theme-primary); font-weight: 700; }
+    .gn-info-list .val-big { font-size: 17px; font-weight: 800; color: var(--theme-primary); }
+
+    .gn-back-link {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 9px 18px; border-radius: 999px;
+        background: var(--surface); color: var(--theme-text);
+        border: 1px solid #e3e6ea;
+        font-size: 13px; font-weight: 600; text-decoration: none !important;
+        transition: all .15s ease;
+    }
+    .gn-back-link:hover { background: var(--theme-primary); color: #fff !important; border-color: var(--theme-primary); }
+</style>
+
+<div class="fx-page">
+    <div class="pub-container">
+        <nav class="fx-breadcrumb">
+            <a href="/">Anasayfa</a> <span style="color:#9ca3af">/</span>
+            <a href="/dasboard?id=@Context.Session.GetString("userid")">Hesabım</a> <span style="color:#9ca3af">/</span>
+            <span class="cur">Sipariş Detayı</span>
+        </nav>
+
+        <div class="gn-order-head">
+            <div class="gn-order-head__left">
+                <h1>Sipariş #@orderNumber</h1>
+                <div class="gn-order-head__meta">
+                    <span class="gn-mi"><i class="fa fa-calendar"></i> @(orderDate?.ToString("dd MMM yyyy HH:mm") ?? "—")</span>
+                    <span class="gn-mi"><i class="fa fa-credit-card"></i> @paymentName</span>
+                </div>
+            </div>
+            <div>
+                @if (status == 1) { <span class="gn-status-badge gn-status-prep">Hazırlanıyor</span> }
+                else if (status == 2) { <span class="gn-status-badge gn-status-shipping">Yola Çıktı</span> }
+                else if (status == 3) { <span class="gn-status-badge gn-status-cancel">İade / İptal</span> }
+                else if (status == 4) { <span class="gn-status-badge gn-status-unpaid">Ödeme Bekliyor</span> }
+                else { <span class="gn-status-badge gn-status-other">—</span> }
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-7 col-lg-8">
+                <div class="fx-card" style="margin-bottom:16px;">
+                    <h5 class="gn-card__title">Ürünler</h5>
+                    @foreach (var order in Model.OrderList)
+                    {
+                        var item = db.Products.FirstOrDefault(c => c.ID == order.ProductID);
+                        if (item == null) { continue; }
+                        var imageUrl = db.ProductImages.Where(x => x.StockCode == item.stokKodu)?.FirstOrDefault()?.ImageUrl;
+                        decimal toplaT = Convert.ToDecimal(order.Price) * Convert.ToDecimal(order.Quantiy);
+                        string birim = (item.olcuBirimi1 == "KG" || item.olcuBirimi1 == "LT") ? item.olcuBirimi1.ToLower() : "adet";
+
+                        <div class="fx-line">
+                            @if (!string.IsNullOrEmpty(imageUrl) && imageUrl.Contains(item.stokKodu))
+                            {
+                                <img src="@imageUrl" alt="@item.StokAciklamaB2C">
+                            }
+                            else
+                            {
+                                <img src="~/Content/assets-frontend/images/image-not-available.png" alt="" />
+                            }
+                            <div class="fx-line__body">
+                                <div class="fx-line__name">@(!string.IsNullOrEmpty(item.StokAciklamaB2C) ? item.StokAciklamaB2C : item.stokAciklamasi)</div>
+                                <div class="fx-line__meta">
+                                    <span><i class="fa fa-barcode" style="margin-right:3px;color:#9ca3af;"></i>@item.stokKodu</span>
+                                    <span class="sep">·</span>
+                                    <span><i class="fa fa-tag" style="margin-right:3px;color:#9ca3af;"></i>@item.marka</span>
+                                    <span class="sep">·</span>
+                                    <span>@order.Quantiy @birim</span>
+                                </div>
+                                @if (!string.IsNullOrEmpty(order.VariantSummary))
+                                {
+                                    <div class="fx-variant-pill"><i class="fa fa-check-circle" style="margin-right:4px;"></i>@order.VariantSummary</div>
+                                }
+                            </div>
+                            <div class="fx-line__price">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplaT)</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-md-5 col-lg-4">
+                <div class="fx-card" style="margin-bottom:16px;">
+                    <h5 class="gn-card__title">Ödeme Bilgileri</h5>
+                    <ul class="fx-info-list">
+                        <li><span class="lbl">Ödeme Yöntemi</span><span class="val">@paymentName</span></li>
+                        <li><span class="lbl">Ürün Toplamı</span><span class="val">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(sepetToplami)</span></li>
+                        <li><span class="lbl">Kargo Ücreti</span><span class="val">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(kargoUcreti)</span></li>
+                        <li><span class="lbl">Toplam</span><span class="val val-big">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplam)</span></li>
+                    </ul>
+                </div>
+
+                @if (orderUser != null)
+                {
+                    <div class="fx-card" style="margin-bottom:16px;">
+                        <h5 class="gn-card__title">Teslimat Bilgileri</h5>
+                        <ul class="fx-info-list">
+                            <li><span class="lbl"><i class="fa fa-user" style="margin-right:5px;color:var(--theme-primary)"></i> Ad Soyad</span><span class="val">@orderUser.UserName</span></li>
+                            <li><span class="lbl"><i class="fa fa-phone" style="margin-right:5px;color:var(--theme-primary)"></i> Telefon</span><span class="val">@orderUser.UserPhone</span></li>
+                            <li><span class="lbl"><i class="fa fa-envelope" style="margin-right:5px;color:var(--theme-primary)"></i> E-posta</span><span class="val" style="font-size:12px;">@orderUser.UserEmail</span></li>
+                            <li><span class="lbl"><i class="fa fa-map-marker-alt" style="margin-right:5px;color:var(--theme-primary)"></i> Adres</span><span class="val" style="font-size:12px;text-align:right;max-width:60%;">@orderUser.UserAddress</span></li>
+                        </ul>
+                    </div>
+                }
+
+                <a href="/dasboard?id=@Context.Session.GetString("userid")" class="gn-back-link"><i class="fa fa-arrow-left"></i> Siparişlerime Dön</a>
+            </div>
+        </div>
+    </div>
+</div>

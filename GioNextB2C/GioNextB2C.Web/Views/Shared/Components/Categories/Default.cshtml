@@ -1,0 +1,111 @@
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Models
+@model CategoryViewsModel
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace("/", "-")
+              .Replace("&", "ve")
+              .Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "");
+    }
+    var topCategories = Model.Categories.Where(c => c.Pr_parent == 0 || c.Pr_parent == null).OrderBy(c => c.Sira ?? 999).ToList();
+    var allCategories = Model.Categories.ToList();
+    string[] gradients = new[] {
+        "linear-gradient(135deg,#667eea 0%,#764ba2 100%)",
+        "linear-gradient(135deg,#f093fb 0%,#f5576c 100%)",
+        "linear-gradient(135deg,#4facfe 0%,#00f2fe 100%)",
+        "linear-gradient(135deg,#43e97b 0%,#38f9d7 100%)",
+        "linear-gradient(135deg,#fa709a 0%,#fee140 100%)",
+        "linear-gradient(135deg,#30cfd0 0%,#330867 100%)",
+        "linear-gradient(135deg,#a8edea 0%,#fed6e3 100%)",
+        "linear-gradient(135deg,#ff9a9e 0%,#fad0c4 100%)"
+    };
+}
+
+<section class="frues-cats-page">
+    <div class="pub-container">
+        <nav class="frues-breadcrumb" aria-label="breadcrumb">
+            <a href="/">Anasayfa</a>
+            <span class="frues-bc-sep">/</span>
+            <span class="frues-bc-current">Kategoriler</span>
+        </nav>
+        <header class="frues-cats-head">
+            <span class="frues-cats-eyebrow">Tüm Kategoriler</span>
+            <h1 class="frues-cats-title">Kategoriler</h1>
+            <p class="frues-cats-sub">@topCategories.Count ana kategori, ihtiyacınıza uygun ürünü kolayca keşfedin</p>
+        </header>
+
+        @if (topCategories.Count == 0)
+        {
+            <div class="frues-cats-empty">
+                <i class="fa-solid fa-folder-open"></i>
+                <p>Henüz kategori tanımlanmamış.</p>
+            </div>
+        }
+        else
+        {
+            <div class="frues-cats-grid">
+                @for (int i = 0; i < topCategories.Count; i++)
+                {
+                    var cat = topCategories[i];
+                    var children = allCategories.Where(c => c.Pr_parent == cat.ID).OrderBy(c => c.Sira ?? 999).Take(4).ToList();
+                    var bg = gradients[i % gradients.Length];
+                    var initial = (cat.Pr_name ?? "?").Trim().Substring(0, 1).ToUpper();
+                    var hasBanner = !string.IsNullOrWhiteSpace(cat.ImagePath);
+                    <a href="/urunler?subcat=@cat.ID" class="frues-cat-card">
+                        <div class="frues-cat-card-media" style="@(hasBanner ? "" : "background:" + bg + ";")">
+                            @if (hasBanner)
+                            {
+                                <img src="@cat.ImagePath" alt="@cat.Pr_name" loading="lazy" />
+                            }
+                            else
+                            {
+                                <span class="frues-cat-card-initial">@initial</span>
+                            }
+                            @{ var subCount = allCategories.Count(c => c.Pr_parent == cat.ID); }
+                            @if (subCount > 0)
+                            {
+                                <span class="frues-cat-card-count">@subCount alt kategori</span>
+                            }
+                        </div>
+                        <div class="frues-cat-card-body">
+                            <h3 class="frues-cat-card-name">@cat.Pr_name</h3>
+                            @if (children.Count > 0)
+                            {
+                                <ul class="frues-cat-card-sub">
+                                    @foreach (var sub in children)
+                                    {
+                                        <li>@sub.Pr_name</li>
+                                    }
+                                </ul>
+                            }
+                            <span class="frues-cat-card-cta">Ürünleri gör <i class="fa-solid fa-arrow-right"></i></span>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>

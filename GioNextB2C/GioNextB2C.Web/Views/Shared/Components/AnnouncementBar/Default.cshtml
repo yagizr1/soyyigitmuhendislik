@@ -1,0 +1,14 @@
+@model List<GioNextB2C.Db.Entities.Concrete.Announcement>
+@if (Model != null && Model.Any())
+{
+    <div class="announcement-bar" style="background: var(--theme-primary); color: #fff; padding: 8px 16px; text-align: center; font-size: 0.9rem;">
+        @foreach (var a in Model)
+        {
+            <span style="margin: 0 12px;">
+                @(a.AnnouncementType switch { 1 => "⚠ ", 2 => "🎁 ", _ => "ℹ " })
+                <strong>@a.TitleTr</strong>
+                @if (!string.IsNullOrWhiteSpace(a.LinkUrl)) { <a href="@a.LinkUrl" style="color:#fff; text-decoration:underline; margin-left:8px;">Detay →</a> }
+            </span>
+        }
+    </div>
+}

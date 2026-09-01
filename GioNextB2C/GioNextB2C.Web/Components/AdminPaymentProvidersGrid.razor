@@ -1,0 +1,325 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject DialogService Dialog
+
+@*
+    Faz 13.B — Sanal POS Yönetimi.
+    B2B.Blazor (Vardaroğlu) Components/Pages/Admin/SanalPosYonetimi.razor pattern'inden esinlenildi.
+    8 sağlayıcı kartı: MokaPos, PayTR, İş Bankası, Garanti, Akbank, Yapı Kredi, Ziraat, iyzico.
+*@
+
+<style>
+    .pos-info { background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:.85rem; color:#3730a3; }
+    .pos-card-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px; }
+    .pos-card { background:#fff; border:2px solid #e5e7eb; border-radius:12px; padding:18px; transition:all .15s ease; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .pos-card:hover { border-color:#cbd5e1; box-shadow:0 4px 12px rgba(0,0,0,.06); }
+    .pos-card-aktif { border-color:#10b981; box-shadow:0 0 0 4px rgba(16,185,129,.12); }
+    .pos-card-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .pos-card-emoji { font-size:2rem; }
+    .pos-card-adi { font-weight:700; color:#1a1d24; font-size:.95rem; line-height:1.2; }
+    .pos-card-provider { font-size:.78rem; color:#6c757d; margin-top:2px; }
+    .pos-badge { padding:4px 10px; border-radius:999px; font-size:.7rem; font-weight:700; }
+    .pos-badge-aktif { background:#10b981; color:#fff; }
+    .pos-card-meta { background:#f9fafb; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:.85rem; }
+    .pos-card-row { display:flex; justify-content:space-between; padding:4px 0; }
+    .pos-mode { padding:2px 10px; border-radius:4px; font-size:.7rem; font-weight:700; text-transform:uppercase; }
+    .pos-mode-stub { background:#fde68a; color:#78572b; }
+    .pos-mode-test { background:#bfdbfe; color:#1e40af; }
+    .pos-mode-live { background:#bbf7d0; color:#15803d; }
+    .pos-mono { font-family:'Menlo', monospace; font-size:.78rem; color:#374151; }
+    .pos-card-actions { display:flex; gap:6px; align-items:center; }
+    .pos-btn { padding:8px 12px; border:none; border-radius:6px; cursor:pointer; font-weight:600; font-size:.8rem; display:inline-flex; align-items:center; gap:4px; }
+    .pos-btn-aktif { background:#10b981; color:#fff; flex:1; justify-content:center; }
+    .pos-btn-aktif:hover { background:#059669; }
+    .pos-btn-edit { background:#2374ab; color:#fff; }
+    .pos-btn-sil { background:#c0392b; color:#fff; }
+    .pos-btn-readonly { flex:1; text-align:center; color:#10b981; font-weight:700; font-size:.85rem; }
+    .pos-warn { background:#fef3c7; border-radius:4px; padding:4px 8px; color:#92400e; font-weight:600; font-size:.78rem; }
+</style>
+
+<div class="pos-info">
+    ℹ️ Müşteri ödeme sayfasından yapılan kart tahsilatları, burada <strong>Aktif</strong> işaretli olan sağlayıcı üzerinden geçer.
+    PayTR, MokaPos ve banka 3D'leri için config admin tarafından girildikten sonra <strong>Mode</strong>'u "Test" veya "Live" yaparak aktive edebilirsiniz.
+</div>
+
+<div style="margin-bottom:16px; display:flex; justify-content:flex-end;">
+    <button style="padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;background:#c0392b;color:#fff;" @onclick="AddNew"><span class="material-icons" style="font-size:18px;">add</span> Yeni POS Ekle</button>
+</div>
+
+@if (items == null)
+{
+    <div style="padding:40px; text-align:center;">Yükleniyor...</div>
+}
+else if (!items.Any())
+{
+    <div style="background:#fff; border:1px dashed #cbd5e1; border-radius:8px; padding:40px; text-align:center; color:#94a3b8;">
+        Tanımlı POS yok. "➕ Yeni POS Ekle" ile başla.
+    </div>
+}
+else
+{
+    <div class="pos-card-grid">
+        @foreach (var p in items)
+        {
+            var aktif = p.IsActive;
+            <div class="pos-card @(aktif ? "pos-card-aktif" : "")">
+                <div class="pos-card-header">
+                    <span class="pos-card-emoji">@ProviderEmoji(p.Provider)</span>
+                    <div style="flex:1; min-width:0;">
+                        <div class="pos-card-adi">@p.Adi</div>
+                        <div class="pos-card-provider">@ProviderDisplayName(p.Provider)</div>
+                    </div>
+                    @if (aktif) { <span class="pos-badge pos-badge-aktif">✓ AKTİF</span> }
+                </div>
+
+                <div class="pos-card-meta">
+                    <div class="pos-card-row">
+                        <span>Mode</span>
+                        <span class="pos-mode pos-mode-@(p.Mode?.ToLower() ?? "stub")">@p.Mode</span>
+                    </div>
+                    <div class="pos-card-row">
+                        <span>Merchant ID</span>
+                        <span class="pos-mono">@(string.IsNullOrEmpty(p.MerchantId) ? "—" : Mask(p.MerchantId))</span>
+                    </div>
+                    @if (p.Provider == "PayTR")
+                    {
+                        <div class="pos-card-row">
+                            <span>Merchant Key</span>
+                            <span class="pos-mono">@(string.IsNullOrEmpty(p.PaytrMerchantKey) ? "—" : Mask(p.PaytrMerchantKey))</span>
+                        </div>
+                        <div class="pos-card-row">
+                            <span>Merchant Salt</span>
+                            <span class="pos-mono">@(string.IsNullOrEmpty(p.PaytrMerchantSalt) ? "—" : Mask(p.PaytrMerchantSalt))</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="pos-card-row">
+                            <span>Kullanıcı</span>
+                            <span class="pos-mono">@(string.IsNullOrEmpty(p.MerchantUser) ? "—" : p.MerchantUser)</span>
+                        </div>
+                    }
+                    <div class="pos-card-row">
+                        <span>Maks. Taksit</span>
+                        <span><strong>@p.InstallmentMax</strong></span>
+                    </div>
+                    @if (p.Mode == "Stub")
+                    {
+                        <div class="pos-card-row" style="margin-top:6px;">
+                            <span class="pos-warn">⚠ Stub — config eksik veya devre dışı</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="pos-card-actions">
+                    @if (!aktif)
+                    {
+                        <button class="pos-btn pos-btn-aktif" @onclick="() => Activate(p)">Aktif Yap</button>
+                    }
+                    else
+                    {
+                        <span class="pos-btn-readonly">Şu an aktif</span>
+                    }
+                    <button class="pos-btn pos-btn-edit" title="Düzenle" @onclick="() => OpenEdit(p)">
+                        <span class="material-icons" style="font-size:16px;">edit</span> Düzelt
+                    </button>
+                    <button class="pos-btn pos-btn-sil" title="@(aktif ? "Aktif POS silinemez" : "Sil")" disabled="@aktif" @onclick="() => Delete(p)">
+                        <span class="material-icons" style="font-size:16px;">delete</span>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (editing != null)
+{
+    <div class="gn-modal-bd" @onclick="CloseEdit">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">credit_card</span> @(editing.PaymentProviderId == 0 ? "Yeni POS" : "POS Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseEdit" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+            <div style="display:grid;gap:12px;">
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Sağlayıcı</label>
+                    <select @bind="editing.Provider" class="form-select form-select-sm" style="margin-top:4px;">
+                        <option value="MokaPos">💳 MokaPos</option>
+                        <option value="PayTR">🟦 PayTR</option>
+                        <option value="IsBankasi">🟦 İş Bankası 3D</option>
+                        <option value="Garanti">🟢 Garanti BBVA 3D</option>
+                        <option value="Akbank">🔴 Akbank 3D</option>
+                        <option value="YapiKredi">🟠 Yapı Kredi Posnet</option>
+                        <option value="Ziraat">🟪 Ziraat 3D</option>
+                        <option value="Iyzico">🟣 iyzico</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Görünen Ad</label>
+                    <input @bind="editing.Adi" class="form-control form-control-sm" style="margin-top:4px;" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Mode</label>
+                    <select @bind="editing.Mode" class="form-select form-select-sm" style="margin-top:4px;">
+                        <option value="Stub">Stub (devre dışı)</option>
+                        <option value="Test">Test (sandbox)</option>
+                        <option value="Live">Live (canlı)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Merchant ID</label>
+                    <input @bind="editing.MerchantId" class="form-control form-control-sm" style="margin-top:4px;" />
+                </div>
+                @if (editing.Provider == "PayTR")
+                {
+                    <div>
+                        <label style="font-weight:600;font-size:.85rem;">PayTR Merchant Key</label>
+                        <input @bind="editing.PaytrMerchantKey" type="password" class="form-control form-control-sm" style="margin-top:4px;" placeholder="https://www.paytr.com'da Mağaza Bilgileri'nden" />
+                    </div>
+                    <div>
+                        <label style="font-weight:600;font-size:.85rem;">PayTR Merchant Salt</label>
+                        <input @bind="editing.PaytrMerchantSalt" type="password" class="form-control form-control-sm" style="margin-top:4px;" />
+                    </div>
+                }
+                else
+                {
+                    <div>
+                        <label style="font-weight:600;font-size:.85rem;">Merchant User / Kullanıcı</label>
+                        <input @bind="editing.MerchantUser" class="form-control form-control-sm" style="margin-top:4px;" />
+                    </div>
+                    <div>
+                        <label style="font-weight:600;font-size:.85rem;">Merchant Password / Şifre</label>
+                        <input @bind="editing.MerchantPassword" type="password" class="form-control form-control-sm" style="margin-top:4px;" />
+                    </div>
+                }
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Test Endpoint</label>
+                    <input @bind="editing.TestEndpoint" class="form-control form-control-sm" style="margin-top:4px;" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Live Endpoint</label>
+                    <input @bind="editing.LiveEndpoint" class="form-control form-control-sm" style="margin-top:4px;" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Callback URL</label>
+                    <input @bind="editing.CallbackUrl" class="form-control form-control-sm" style="margin-top:4px;" placeholder="/payment/paytr/callback" />
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div>
+                        <label style="font-weight:600;font-size:.85rem;">Maks. Taksit</label>
+                        <input @bind="editing.InstallmentMax" type="number" class="form-control form-control-sm" style="margin-top:4px;" />
+                    </div>
+                    <div style="display:flex;align-items:end;padding-bottom:8px;gap:8px;">
+                        <input @bind="editing.ThreeDRequired" type="checkbox" id="cb3d" />
+                        <label for="cb3d" style="margin:0;font-weight:600;font-size:.85rem;">3D Secure Zorunlu</label>
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:.85rem;">Notlar</label>
+                    <textarea @bind="editing.Notes" class="form-control form-control-sm" style="margin-top:4px;min-height:60px;"></textarea>
+                </div>
+            </div>
+
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseEdit">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="SaveEdit"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<PaymentProvider> items;
+    private PaymentProvider editing;
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.PaymentProvider.OrderBy(p => p.PaymentProviderId).ToList()); StateHasChanged(); }
+
+    private void AddNew()
+    {
+        editing = new PaymentProvider { Adi = "Yeni POS", Provider = "MokaPos", Mode = "Stub", InstallmentMax = 12, ThreeDRequired = true, CreatedAt = DateTime.Now };
+    }
+
+    private void OpenEdit(PaymentProvider p)
+    {
+        // Klonla — kullanıcı iptal ederse mevcut kayıt değişmesin
+        editing = new PaymentProvider {
+            PaymentProviderId = p.PaymentProviderId, Adi = p.Adi, Provider = p.Provider, Mode = p.Mode,
+            IsActive = p.IsActive, MerchantId = p.MerchantId, MerchantUser = p.MerchantUser, MerchantPassword = p.MerchantPassword,
+            PaytrMerchantKey = p.PaytrMerchantKey, PaytrMerchantSalt = p.PaytrMerchantSalt,
+            TestEndpoint = p.TestEndpoint, LiveEndpoint = p.LiveEndpoint, ExtraConfigJson = p.ExtraConfigJson,
+            CallbackUrl = p.CallbackUrl, MinAmount = p.MinAmount, MaxAmount = p.MaxAmount,
+            InstallmentMax = p.InstallmentMax, ThreeDRequired = p.ThreeDRequired,
+            CreatedAt = p.CreatedAt, UpdatedAt = p.UpdatedAt, Notes = p.Notes
+        };
+    }
+
+    private void CloseEdit() { editing = null; }
+
+    private async Task SaveEdit()
+    {
+        if (editing == null) return;
+        editing.UpdatedAt = DateTime.Now;
+        if (editing.PaymentProviderId == 0)
+        {
+            Db.PaymentProvider.Add(editing);
+        }
+        else
+        {
+            var existing = Db.PaymentProvider.Find(editing.PaymentProviderId);
+            if (existing != null) Db.Entry(existing).CurrentValues.SetValues(editing);
+        }
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2000 });
+        editing = null;
+        await Load();
+    }
+
+    private async Task Activate(PaymentProvider p)
+    {
+        // Tüm kayıtları pasif yap, sonra bu kaydı aktive et — sadece tek bir provider aktif olabilir
+        var all = Db.PaymentProvider.ToList();
+        foreach (var it in all) it.IsActive = false;
+        var sel = all.FirstOrDefault(x => x.PaymentProviderId == p.PaymentProviderId);
+        if (sel != null) sel.IsActive = true;
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = $"{p.Adi} aktif", Detail = "Müşteri ödemeleri artık bu sağlayıcıdan geçecek", Duration = 3500 });
+        await Load();
+    }
+
+    private async Task Delete(PaymentProvider p)
+    {
+        if (p.IsActive) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Aktif POS silinemez", Detail = "Önce başka bir POS'u aktif yapın", Duration = 3000 }); return; }
+        Db.PaymentProvider.Remove(p);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "Silindi", Duration = 2000 });
+        await Load();
+    }
+
+    private static string Mask(string val)
+    {
+        if (string.IsNullOrEmpty(val) || val.Length <= 4) return "•••";
+        return val.Substring(0, 2) + new string('•', Math.Max(3, val.Length - 4)) + val.Substring(val.Length - 2);
+    }
+
+    private static string ProviderEmoji(string p) => p switch
+    {
+        "MokaPos" => "💳", "PayTR" => "🟦", "IsBankasi" => "🟦", "Garanti" => "🟢",
+        "Akbank" => "🔴", "YapiKredi" => "🟠", "Ziraat" => "🟪", "Iyzico" => "🟣",
+        _ => "💳"
+    };
+
+    private static string ProviderDisplayName(string p) => p switch
+    {
+        "MokaPos" => "MokaPos", "PayTR" => "PayTR iFrame", "IsBankasi" => "İş Bankası 3D (NestPay)",
+        "Garanti" => "Garanti BBVA 3D Pay", "Akbank" => "Akbank 3D (NestPay)",
+        "YapiKredi" => "Yapı Kredi Posnet", "Ziraat" => "Ziraat Bankası 3D",
+        "Iyzico" => "iyzico", _ => p
+    };
+}

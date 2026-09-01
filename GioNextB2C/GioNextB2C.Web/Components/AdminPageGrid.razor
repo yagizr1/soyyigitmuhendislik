@@ -1,0 +1,1478 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .gw-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+    .gw-search { flex:1; max-width:380px; padding:10px 14px; border-radius:8px; border:1px solid #ced4da; background:#fff; font-size:.95rem; }
+    .gw-grid { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow:visible; }
+    .gw-row { position: relative; }
+    [data-tip] { position: relative; }
+    [data-tip]:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: .72rem; font-weight: 600; white-space: nowrap; z-index: 9999; pointer-events: none; }
+    .gw-thead, .gw-row { display:grid; grid-template-columns:60px 80px 1.2fr 1fr 110px 90px 130px; gap:10px; align-items:center; padding:14px 16px; }
+    .gw-thead { background:#f8f9fa; font-weight:600; font-size:.78rem; color:#495057; text-transform:uppercase; letter-spacing:.5px; }
+    .gw-row { border-top:1px solid #f1f3f5; font-size:.9rem; }
+    .gw-row:hover { background:#fafbfc; }
+    .gw-thumb { width:56px; height:40px; object-fit:cover; border-radius:4px; border:1px solid #e9ecef; background:#f8f9fa; display:flex; align-items:center; justify-content:center; }
+    .gw-name { font-weight:600; color:#1a1d24; }
+    .gw-slug { font-family:'Menlo', monospace; font-size:.78rem; color:#6c757d; background:#f8f9fa; padding:3px 8px; border-radius:4px; }
+    .gw-toggle { width:44px; height:24px; background:#ced4da; border-radius:999px; position:relative; cursor:pointer; transition:background .2s ease; border:none; }
+    .gw-toggle.on { background:#28a745; }
+    .gw-toggle::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s ease; }
+    .gw-toggle.on::after { transform:translateX(20px); }
+    .gw-actions { display:flex; gap:6px; }
+    .gw-btn-edit, .gw-btn-del { width:32px; height:32px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+    .gw-btn-edit { background:#2374ab; }
+    .gw-btn-del { background:#c0392b; }
+</style>
+
+<div class="gw-toolbar">
+    <input type="text" class="gw-search" placeholder="Sayfa adı veya içerik ara..." @bind="searchText" @bind:event="oninput" @bind:after="Filter" />
+    <button class="btn-add" style="background:#c0392b;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" @onclick="AddNew"><span class="material-icons" style="font-size:18px;">add</span> Yeni Sayfa</button>
+</div>
+
+@if (filtered == null || !filtered.Any())
+{
+    <div class="gw-grid"><div style="padding:60px 20px; text-align:center; color:#adb5bd;">Sayfa bulunamadı.</div></div>
+}
+else
+{
+    <div class="gw-grid">
+        <div class="gw-thead">
+            <div>ID</div><div>KAPAK</div><div>SAYFA ADI</div><div>SLUG (URL)</div><div>YAYIN TARİHİ</div><div style="text-align:center;">YAYIN</div><div style="text-align:center;">İŞLEM</div>
+        </div>
+        @foreach (var p in filtered)
+        {
+            <div class="gw-row">
+                <div style="color:#6c757d;font-weight:500;">@p.PageID</div>
+                <div>
+                    @if (!string.IsNullOrEmpty(p.CoverImagePath))
+                    { <img src="@p.CoverImagePath" class="gw-thumb" alt="@p.PageName" /> }
+                    else
+                    { <div class="gw-thumb" style="color:#ced4da;"><span class="material-icons" style="font-size:1.5rem;">description</span></div> }
+                </div>
+                <div class="gw-name">@p.PageName</div>
+                <div>@(string.IsNullOrEmpty(p.Slug) ? (MarkupString)"<span style='color:#adb5bd;'>—</span>" : (MarkupString)$"<span class='gw-slug'>{p.Slug}</span>")</div>
+                <div style="font-size:.85rem;color:#6c757d;">@(p.PublishedDate?.ToString("dd.MM.yyyy") ?? "—")</div>
+                <div style="text-align:center;"><button class="gw-toggle @(p.IsPublished ? "on" : "")" @onclick="() => Toggle(p)"></button></div>
+                <div class="gw-actions" style="justify-content:center;">
+                    <button class="gw-btn-edit" data-tip="Düzenle" @onclick="() => OpenEdit(p)" style="border:none;cursor:pointer;"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                    <button class="gw-btn-del" data-tip="Sil" @onclick="() => Delete(p)"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                </div>
+            </div>
+        }
+    </div>
+}
+@if (editOpen && editing != null)
+{
+    <div class="dlo-edit-bd" @onclick="@(() => editOpen = false)">
+        <div class="dlo-edit-modal" @onclick="NoOp" @onclick:stopPropagation="true">
+            <div class="dlo-edit-header">
+                <h2><span class="material-icons" style="vertical-align:middle;color:#7c3aed;">edit</span> Sayfa Düzenle <span class="dlo-page-name">@editing.PageName</span></h2>
+                <button class="dlo-close" @onclick="@(() => editOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+
+            <div class="dlo-tabs">
+                <button type="button" class="dlo-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => SwitchLang("Tr"))'>🇹🇷 TÜRKÇE</button>
+                <button type="button" class="dlo-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => SwitchLang("En"))'>🇬🇧 ENGLISH</button>
+                <button type="button" class="dlo-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => SwitchLang("Ar"))'>🇸🇦 العربية</button>
+                <button type="button" class="dlo-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => SwitchLang("De"))'>🇩🇪 DEUTSCH</button>
+                <button type="button" class="dlo-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => SwitchLang("It"))'>🇮🇹 ITALIANO</button>
+                <button type="button" class="dlo-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => SwitchLang("Es"))'>🇪🇸 ESPAÑOL</button>
+                <button type="button" class="dlo-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => SwitchLang("Fr"))'>🇫🇷 FRANÇAIS</button>
+                <button type="button" class="dlo-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => SwitchLang("Ru"))'>🇷🇺 РУССКИЙ</button>
+            </div>
+
+            <div class="dlo-edit-body">
+                <div class="dlo-field">
+                    <label class="dlo-label">Sayfa Başlığı</label>
+                    <input type="text" class="dlo-input" value="@GetName()" @oninput="@((ChangeEventArgs e) => SetName((string)e.Value))" placeholder="Tasarımın Gücü" />
+                </div>
+
+                <div class="dlo-field" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                    <div>
+                        <label class="dlo-label">Slug (URL)</label>
+                        <input type="text" class="dlo-input" @bind="editing.Slug" @bind:event="oninput" placeholder="hakkimizda" />
+                    </div>
+                    <div>
+                        <label class="dlo-label">Kapak Görseli (URL)</label>
+                        <input type="text" class="dlo-input" @bind="editing.CoverImagePath" @bind:event="oninput" placeholder="/uploads/pages/foto.jpg" />
+                    </div>
+                </div>
+
+                <h6 class="dlo-section-title">İçerik Editörü</h6>
+
+                <div class="dlo-img-box">
+                    <p class="dlo-img-help">Görsel ekle — seçilen veya panodan yapıştırılan görsel doğrudan içeriğe eklenir:</p>
+                    <input type="file" id="dlo-file-input" accept="image/*" style="display:none;" onchange="dloUploadFile(this.files[0]);" />
+                    <div class="dlo-btn-row">
+                        <button type="button" class="dlo-btn-blue" onclick="document.getElementById('dlo-file-input').click();"><span class="material-icons" style="font-size:18px;vertical-align:-4px;">upload</span> DOSYA SEÇ</button>
+                        <button type="button" class="dlo-btn-red" onclick="dloPasteClipboard();"><span class="material-icons" style="font-size:18px;vertical-align:-4px;">content_paste</span> PANODAN YAPIŞTIR</button>
+                        <span class="dlo-img-hint">veya textarea'ya odaklanıp <strong>Ctrl+V</strong> yapın</span>
+                    </div>
+                    <p class="dlo-img-foot" id="dlo-upload-status">Hazır: bir görsel seçin veya panodan yapıştırın.</p>
+                </div>
+
+                <script>
+                    (function () {
+                        if (window.dloUploadFile) return; // tek kez tanımla
+                        window.dloUploadFile = async function (fileOrBlob, hintedName) {
+                            if (!fileOrBlob || fileOrBlob.size === 0) {
+                                var st0 = document.getElementById('dlo-upload-status');
+                                if (st0) st0.textContent = 'Boş dosya yüklenemedi.';
+                                return;
+                            }
+                            var status = document.getElementById('dlo-upload-status');
+                            var name = hintedName || fileOrBlob.name || ('paste-' + Date.now() + '.png');
+                            if (status) status.textContent = 'Yükleniyor: ' + name + ' (' + Math.round(fileOrBlob.size/1024) + ' KB)';
+                            var form = new FormData();
+                            form.append('file', fileOrBlob, name);
+                            form.append('folder', 'pages');
+                            try {
+                                var res = await fetch('/api/admin/image-upload', { method: 'POST', body: form, credentials: 'include' });
+                                var data = await res.json();
+                                if (!data.url) { if (status) status.textContent = 'Hata: ' + (data.error || 'yükleme başarısız (' + res.status + ')'); return; }
+                                window.dloInsertImg(data.url);
+                                if (status) status.textContent = '✓ Eklendi: ' + data.url;
+                            } catch (e) {
+                                if (status) status.textContent = 'Hata: ' + e.message;
+                            }
+                        };
+                        window.dloPasteClipboard = async function () {
+                            var status = document.getElementById('dlo-upload-status');
+                            try {
+                                if (!navigator.clipboard || !navigator.clipboard.read) {
+                                    if (status) status.textContent = 'Tarayıcı clipboard API\'sı yok. Textarea\'ya odaklanıp Ctrl+V yapın.';
+                                    return;
+                                }
+                                var items = await navigator.clipboard.read();
+                                for (var item of items) {
+                                    for (var type of item.types) {
+                                        if (type.startsWith('image/')) {
+                                            var blob = await item.getType(type);
+                                            var ext = type.split('/')[1] || 'png';
+                                            await window.dloUploadFile(blob, 'paste-' + Date.now() + '.' + ext);
+                                            return;
+                                        }
+                                    }
+                                }
+                                if (status) status.textContent = 'Panoda görsel bulunamadı. Bir resim kopyalayıp tekrar deneyin.';
+                            } catch (e) {
+                                if (status) status.textContent = 'Pano izni reddedildi. Textarea\'ya odaklanıp Ctrl+V deneyin. (' + e.message + ')';
+                            }
+                        };
+                        window.dloInsertImg = function (url) {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            if (!ed) return;
+                            // Kaydedilmiş cursor pozisyonuna geri dön (kullanıcı butona tıklayınca focus kaybolur)
+                            if (window.dloRestoreCursor) window.dloRestoreCursor();
+                            document.execCommand('insertHTML', false, '<img src="' + url + '" alt="" style="max-width:100%;height:auto;display:block;margin:14px 0;" />');
+                            // Hidden field'i Blazor için güncelle
+                            var hid = document.getElementById('dlo-content-hidden');
+                            if (hid) { hid.value = ed.innerHTML; hid.dispatchEvent(new Event('input', { bubbles: true })); }
+                            window.dloSaveCursor();
+                        };
+                        // ContentEditable içinde Ctrl+V yakala
+                        document.addEventListener('paste', function (e) {
+                            var el = document.activeElement;
+                            if (!el || el.id !== 'dlo-rich-editor') return;
+                            var items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                            for (var i = 0; i < items.length; i++) {
+                                if (items[i].type.indexOf('image') === 0) {
+                                    e.preventDefault();
+                                    var blob = items[i].getAsFile();
+                                    window.dloUploadFile(blob, 'paste-' + Date.now() + '.png');
+                                    return;
+                                }
+                            }
+                        });
+                    })();
+                </script>
+
+                <div class="dlo-quick-bar">
+                    <span class="dlo-quick-label">Hızlı Şablonlar:</span>
+                    <button type="button" class="dlo-quick-black" @onclick="@(() => InsertSnippet("<a href=\"#\" class=\"frues3-card-cta dark\">SİYAH BUTON</a>"))">+ Siyah Buton</button>
+                    <button type="button" class="dlo-quick-white" @onclick="@(() => InsertSnippet("<a href=\"#\" class=\"frues3-card-cta\">BEYAZ BUTON</a>"))">+ Beyaz Buton</button>
+                </div>
+
+                <div class="dlo-mode-switch">
+                    <button type="button" class="dlo-mode-btn active" id="dlo-mode-visual" onclick="dloSetMode('visual')"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">edit_note</span> Görsel</button>
+                    <button type="button" class="dlo-mode-btn" id="dlo-mode-html" onclick="dloSetMode('html')"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">code</span> HTML Kodu</button>
+                    <button type="button" class="dlo-mode-btn" id="dlo-mode-preview" onclick="dloSetMode('preview')"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">visibility</span> Önizleme</button>
+                    <div style="flex:1"></div>
+                    <span class="dlo-draft-state" id="dlo-draft-state"></span>
+                    @if (!string.IsNullOrWhiteSpace(editing.Slug))
+                    {
+                        <a class="dlo-mode-link" href="/@editing.Slug.TrimStart('/')" target="_blank" rel="noopener" title="Sayfayı yeni sekmede aç"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">open_in_new</span> Sayfada Gör</a>
+                    }
+                </div>
+
+                @* Kaydedilmemiş taslak bandı — localStorage'da bekleyen içerik varsa JS gösterir *@
+                <div class="dlo-draft-bar" id="dlo-draft-bar" style="display:none;">
+                    <span class="material-icons" style="font-size:18px;">history</span>
+                    <span id="dlo-draft-msg">Kaydedilmemiş bir taslak bulundu.</span>
+                    <div style="flex:1"></div>
+                    <button type="button" class="dlo-draft-restore" onclick="dloRestoreDraft()">Geri Yükle</button>
+                    <button type="button" class="dlo-draft-drop" onclick="dloDiscardDraft()">Yoksay</button>
+                </div>
+
+                <div class="dlo-toolbar" id="dlo-toolbar-visual">
+                    <button type="button" title="Kalın" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('bold');"><strong>B</strong></button>
+                    <button type="button" title="İtalik" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('italic');"><em>I</em></button>
+                    <button type="button" title="Altı çizili" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('underline');"><u>U</u></button>
+                    <button type="button" title="Üstü çizili" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('strikeThrough');"><s>S</s></button>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Başlık 1" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('formatBlock', false, 'h1');">H<sub>1</sub></button>
+                    <button type="button" title="Başlık 2" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('formatBlock', false, 'h2');">H<sub>2</sub></button>
+                    <button type="button" title="Başlık 3" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('formatBlock', false, 'h3');">H<sub>3</sub></button>
+                    <button type="button" title="Başlık 4" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('formatBlock', false, 'h4');">H<sub>4</sub></button>
+                    <select title="Yazı Boyutu" onchange="window.dloRestoreCursor && window.dloRestoreCursor(); if(this.value) { document.execCommand('fontSize', false, this.value); this.value=''; }" style="border:1px solid #e5e7eb;border-radius:6px;padding:4px 6px;background:#fff;font-size:.78rem;cursor:pointer;">
+                        <option value="">Boyut</option>
+                        <option value="1">Çok küçük</option>
+                        <option value="2">Küçük</option>
+                        <option value="3">Normal</option>
+                        <option value="4">Büyük</option>
+                        <option value="5">Daha büyük</option>
+                        <option value="6">Çok büyük</option>
+                        <option value="7">Devasa</option>
+                    </select>
+                    <button type="button" title="Üst simge (X²)" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('superscript');">X<sup>²</sup></button>
+                    <button type="button" title="Alt simge (H₂O)" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('subscript');">X<sub>₂</sub></button>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Girinti azalt" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('outdent');"><span class="material-icons" style="font-size:18px;">format_indent_decrease</span></button>
+                    <button type="button" title="Girinti arttır" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('indent');"><span class="material-icons" style="font-size:18px;">format_indent_increase</span></button>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Geri al (Ctrl+Z)" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('undo');"><span class="material-icons" style="font-size:18px;">undo</span></button>
+                    <button type="button" title="İleri al (Ctrl+Y)" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('redo');"><span class="material-icons" style="font-size:18px;">redo</span></button>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Numaralı liste" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('insertOrderedList');"><span class="material-icons" style="font-size:18px;">format_list_numbered</span></button>
+                    <button type="button" title="Madde liste" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('insertUnorderedList');"><span class="material-icons" style="font-size:18px;">format_list_bulleted</span></button>
+                    <span class="dlo-sep"></span>
+                    <div class="dlo-color-wrap">
+                        <button type="button" title="Yazı Rengi" onclick="dloToggleColor(event, 'fore')"><span class="material-icons" style="font-size:18px;">format_color_text</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-color-menu" id="dlo-color-menu-fore">
+                            <div class="dlo-color-grid">
+                                <button type="button" style="background:#1a1a1a" onclick="dloApplyColor('fore','#1a1a1a')"></button>
+                                <button type="button" style="background:#ef4444" onclick="dloApplyColor('fore','#ef4444')"></button>
+                                <button type="button" style="background:#f97316" onclick="dloApplyColor('fore','#f97316')"></button>
+                                <button type="button" style="background:#eab308" onclick="dloApplyColor('fore','#eab308')"></button>
+                                <button type="button" style="background:#22c55e" onclick="dloApplyColor('fore','#22c55e')"></button>
+                                <button type="button" style="background:#06b6d4" onclick="dloApplyColor('fore','#06b6d4')"></button>
+                                <button type="button" style="background:#2563eb" onclick="dloApplyColor('fore','#2563eb')"></button>
+                                <button type="button" style="background:#7c3aed" onclick="dloApplyColor('fore','#7c3aed')"></button>
+                                <button type="button" style="background:#ec4899" onclick="dloApplyColor('fore','#ec4899')"></button>
+                                <button type="button" style="background:#7d9344" onclick="dloApplyColor('fore','#7d9344')"></button>
+                                <button type="button" style="background:#6b7280" onclick="dloApplyColor('fore','#6b7280')"></button>
+                                <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="dloApplyColor('fore','#ffffff')"></button>
+                            </div>
+                            <input type="color" class="dlo-color-input" onchange="dloApplyColor('fore', this.value)" />
+                        </div>
+                    </div>
+                    <div class="dlo-color-wrap">
+                        <button type="button" title="Vurgu (Arka plan)" onclick="dloToggleColor(event, 'back')"><span class="material-icons" style="font-size:18px;">format_color_fill</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-color-menu" id="dlo-color-menu-back">
+                            <div class="dlo-color-grid">
+                                <button type="button" style="background:#fef3c7" onclick="dloApplyColor('back','#fef3c7')"></button>
+                                <button type="button" style="background:#fee2e2" onclick="dloApplyColor('back','#fee2e2')"></button>
+                                <button type="button" style="background:#dcfce7" onclick="dloApplyColor('back','#dcfce7')"></button>
+                                <button type="button" style="background:#dbeafe" onclick="dloApplyColor('back','#dbeafe')"></button>
+                                <button type="button" style="background:#ede9fe" onclick="dloApplyColor('back','#ede9fe')"></button>
+                                <button type="button" style="background:#fce7f3" onclick="dloApplyColor('back','#fce7f3')"></button>
+                                <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="dloApplyColor('back','transparent')"></button>
+                            </div>
+                            <input type="color" class="dlo-color-input" onchange="dloApplyColor('back', this.value)" />
+                        </div>
+                    </div>
+                    <span class="dlo-sep"></span>
+                    <div class="dlo-align-wrap">
+                        <button type="button" title="Hizalama" onclick="dloToggleAlign(event)"><span class="material-icons" style="font-size:18px;">format_align_left</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-align-menu" id="dlo-align-menu">
+                            <button type="button" title="Sola" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('justifyLeft'); dloHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_left</span></button>
+                            <button type="button" title="Ortaya" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('justifyCenter'); dloHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_center</span></button>
+                            <button type="button" title="Sağa" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('justifyRight'); dloHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_right</span></button>
+                            <button type="button" title="İki yana" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('justifyFull'); dloHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_justify</span></button>
+                        </div>
+                    </div>
+                    <button type="button" title="Link ekle" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); var u=prompt('URL:','https://'); if(u) document.execCommand('createLink', false, u);"><span class="material-icons" style="font-size:18px;">link</span></button>
+                    <button type="button" title="Biçimi temizle" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('removeFormat');"><span class="material-icons" style="font-size:18px;">format_clear</span></button>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Alıntı (Blockquote)" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('formatBlock', false, 'blockquote'); dloSync();"><span class="material-icons" style="font-size:18px;">format_quote</span></button>
+                    <button type="button" title="Kod bloğu" onclick="dloWrapBlock('pre')"><span class="material-icons" style="font-size:18px;">code</span></button>
+                    <button type="button" title="Yatay çizgi" onclick="window.dloRestoreCursor && window.dloRestoreCursor(); document.execCommand('insertHTML', false, '<hr/>'); dloSync();"><span class="material-icons" style="font-size:18px;">horizontal_rule</span></button>
+                    <div class="dlo-table-wrap">
+                        <button type="button" title="Tablo ekle" onclick="dloToggleTablePicker(event)"><span class="material-icons" style="font-size:18px;">grid_on</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-table-picker" id="dlo-table-picker">
+                            <div class="dlo-table-picker-label" id="dlo-table-picker-label">Boyut seçin</div>
+                            <div class="dlo-table-grid" id="dlo-table-grid"></div>
+                            <div class="dlo-table-actions">
+                                <button type="button" onclick="dloInsertCustomTable()">Özel boyut...</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dlo-cell-color-wrap">
+                        <button type="button" title="Hücre arka planı" onclick="dloToggleCellColor(event)"><span class="material-icons" style="font-size:18px;">border_color</span></button>
+                        <div class="dlo-cell-color-menu" id="dlo-cell-color-menu">
+                            <div class="dlo-cell-color-label">Hücreyi boya:</div>
+                            <div class="dlo-color-grid">
+                                <button type="button" style="background:#fef3c7" onclick="dloColorCell('#fef3c7')"></button>
+                                <button type="button" style="background:#fee2e2" onclick="dloColorCell('#fee2e2')"></button>
+                                <button type="button" style="background:#fed7aa" onclick="dloColorCell('#fed7aa')"></button>
+                                <button type="button" style="background:#dcfce7" onclick="dloColorCell('#dcfce7')"></button>
+                                <button type="button" style="background:#dbeafe" onclick="dloColorCell('#dbeafe')"></button>
+                                <button type="button" style="background:#ede9fe" onclick="dloColorCell('#ede9fe')"></button>
+                                <button type="button" style="background:#fce7f3" onclick="dloColorCell('#fce7f3')"></button>
+                                <button type="button" style="background:#f3f4f6" onclick="dloColorCell('#f3f4f6')"></button>
+                                <button type="button" style="background:#1a1a1a" onclick="dloColorCell('#1a1a1a')"></button>
+                                <button type="button" style="background:#ef4444" onclick="dloColorCell('#ef4444')"></button>
+                                <button type="button" style="background:#22c55e" onclick="dloColorCell('#22c55e')"></button>
+                                <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="dloColorCell('transparent')"></button>
+                            </div>
+                            <input type="color" class="dlo-color-input" onchange="dloColorCell(this.value)" />
+                            <div class="dlo-cell-color-actions">
+                                <button type="button" onclick="dloColorRow()">Satırı boya</button>
+                                <button type="button" onclick="dloColorCol()">Sütunu boya</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dlo-info-wrap">
+                        <button type="button" title="Bilgi kutusu" onclick="dloToggleInfoMenu(event)"><span class="material-icons" style="font-size:18px;">lightbulb</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-info-menu" id="dlo-info-menu">
+                            <button type="button" onclick="dloInsertInfo('info','💡 Bilgi'); dloHideInfoMenu();">💡 Bilgi</button>
+                            <button type="button" onclick="dloInsertInfo('warn','⚠ Uyarı'); dloHideInfoMenu();">⚠ Uyarı</button>
+                            <button type="button" onclick="dloInsertInfo('tip','✓ İpucu'); dloHideInfoMenu();">✓ İpucu</button>
+                            <button type="button" onclick="dloInsertInfo('error','✗ Hata'); dloHideInfoMenu();">✗ Hata</button>
+                        </div>
+                    </div>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="YouTube/Vimeo gömme" onclick="dloOpenVideoModal()"><span class="material-icons" style="font-size:18px;">smart_display</span></button>
+                    <span class="dlo-sep"></span>
+                    <div class="dlo-info-wrap">
+                        <button type="button" title="AI ile yeniden yaz" onclick="dloToggleAiMenu(event)" class="dlo-ai-btn"><span class="material-icons" style="font-size:18px;">auto_awesome</span><span class="dlo-ai-lbl">AI</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                        <div class="dlo-info-menu dlo-ai-menu" id="dlo-ai-menu">
+                            <button type="button" onclick="dloAiRewrite('summarize')"><span class="material-icons">short_text</span> Özetle <small>içeriği yarıya indir</small></button>
+                            <button type="button" onclick="dloAiRewrite('expand')"><span class="material-icons">notes</span> Genişlet <small>detaylandır, örnek ekle</small></button>
+                            <button type="button" onclick="dloAiRewrite('improve')"><span class="material-icons">auto_fix_high</span> İyileştir <small>akıcılaştır, hataları düzelt</small></button>
+                            <button type="button" onclick="dloAiRewrite('seo')"><span class="material-icons">trending_up</span> SEO Uyumlu <small>başlık + anahtar kelime</small></button>
+                        </div>
+                    </div>
+                    <span class="dlo-sep"></span>
+                    <button type="button" title="Tam ekran" onclick="dloToggleFullscreen()"><span class="material-icons" style="font-size:18px;" id="dlo-fs-icon">fullscreen</span></button>
+                    <span class="dlo-sep"></span>
+                    <span class="dlo-counter" id="dlo-word-count" style="font-size:.72rem;color:#6b7280;padding:0 6px;">0 kelime</span>
+                </div>
+
+                @* Rich text contentEditable — Dekolotus tarzı, resimler ve biçim görsel görünür *@
+                <div id="dlo-rich-editor" class="dlo-content dlo-rich" contenteditable="true"
+                     oninput="document.getElementById('dlo-content-hidden').value = this.innerHTML; document.getElementById('dlo-content-hidden').dispatchEvent(new Event('input',{bubbles:true}));"
+                     onkeyup="window.dloSaveCursor && window.dloSaveCursor();"
+                     onmouseup="window.dloSaveCursor && window.dloSaveCursor();"
+                     onfocus="window.dloSaveCursor && window.dloSaveCursor();"
+                     data-placeholder="Sayfa içeriğini buraya yazın. Görsel eklemek için yukarıdaki butonları kullanın veya Ctrl+V ile yapıştırın."></div>
+                @* HTML kod görünümü — switch ile görünür *@
+                <textarea id="dlo-html-editor" class="dlo-content dlo-html-view" style="display:none;font-family:'Menlo','Monaco',monospace;font-size:.85rem;min-height:340px;" placeholder="<h2>Başlık</h2><p>İçerik...</p>"
+                          oninput="document.getElementById('dlo-content-hidden').value = this.value; document.getElementById('dlo-content-hidden').dispatchEvent(new Event('input',{bubbles:true}));"></textarea>
+                @* Önizleme — frontend Page/View görünümüne yakın, salt okunur *@
+                <div id="dlo-preview" class="dlo-content dlo-preview-view" style="display:none;"></div>
+                <textarea id="dlo-content-hidden" style="display:none;" value="@GetContent()" @oninput="@((ChangeEventArgs e) => SetContent((string)e.Value))"></textarea>
+                <input type="hidden" id="dlo-page-id" value="@editing.PageID" />
+                <input type="hidden" id="dlo-page-lang" value="@activeLang" />
+                <script>
+                    (function () {
+                        // Initial içerik yükle (rich + html editor'ün ikisini de doldur)
+                        setTimeout(function () {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var html = document.getElementById('dlo-html-editor');
+                            var hid = document.getElementById('dlo-content-hidden');
+                            if (ed && hid && !ed.dataset.inited) {
+                                ed.innerHTML = hid.value || '';
+                                if (html) html.value = hid.value || '';
+                                ed.dataset.inited = '1';
+                            }
+                        }, 100);
+
+                        // Sync helper — sürekli kullanacağız
+                        function dloSync() {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var hid = document.getElementById('dlo-content-hidden');
+                            if (ed && hid) { hid.value = ed.innerHTML; hid.dispatchEvent(new Event('input', { bubbles: true })); }
+                            dloUpdateWordCount();
+                        }
+                        window.dloSync = dloSync;
+
+                        // Kelime sayacı
+                        function dloUpdateWordCount() {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var cnt = document.getElementById('dlo-word-count');
+                            if (!ed || !cnt) return;
+                            var text = (ed.innerText || '').trim();
+                            var words = text ? text.split(/\s+/).length : 0;
+                            cnt.textContent = words + ' kelime, ' + text.length + ' karakter';
+                        }
+                        setInterval(dloUpdateWordCount, 1500);
+
+                        // Kod / blockquote / blok wrap
+                        window.dloWrapBlock = function (tag) {
+                            window.dloRestoreCursor();
+                            var sel = window.getSelection().toString() || 'kod buraya';
+                            document.execCommand('insertHTML', false, '<' + tag + '>' + sel + '</' + tag + '>');
+                            dloSync();
+                        };
+
+                        // Modern tablo picker — 10x10 hover grid
+                        function dloBuildTableGrid() {
+                            var g = document.getElementById('dlo-table-grid');
+                            if (!g || g.dataset.built) return;
+                            g.dataset.built = '1';
+                            for (var r = 1; r <= 10; r++) {
+                                for (var c = 1; c <= 10; c++) {
+                                    var cell = document.createElement('div');
+                                    cell.className = 'dlo-table-pick-cell';
+                                    cell.dataset.r = r; cell.dataset.c = c;
+                                    cell.onmouseover = function () { dloHighlightPick(parseInt(this.dataset.r), parseInt(this.dataset.c)); };
+                                    cell.onclick = function () { dloInsertTablePick(parseInt(this.dataset.r), parseInt(this.dataset.c)); };
+                                    g.appendChild(cell);
+                                }
+                            }
+                        }
+                        function dloHighlightPick(rows, cols) {
+                            var cells = document.querySelectorAll('#dlo-table-grid .dlo-table-pick-cell');
+                            cells.forEach(function (c) {
+                                var r = parseInt(c.dataset.r), col = parseInt(c.dataset.c);
+                                c.classList.toggle('hover', r <= rows && col <= cols);
+                            });
+                            var lbl = document.getElementById('dlo-table-picker-label');
+                            if (lbl) lbl.textContent = rows + ' × ' + cols + ' tablo';
+                        }
+                        window.dloToggleTablePicker = function (ev) {
+                            ev && ev.stopPropagation();
+                            var p = document.getElementById('dlo-table-picker');
+                            if (p) p.classList.toggle('show');
+                            dloBuildTableGrid();
+                        };
+                        window.dloInsertTablePick = function (rows, cols) {
+                            var p = document.getElementById('dlo-table-picker');
+                            if (p) p.classList.remove('show');
+                            dloInsertTableHtml(rows, cols);
+                        };
+                        window.dloInsertCustomTable = function () {
+                            var p = document.getElementById('dlo-table-picker');
+                            if (p) p.classList.remove('show');
+                            var rows = parseInt(prompt('Satır:', '3'), 10) || 3;
+                            var cols = parseInt(prompt('Sütun:', '3'), 10) || 3;
+                            dloInsertTableHtml(rows, cols);
+                        };
+                        function dloInsertTableHtml(rows, cols) {
+                            window.dloRestoreCursor();
+                            var html = '<table style="border-collapse:collapse;width:100%;margin:14px 0;">';
+                            for (var r = 0; r < rows; r++) {
+                                html += '<tr>';
+                                for (var c = 0; c < cols; c++) {
+                                    var tag = r === 0 ? 'th' : 'td';
+                                    html += '<' + tag + ' style="border:1px solid #d1d5db;padding:8px;">' + (r === 0 ? 'Başlık ' + (c + 1) : '&nbsp;') + '</' + tag + '>';
+                                }
+                                html += '</tr>';
+                            }
+                            html += '</table><p>&nbsp;</p>';
+                            document.execCommand('insertHTML', false, html);
+                            dloSync();
+                        }
+                        window.dloInsertTable = function () { dloInsertCustomTable(); };
+
+                        // Hücre renklendirme — cursor'un olduğu td/th'yi boyar
+                        function dloFindCurrentCell() {
+                            var sel = window.getSelection();
+                            if (!sel.anchorNode) return null;
+                            var node = sel.anchorNode;
+                            while (node && node !== document.body) {
+                                if (node.tagName && (node.tagName === 'TD' || node.tagName === 'TH')) return node;
+                                node = node.parentNode;
+                            }
+                            return null;
+                        }
+                        window.dloToggleCellColor = function (ev) {
+                            ev && ev.stopPropagation();
+                            var m = document.getElementById('dlo-cell-color-menu');
+                            if (m) m.classList.toggle('show');
+                        };
+                        window.dloColorCell = function (color) {
+                            window.dloRestoreCursor();
+                            var cell = dloFindCurrentCell();
+                            if (!cell) { alert('Önce bir tablo hücresine tıklayın.'); return; }
+                            cell.style.backgroundColor = color;
+                            // Koyu arka plan ise yazı rengi otomatik beyaz
+                            if (/^#[0-2]/.test(color) || color === '#1a1a1a') cell.style.color = '#fff';
+                            else cell.style.color = '';
+                            var m = document.getElementById('dlo-cell-color-menu');
+                            if (m) m.classList.remove('show');
+                            dloSync();
+                        };
+                        window.dloColorRow = function () {
+                            window.dloRestoreCursor();
+                            var cell = dloFindCurrentCell(); if (!cell) { alert('Önce hücreye tıklayın.'); return; }
+                            var color = prompt('Renk (hex):', '#fef3c7'); if (!color) return;
+                            var row = cell.parentNode;
+                            if (row && row.tagName === 'TR') {
+                                Array.from(row.children).forEach(function (td) { td.style.backgroundColor = color; });
+                            }
+                            var m = document.getElementById('dlo-cell-color-menu');
+                            if (m) m.classList.remove('show');
+                            dloSync();
+                        };
+                        window.dloColorCol = function () {
+                            window.dloRestoreCursor();
+                            var cell = dloFindCurrentCell(); if (!cell) { alert('Önce hücreye tıklayın.'); return; }
+                            var color = prompt('Renk (hex):', '#dbeafe'); if (!color) return;
+                            var row = cell.parentNode;
+                            if (!row || row.tagName !== 'TR') return;
+                            var idx = Array.from(row.children).indexOf(cell);
+                            var table = row.closest('table');
+                            if (!table) return;
+                            Array.from(table.rows).forEach(function (tr) {
+                                if (tr.cells[idx]) tr.cells[idx].style.backgroundColor = color;
+                            });
+                            var m = document.getElementById('dlo-cell-color-menu');
+                            if (m) m.classList.remove('show');
+                            dloSync();
+                        };
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.closest('.dlo-table-wrap')) { var p = document.getElementById('dlo-table-picker'); if (p) p.classList.remove('show'); }
+                            if (!e.target.closest('.dlo-cell-color-wrap')) { var m = document.getElementById('dlo-cell-color-menu'); if (m) m.classList.remove('show'); }
+                        });
+
+                        // Info Box (Bilgi/Uyarı/İpucu/Hata kutuları)
+                        window.dloInsertInfo = function (kind, label) {
+                            window.dloRestoreCursor();
+                            var colors = { info:'#2563eb;background:#dbeafe', warn:'#d97706;background:#fef3c7', tip:'#16a34a;background:#dcfce7', error:'#dc2626;background:#fee2e2' };
+                            var html = '<div style="border-left:4px solid ' + colors[kind] + ';padding:14px 18px;border-radius:0 8px 8px 0;margin:14px 0;color:#1f2937;"><strong>' + label + '</strong><br/>Buraya açıklama yazın...</div><p>&nbsp;</p>';
+                            document.execCommand('insertHTML', false, html);
+                            dloSync();
+                        };
+                        window.dloToggleInfoMenu = function (ev) { ev && ev.stopPropagation(); var m = document.getElementById('dlo-info-menu'); if (m) m.classList.toggle('show'); };
+                        window.dloHideInfoMenu = function () { var m = document.getElementById('dlo-info-menu'); if (m) m.classList.remove('show'); };
+                        document.addEventListener('click', function (e) { if (!e.target.closest('.dlo-info-wrap')) dloHideInfoMenu(); });
+
+                        // YouTube / Vimeo modern modal
+                        var dloVideoProvider = 'youtube';
+                        window.dloOpenVideoModal = function () {
+                            window.dloRestoreCursor();
+                            var m = document.getElementById('dlo-video-modal');
+                            if (m) m.classList.add('show');
+                            var inp = document.getElementById('dlo-video-url');
+                            if (inp) { inp.value = ''; inp.focus(); }
+                            var pv = document.getElementById('dlo-video-preview');
+                            if (pv) pv.innerHTML = '<div class="dlo-video-empty">Bir URL yapıştırın, önizleme burada görünür</div>';
+                        };
+                        window.dloCloseVideoModal = function () {
+                            var m = document.getElementById('dlo-video-modal');
+                            if (m) m.classList.remove('show');
+                        };
+                        window.dloSetVideoProvider = function (p) {
+                            dloVideoProvider = p;
+                            document.querySelectorAll('.dlo-video-tab').forEach(function (t) {
+                                t.classList.toggle('active', t.dataset.provider === p);
+                            });
+                            var inp = document.getElementById('dlo-video-url');
+                            if (inp) inp.placeholder = p === 'youtube' ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' : 'https://vimeo.com/123456789';
+                            dloUpdateVideoPreview();
+                        };
+                        function dloExtractVideoId(url) {
+                            if (!url) return null;
+                            var yt = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+                            var vm = url.match(/vimeo\.com\/(\d+)/);
+                            if (yt) return { provider: 'youtube', id: yt[1] };
+                            if (vm) return { provider: 'vimeo', id: vm[1] };
+                            // ID-only girilmişse mevcut provider'ı kullan
+                            if (/^[a-zA-Z0-9_-]{6,15}$/.test(url.trim())) return { provider: dloVideoProvider, id: url.trim() };
+                            return null;
+                        }
+                        function dloBuildVideoEmbed(info, opts) {
+                            opts = opts || {};
+                            var src = info.provider === 'youtube'
+                                ? 'https://www.youtube.com/embed/' + info.id + '?rel=0'
+                                  + (opts.autoplay ? '&autoplay=1' : '')
+                                  + (opts.mute ? '&mute=1' : '')
+                                  + (opts.loop ? '&loop=1&playlist=' + info.id : '')
+                                : 'https://player.vimeo.com/video/' + info.id
+                                  + (opts.autoplay ? '?autoplay=1' : '')
+                                  + (opts.mute ? (opts.autoplay ? '&' : '?') + 'muted=1' : '')
+                                  + (opts.loop ? (opts.autoplay || opts.mute ? '&' : '?') + 'loop=1' : '');
+                            return '<div style="position:relative;padding-bottom:56.25%;height:0;margin:14px 0;"><iframe src="' + src + '" style="position:absolute;top:0;left:0;width:100%;height:100%;" frameborder="0" allowfullscreen></iframe></div>';
+                        }
+                        window.dloUpdateVideoPreview = function () {
+                            var inp = document.getElementById('dlo-video-url');
+                            var pv = document.getElementById('dlo-video-preview');
+                            if (!inp || !pv) return;
+                            var info = dloExtractVideoId(inp.value);
+                            if (!info) {
+                                pv.innerHTML = '<div class="dlo-video-empty">' + (inp.value ? 'Geçersiz URL/ID' : 'Bir URL yapıştırın, önizleme burada görünür') + '</div>';
+                                return;
+                            }
+                            pv.innerHTML = dloBuildVideoEmbed(info, {});
+                        };
+                        window.dloInsertVideoFromModal = function () {
+                            var inp = document.getElementById('dlo-video-url');
+                            var info = inp ? dloExtractVideoId(inp.value) : null;
+                            if (!info) { alert('Geçerli bir YouTube veya Vimeo URL/ID girin.'); return; }
+                            var opts = {
+                                autoplay: document.getElementById('dlo-video-autoplay').checked,
+                                mute: document.getElementById('dlo-video-mute').checked,
+                                loop: document.getElementById('dlo-video-loop').checked
+                            };
+                            window.dloRestoreCursor();
+                            document.execCommand('insertHTML', false, dloBuildVideoEmbed(info, opts));
+                            dloSync();
+                            dloCloseVideoModal();
+                        };
+                        // Geriye dönük uyumluluk
+                        window.dloEmbedVideo = dloOpenVideoModal;
+
+                        // Tam ekran toggle
+                        window.dloToggleFullscreen = function () {
+                            var modal = document.querySelector('.dlo-edit-modal');
+                            var icon = document.getElementById('dlo-fs-icon');
+                            if (!modal) return;
+                            if (modal.classList.toggle('fullscreen')) {
+                                if (icon) icon.textContent = 'fullscreen_exit';
+                            } else {
+                                if (icon) icon.textContent = 'fullscreen';
+                            }
+                        };
+
+                        // Renk seçici toggle/apply
+                        window.dloToggleColor = function (ev, kind) {
+                            ev && ev.stopPropagation();
+                            var foreM = document.getElementById('dlo-color-menu-fore');
+                            var backM = document.getElementById('dlo-color-menu-back');
+                            if (foreM) foreM.classList.remove('show');
+                            if (backM) backM.classList.remove('show');
+                            var t = (kind === 'fore' ? foreM : backM);
+                            if (t) t.classList.add('show');
+                        };
+                        window.dloApplyColor = function (kind, color) {
+                            window.dloRestoreCursor && window.dloRestoreCursor();
+                            if (kind === 'fore') document.execCommand('foreColor', false, color);
+                            else document.execCommand('hiliteColor', false, color === 'transparent' ? 'transparent' : color);
+                            var foreM = document.getElementById('dlo-color-menu-fore');
+                            var backM = document.getElementById('dlo-color-menu-back');
+                            if (foreM) foreM.classList.remove('show');
+                            if (backM) backM.classList.remove('show');
+                            var hid = document.getElementById('dlo-content-hidden');
+                            var ed = document.getElementById('dlo-rich-editor');
+                            if (hid && ed) { hid.value = ed.innerHTML; hid.dispatchEvent(new Event('input', { bubbles: true })); }
+                        };
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.closest('.dlo-color-wrap')) {
+                                var f = document.getElementById('dlo-color-menu-fore'); if (f) f.classList.remove('show');
+                                var b = document.getElementById('dlo-color-menu-back'); if (b) b.classList.remove('show');
+                            }
+                        });
+
+                        // Hizalama menüsü toggle
+                        window.dloToggleAlign = function (ev) {
+                            ev && ev.stopPropagation();
+                            var m = document.getElementById('dlo-align-menu');
+                            if (m) m.classList.toggle('show');
+                        };
+                        window.dloHideAlign = function () {
+                            var m = document.getElementById('dlo-align-menu');
+                            if (m) m.classList.remove('show');
+                        };
+                        document.addEventListener('click', function (e) {
+                            var m = document.getElementById('dlo-align-menu');
+                            var w = e.target.closest('.dlo-align-wrap');
+                            if (m && !w) m.classList.remove('show');
+                        });
+
+                        // Mode switch — Görsel ↔ HTML
+                        window.dloSetMode = function (mode) {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var html = document.getElementById('dlo-html-editor');
+                            var tb = document.getElementById('dlo-toolbar-visual');
+                            var btnV = document.getElementById('dlo-mode-visual');
+                            var btnH = document.getElementById('dlo-mode-html');
+                            var btnP = document.getElementById('dlo-mode-preview');
+                            var pv = document.getElementById('dlo-preview');
+                            // Önizlemeden çıkarken her zaman gizle
+                            if (pv) pv.style.display = 'none';
+                            if (btnP) btnP.classList.remove('active');
+                            if (mode === 'preview') {
+                                // Aktif kaynaktan (görsel ya da HTML) güncel içeriği al
+                                var src = (html && html.style.display !== 'none') ? html.value : (ed ? ed.innerHTML : '');
+                                if (pv) { pv.innerHTML = src || '<p style="color:#9ca3af;">İçerik boş.</p>'; pv.style.display = 'block'; }
+                                if (ed) ed.style.display = 'none';
+                                if (html) html.style.display = 'none';
+                                if (tb) { tb.style.opacity = '0.4'; tb.style.pointerEvents = 'none'; }
+                                btnV.classList.remove('active');
+                                btnH.classList.remove('active');
+                                if (btnP) btnP.classList.add('active');
+                                return;
+                            }
+                            if (mode === 'html') {
+                                // Görsel → HTML: visual'ın HTML'ini textarea'ya kopyala
+                                if (html && ed) html.value = ed.innerHTML;
+                                if (ed) ed.style.display = 'none';
+                                if (html) html.style.display = 'block';
+                                if (tb) tb.style.opacity = '0.4', tb.style.pointerEvents = 'none';
+                                btnV.classList.remove('active');
+                                btnH.classList.add('active');
+                            } else {
+                                // HTML → Görsel: textarea'nın HTML'ini contentEditable'a yükle
+                                if (ed && html) ed.innerHTML = html.value;
+                                if (html) html.style.display = 'none';
+                                if (ed) ed.style.display = 'block';
+                                if (tb) tb.style.opacity = '1', tb.style.pointerEvents = 'auto';
+                                btnH.classList.remove('active');
+                                btnV.classList.add('active');
+                            }
+                        };
+
+                        // Cursor pozisyonunu sakla — buton tıklamada selection kaybolduğunda restore et
+                        var savedRange = null;
+                        window.dloSaveCursor = function () {
+                            var sel = window.getSelection();
+                            if (sel && sel.rangeCount > 0) {
+                                var ed = document.getElementById('dlo-rich-editor');
+                                if (ed && ed.contains(sel.anchorNode)) {
+                                    savedRange = sel.getRangeAt(0).cloneRange();
+                                }
+                            }
+                        };
+                        window.dloRestoreCursor = function () {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            if (!ed) return;
+                            ed.focus();
+                            if (savedRange) {
+                                var sel = window.getSelection();
+                                sel.removeAllRanges();
+                                sel.addRange(savedRange);
+                            } else {
+                                // Hiç tıklanmadıysa içeriğin sonuna git
+                                var range = document.createRange();
+                                range.selectNodeContents(ed);
+                                range.collapse(false);
+                                var sel = window.getSelection();
+                                sel.removeAllRanges();
+                                sel.addRange(range);
+                            }
+                        };
+
+                        /* ---------------- AI ile yeniden yaz ---------------- */
+                        window.dloToggleAiMenu = function (e) {
+                            e.stopPropagation();
+                            var m = document.getElementById('dlo-ai-menu');
+                            if (m) m.classList.toggle('open');
+                        };
+                        document.addEventListener('click', function () {
+                            var m = document.getElementById('dlo-ai-menu');
+                            if (m) m.classList.remove('open');
+                        });
+
+                        window.dloAiRewrite = async function (mode) {
+                            var m = document.getElementById('dlo-ai-menu');
+                            if (m) m.classList.remove('open');
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var htmlEd = document.getElementById('dlo-html-editor');
+                            if (!ed) return;
+
+                            // Seçim varsa sadece seçili bölüm, yoksa tüm içerik
+                            var sel = window.getSelection();
+                            var useSelection = false, range = null;
+                            if (sel && sel.rangeCount > 0 && !sel.isCollapsed && ed.contains(sel.anchorNode)) {
+                                range = sel.getRangeAt(0);
+                                var frag = range.cloneContents();
+                                var tmp = document.createElement('div');
+                                tmp.appendChild(frag);
+                                if ((tmp.innerText || '').trim().length > 20) { useSelection = true; }
+                            }
+                            var source = useSelection
+                                ? (function () { var t = document.createElement('div'); t.appendChild(range.cloneContents()); return t.innerHTML; })()
+                                : ((htmlEd && htmlEd.style.display !== 'none') ? htmlEd.value : ed.innerHTML);
+
+                            if (!source || (source.replace(/<[^>]*>/g, '').trim().length < 20)) {
+                                dloAiStatus('İşlenecek yeterli metin yok.', true);
+                                return;
+                            }
+
+                            var labels = { summarize: 'Özetleniyor', expand: 'Genişletiliyor', improve: 'İyileştiriliyor', seo: 'SEO için yeniden yazılıyor' };
+                            dloAiBusy(true, (labels[mode] || 'İşleniyor') + (useSelection ? ' (seçili bölüm)' : '') + '...');
+
+                            try {
+                                var lang = (document.getElementById('dlo-page-lang') || {}).value || 'Tr';
+                                var form = new FormData();
+                                form.append('html', source);
+                                form.append('mode', mode);
+                                form.append('lang', lang.toLowerCase());
+                                var res = await fetch('/admin/ai/rewrite', { method: 'POST', body: form, credentials: 'include' });
+                                var data = await res.json();
+                                if (!data.success) { dloAiStatus(data.error || 'AI yanıt vermedi.', true); dloAiBusy(false); return; }
+
+                                // Geri alma için önceki hali sakla
+                                window.dloAiUndoStack = window.dloAiUndoStack || [];
+                                window.dloAiUndoStack.push(ed.innerHTML);
+
+                                if (useSelection && range) {
+                                    range.deleteContents();
+                                    var holder = document.createElement('div');
+                                    holder.innerHTML = data.html;
+                                    var frag2 = document.createDocumentFragment();
+                                    while (holder.firstChild) frag2.appendChild(holder.firstChild);
+                                    range.insertNode(frag2);
+                                } else {
+                                    ed.innerHTML = data.html;
+                                }
+                                if (htmlEd) htmlEd.value = ed.innerHTML;
+                                dloSync();
+                                dloAiBusy(false);
+                                dloAiStatus('✓ AI içeriği güncelledi. Geri almak için Ctrl+Z yerine "AI Geri Al" düğmesini kullanın.', false, true);
+                            } catch (err) {
+                                dloAiBusy(false);
+                                dloAiStatus('Hata: ' + err.message, true);
+                            }
+                        };
+
+                        window.dloAiUndo = function () {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            var htmlEd = document.getElementById('dlo-html-editor');
+                            if (!ed || !window.dloAiUndoStack || !window.dloAiUndoStack.length) return;
+                            ed.innerHTML = window.dloAiUndoStack.pop();
+                            if (htmlEd) htmlEd.value = ed.innerHTML;
+                            dloSync();
+                            dloAiStatus('AI değişikliği geri alındı.', false);
+                        };
+
+                        function dloAiBusy(on, msg) {
+                            var ov = document.getElementById('dlo-ai-overlay');
+                            if (!ov) {
+                                ov = document.createElement('div');
+                                ov.id = 'dlo-ai-overlay';
+                                ov.className = 'dlo-ai-overlay';
+                                ov.innerHTML = '<div class="dlo-ai-box"><div class="dlo-ai-spin"></div><span id="dlo-ai-msg"></span></div>';
+                                document.body.appendChild(ov);
+                            }
+                            var t = document.getElementById('dlo-ai-msg');
+                            if (t) t.textContent = msg || '';
+                            ov.style.display = on ? 'flex' : 'none';
+                        }
+
+                        function dloAiStatus(msg, isErr, withUndo) {
+                            var bar = document.getElementById('dlo-draft-bar');
+                            var txt = document.getElementById('dlo-draft-msg');
+                            if (!bar || !txt) return;
+                            txt.textContent = msg;
+                            bar.style.display = 'flex';
+                            bar.className = 'dlo-draft-bar' + (isErr ? ' err' : ' ok');
+                            var restore = bar.querySelector('.dlo-draft-restore');
+                            var drop = bar.querySelector('.dlo-draft-drop');
+                            if (restore) { restore.textContent = 'AI Geri Al'; restore.onclick = window.dloAiUndo; restore.style.display = withUndo ? 'inline-flex' : 'none'; }
+                            if (drop) { drop.textContent = 'Kapat'; drop.onclick = function () { bar.style.display = 'none'; }; }
+                            if (!isErr) setTimeout(function () { if (bar) bar.style.display = 'none'; }, 12000);
+                        }
+
+                        /* ---------------- Otomatik taslak (localStorage, 30sn) ---------------- */
+                        function dloDraftKey() {
+                            var pid = (document.getElementById('dlo-page-id') || {}).value || '0';
+                            var lang = (document.getElementById('dlo-page-lang') || {}).value || 'Tr';
+                            return 'dloDraft_' + pid + '_' + lang;
+                        }
+
+                        window.dloSaveDraft = function () {
+                            try {
+                                var ed = document.getElementById('dlo-rich-editor');
+                                if (!ed || !ed.dataset.inited) return;
+                                var content = ed.innerHTML || '';
+                                if (!content.trim()) return;
+                                // Açılıştaki içerikle aynıysa taslak yazma
+                                if (ed.dataset.initial !== undefined && content === ed.dataset.initial) return;
+                                localStorage.setItem(dloDraftKey(), JSON.stringify({ html: content, at: Date.now() }));
+                                var st = document.getElementById('dlo-draft-state');
+                                if (st) {
+                                    var d = new Date();
+                                    st.textContent = '✓ taslak kaydedildi ' + d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+                                }
+                            } catch (e) { }
+                        };
+
+                        window.dloClearDraft = function () {
+                            try { localStorage.removeItem(dloDraftKey()); } catch (e) { }
+                            var st = document.getElementById('dlo-draft-state');
+                            if (st) st.textContent = '';
+                            var bar = document.getElementById('dlo-draft-bar');
+                            if (bar) bar.style.display = 'none';
+                        };
+
+                        window.dloDiscardDraft = function () { window.dloClearDraft(); };
+
+                        window.dloRestoreDraft = function () {
+                            try {
+                                var raw = localStorage.getItem(dloDraftKey());
+                                if (!raw) return;
+                                var d = JSON.parse(raw);
+                                var ed = document.getElementById('dlo-rich-editor');
+                                var htmlEd = document.getElementById('dlo-html-editor');
+                                if (ed && d.html) {
+                                    ed.innerHTML = d.html;
+                                    if (htmlEd) htmlEd.value = d.html;
+                                    dloSync();
+                                }
+                                var bar = document.getElementById('dlo-draft-bar');
+                                if (bar) bar.style.display = 'none';
+                            } catch (e) { }
+                        };
+
+                        // Modal açıldığında bekleyen taslak var mı kontrol et
+                        window.dloCheckDraft = function () {
+                            try {
+                                var raw = localStorage.getItem(dloDraftKey());
+                                if (!raw) return;
+                                var d = JSON.parse(raw);
+                                var ed = document.getElementById('dlo-rich-editor');
+                                if (!ed) return;
+                                if (!d.html || d.html === ed.innerHTML) { localStorage.removeItem(dloDraftKey()); return; }
+                                var mins = Math.round((Date.now() - (d.at || 0)) / 60000);
+                                var when = mins < 1 ? 'az önce' : (mins < 60 ? mins + ' dakika önce' : Math.round(mins / 60) + ' saat önce');
+                                var bar = document.getElementById('dlo-draft-bar');
+                                var msg = document.getElementById('dlo-draft-msg');
+                                if (bar && msg) {
+                                    msg.textContent = 'Kaydedilmemiş bir taslak bulundu (' + when + ').';
+                                    bar.className = 'dlo-draft-bar';
+                                    var restore = bar.querySelector('.dlo-draft-restore');
+                                    var drop = bar.querySelector('.dlo-draft-drop');
+                                    if (restore) { restore.textContent = 'Geri Yükle'; restore.onclick = window.dloRestoreDraft; restore.style.display = 'inline-flex'; }
+                                    if (drop) { drop.textContent = 'Yoksay'; drop.onclick = window.dloDiscardDraft; }
+                                    bar.style.display = 'flex';
+                                }
+                            } catch (e) { }
+                        };
+
+                        if (!window.dloDraftTimer) {
+                            window.dloDraftTimer = setInterval(function () { if (window.dloSaveDraft) window.dloSaveDraft(); }, 30000);
+                        }
+                        setTimeout(function () {
+                            var ed = document.getElementById('dlo-rich-editor');
+                            if (ed) ed.dataset.initial = ed.innerHTML;
+                            if (window.dloCheckDraft) window.dloCheckDraft();
+                        }, 400);
+                    })();
+                </script>
+
+                <div class="dlo-field" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;">
+                    <div>
+                        <label class="dlo-label">Meta Başlık (SEO)</label>
+                        <input type="text" class="dlo-input" @bind="editing.MetaTitle" @bind:event="oninput" />
+                    </div>
+                    <div>
+                        <label class="dlo-label">Meta Açıklama (SEO)</label>
+                        <input type="text" class="dlo-input" @bind="editing.MetaDescription" @bind:event="oninput" />
+                    </div>
+                </div>
+            </div>
+
+            @* YouTube/Vimeo modern popup *@
+            <div class="dlo-video-bd" id="dlo-video-modal" onclick="if(event.target===this) dloCloseVideoModal();">
+                <div class="dlo-video-modal">
+                    <div class="dlo-video-header">
+                        <h3><span class="material-icons" style="vertical-align:-5px;color:#dc2626;">smart_display</span> Video Gömme</h3>
+                        <button type="button" class="dlo-video-close" onclick="dloCloseVideoModal()"><span class="material-icons">close</span></button>
+                    </div>
+                    <div class="dlo-video-body">
+                        <div class="dlo-video-tabs">
+                            <button type="button" class="dlo-video-tab active" data-provider="youtube" onclick="dloSetVideoProvider('youtube')"><span style="color:#dc2626;font-size:1.2rem;">▶</span> YouTube</button>
+                            <button type="button" class="dlo-video-tab" data-provider="vimeo" onclick="dloSetVideoProvider('vimeo')"><span style="color:#1ab7ea;font-weight:700;">Vimeo</span></button>
+                        </div>
+                        <label class="dlo-video-label">Video URL veya ID:</label>
+                        <input type="text" id="dlo-video-url" class="dlo-video-input" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ" oninput="dloUpdateVideoPreview()" />
+                        <div id="dlo-video-preview" class="dlo-video-preview"></div>
+                        <div class="dlo-video-opts">
+                            <label><input type="checkbox" id="dlo-video-autoplay" /> Otomatik oynat</label>
+                            <label><input type="checkbox" id="dlo-video-mute" checked /> Sessiz başla</label>
+                            <label><input type="checkbox" id="dlo-video-loop" /> Tekrarla</label>
+                        </div>
+                    </div>
+                    <div class="dlo-video-footer">
+                        <button type="button" class="dlo-btn-cancel" onclick="dloCloseVideoModal()">İptal</button>
+                        <button type="button" class="dlo-btn-save" onclick="dloInsertVideoFromModal()"><span class="material-icons" style="vertical-align:-5px;">play_arrow</span> Ekle</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dlo-edit-footer">
+                <AiTranslateAllButton EntityType="Page" EntityId="@editing.PageID" SourceLang="tr"
+                    ButtonText="AI ile Tümünü Çevir"
+                    FieldMap="@(new Dictionary<string, Func<string>>{
+                        ["PageName"] = () => editing.PageName,
+                        ["PageContent"] = () => editing.PageContent
+                    })"
+                    Setters="@(new Dictionary<string, Action<string, string>>{
+                        ["PageName"] = (lang, val) => SetNameForLang(lang, val),
+                        ["PageContent"] = (lang, val) => SetContentForLang(lang, val)
+                    })"
+                    OnComplete="@(async () => { await InvokeAsync(StateHasChanged); })" />
+                <div style="flex:1"></div>
+                <button type="button" class="dlo-btn-cancel" @onclick="@(() => editOpen = false)" @onclick:stopPropagation="true">İptal</button>
+                <button type="button" class="dlo-btn-save" @onclick="SaveEdit" @onclick:stopPropagation="true"><span class="material-icons" style="vertical-align:-5px;">save</span> Değişiklikleri Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .dlo-edit-bd { position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;animation:dloFade .2s ease; }
+        @@keyframes dloFade { from { opacity:0; } to { opacity:1; } }
+        .dlo-edit-modal { background:#fff;border-radius:14px;width:96%;max-width:1100px;max-height:94vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.3); }
+        .dlo-edit-header { padding:18px 28px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center; }
+        .dlo-edit-header h2 { margin:0;font-size:1.3rem;color:#1f2937;font-weight:700; }
+        .dlo-page-name { color:#7c3aed;font-weight:600;margin-left:6px; }
+        .dlo-close { background:none;border:none;cursor:pointer;color:#6b7280;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px; }
+        .dlo-close:hover { background:#f3f4f6;color:#1f2937; }
+        .dlo-tabs { display:flex;gap:0;border-bottom:2px solid #e5e7eb;padding:0 28px;overflow-x:auto; }
+        .dlo-tab { background:none;border:none;padding:14px 18px;font-size:.85rem;font-weight:700;color:#9ca3af;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;letter-spacing:.5px;white-space:nowrap;transition:color .15s; }
+        .dlo-tab.active { color:#1e40af;border-bottom-color:#2563eb; }
+        .dlo-tab.disabled { color:#d1d5db;cursor:not-allowed; }
+        .dlo-tab:hover:not(.disabled) { color:#1f2937; }
+        .dlo-edit-body { padding:24px 28px;overflow-y:auto;flex:1; }
+        .dlo-field { margin-bottom:18px; }
+        .dlo-label { display:block;font-weight:600;margin-bottom:6px;font-size:.85rem;color:#374151; }
+        .dlo-input { width:100%;padding:12px 14px;border:1.5px solid #d1d5db;border-radius:8px;font-size:.95rem;background:#fff;transition:border-color .15s,box-shadow .15s;font-family:inherit; }
+        .dlo-input:focus { outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.15); }
+        .dlo-section-title { font-size:.85rem;font-weight:700;color:#6b7280;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.5px; }
+        .dlo-img-box { background:#f9fafb;border:1px dashed #d1d5db;border-radius:10px;padding:18px;margin-bottom:14px; }
+        .dlo-img-help { margin:0 0 10px;font-size:.88rem;color:#6b7280; }
+        .dlo-btn-row { display:flex;gap:10px;align-items:center;flex-wrap:wrap; }
+        .dlo-btn-blue { background:#2563eb;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.85rem;letter-spacing:.5px; }
+        .dlo-btn-blue:hover { background:#1d4ed8; }
+        .dlo-btn-red { background:#dc2626;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.85rem;letter-spacing:.5px; }
+        .dlo-btn-red:hover { background:#b91c1c; }
+        .dlo-img-hint { font-size:.82rem;color:#6b7280; }
+        .dlo-img-foot { margin:10px 0 0;font-size:.78rem;color:#9ca3af; }
+        .dlo-quick-bar { display:flex;gap:8px;align-items:center;margin-bottom:12px;padding:8px 0; }
+        .dlo-quick-label { font-size:.85rem;color:#374151;font-weight:600;margin-right:4px; }
+        .dlo-quick-black { background:#111;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:.78rem;font-weight:600;cursor:pointer; }
+        .dlo-quick-white { background:#fff;color:#111;border:1.5px solid #e5e7eb;padding:6px 14px;border-radius:6px;font-size:.78rem;font-weight:600;cursor:pointer; }
+        .dlo-mode-switch { display:flex;gap:0;margin-bottom:0;align-items:flex-end; }
+        .dlo-mode-link { display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:600;color:#2563eb;text-decoration:none;padding:6px 10px;border-radius:6px;margin-bottom:4px; }
+        .dlo-mode-link:hover { background:#eff6ff;text-decoration:none;color:#1d4ed8; }
+        .dlo-draft-state { font-size:.72rem;color:#16a34a;font-weight:600;margin:0 10px 8px 0;white-space:nowrap; }
+
+        /* Taslak / AI durum bandı */
+        .dlo-draft-bar { display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-bottom:none;font-size:.82rem;color:#78350f;font-weight:500; }
+        .dlo-draft-bar .material-icons { font-size:18px;color:#d97706; }
+        .dlo-draft-bar.ok { background:#f0fdf4;border-color:#bbf7d0;color:#14532d; }
+        .dlo-draft-bar.ok .material-icons { color:#16a34a; }
+        .dlo-draft-bar.err { background:#fef2f2;border-color:#fecaca;color:#7f1d1d; }
+        .dlo-draft-bar.err .material-icons { color:#dc2626; }
+        .dlo-draft-restore, .dlo-draft-drop { border:none;cursor:pointer;border-radius:6px;padding:5px 12px;font-size:.76rem;font-weight:700;display:inline-flex;align-items:center; }
+        .dlo-draft-restore { background:#2563eb;color:#fff; }
+        .dlo-draft-restore:hover { background:#1d4ed8; }
+        .dlo-draft-drop { background:transparent;color:#6b7280; }
+        .dlo-draft-drop:hover { background:rgba(0,0,0,.05);color:#1f2937; }
+
+        /* Önizleme görünümü — frontend sayfa stiline yakın */
+        .dlo-preview-view { min-height:340px;max-height:60vh;overflow-y:auto;background:#fdfdfd;padding:28px 34px;font-size:1rem;line-height:1.8;color:#333; }
+        .dlo-preview-view img { max-width:100%;height:auto; }
+        .dlo-preview-view h1 { font-size:2rem;margin:.4em 0 .5em; }
+        .dlo-preview-view h2 { font-size:1.55rem;margin:1.2em 0 .5em; }
+        .dlo-preview-view h3 { font-size:1.25rem;margin:1.1em 0 .5em; }
+        .dlo-preview-view table { width:100%;border-collapse:collapse;margin:16px 0; }
+        .dlo-preview-view td, .dlo-preview-view th { border:1px solid #e5e7eb;padding:8px 10px; }
+        .dlo-preview-view blockquote { border-left:4px solid #d1d5db;margin:14px 0;padding:6px 16px;color:#4b5563;background:#f9fafb; }
+
+        /* AI menüsü */
+        .dlo-ai-btn { display:inline-flex;align-items:center;gap:3px;color:#7c3aed !important; }
+        .dlo-ai-lbl { font-size:.74rem;font-weight:800;letter-spacing:.4px; }
+        .dlo-ai-menu { min-width:250px !important; }
+        .dlo-ai-menu.open { display:flex !important; }
+        .dlo-ai-menu button { flex-direction:column;align-items:flex-start !important;gap:1px !important;padding:9px 12px !important; }
+        .dlo-ai-menu button .material-icons { font-size:16px;color:#7c3aed;margin-right:6px;vertical-align:-3px; }
+        .dlo-ai-menu button small { color:#9ca3af;font-size:.72rem;font-weight:400;padding-left:22px; }
+        .dlo-ai-overlay { display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:12000;align-items:center;justify-content:center; }
+        .dlo-ai-box { background:#fff;border-radius:14px;padding:26px 34px;display:flex;align-items:center;gap:16px;font-size:.92rem;font-weight:600;color:#1f2937;box-shadow:0 20px 50px rgba(0,0,0,.28); }
+        .dlo-ai-spin { width:26px;height:26px;border:3px solid #ede9fe;border-top-color:#7c3aed;border-radius:50%;animation:dloSpin .8s linear infinite; }
+        @@keyframes dloSpin { to { transform:rotate(360deg); } }
+        .dlo-video-bd { display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9500;align-items:center;justify-content:center;padding:20px; }
+        .dlo-video-bd.show { display:flex; }
+        .dlo-video-modal { background:#fff;border-radius:14px;width:96%;max-width:680px;box-shadow:0 24px 60px rgba(0,0,0,0.3);display:flex;flex-direction:column;max-height:90vh; }
+        .dlo-video-header { padding:18px 24px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center; }
+        .dlo-video-header h3 { margin:0;font-size:1.15rem;color:#1f2937;font-weight:700; }
+        .dlo-video-close { background:none;border:none;cursor:pointer;color:#6b7280;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px; }
+        .dlo-video-close:hover { background:#f3f4f6;color:#1f2937; }
+        .dlo-video-body { padding:18px 24px;overflow-y:auto; }
+        .dlo-video-tabs { display:flex;gap:0;border-bottom:2px solid #e5e7eb;margin:-4px 0 16px;padding:0; }
+        .dlo-video-tab { background:none;border:none;padding:10px 18px;font-size:.92rem;font-weight:600;color:#9ca3af;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;display:inline-flex;align-items:center;gap:8px;transition:color .15s; }
+        .dlo-video-tab.active { color:#1e40af;border-bottom-color:#2563eb; }
+        .dlo-video-tab:hover:not(.active) { color:#1f2937; }
+        .dlo-video-label { display:block;font-weight:600;margin-bottom:6px;font-size:.88rem;color:#374151; }
+        .dlo-video-input { width:100%;padding:12px 14px;border:1.5px solid #d1d5db;border-radius:8px;font-size:.95rem;background:#fff;font-family:inherit;margin-bottom:14px; }
+        .dlo-video-input:focus { outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.15); }
+        .dlo-video-preview { background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:8px;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:hidden; }
+        .dlo-video-preview iframe { border-radius:4px; }
+        .dlo-video-preview > div { width:100%; }
+        .dlo-video-empty { color:#9ca3af;font-size:.88rem;text-align:center;padding:60px 0; }
+        .dlo-video-opts { display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid #f3f4f6; }
+        .dlo-video-opts label { display:flex;align-items:center;gap:6px;font-size:.88rem;color:#374151;cursor:pointer; }
+        .dlo-video-footer { padding:14px 24px;border-top:1px solid #e5e7eb;display:flex;justify-content:flex-end;gap:10px; }
+        .dlo-table-wrap, .dlo-cell-color-wrap { position:relative; }
+        .dlo-table-picker { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:14px;z-index:1000; }
+        .dlo-table-picker.show { display:block; }
+        .dlo-table-picker-label { font-size:.78rem;color:#6b7280;margin-bottom:8px;font-weight:600;text-align:center; }
+        .dlo-table-grid { display:grid;grid-template-columns:repeat(10, 22px);grid-template-rows:repeat(10, 22px);gap:2px;margin-bottom:8px; }
+        .dlo-table-pick-cell { width:22px;height:22px;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:3px;cursor:pointer; }
+        .dlo-table-pick-cell.hover { background:#2563eb;border-color:#1e40af; }
+        .dlo-table-actions { display:flex;justify-content:center;border-top:1px solid #e5e7eb;padding-top:8px;margin-top:4px; }
+        .dlo-table-actions button { background:none;border:none;color:#2563eb;font-size:.78rem;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:4px; }
+        .dlo-table-actions button:hover { background:#eff6ff; }
+        .dlo-cell-color-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:12px;z-index:1000;width:192px; }
+        .dlo-cell-color-menu.show { display:block; }
+        .dlo-cell-color-label { font-size:.78rem;color:#6b7280;margin-bottom:8px;font-weight:600; }
+        .dlo-cell-color-actions { display:flex;gap:4px;margin-top:8px;border-top:1px solid #e5e7eb;padding-top:8px; }
+        .dlo-cell-color-actions button { flex:1;background:#f3f4f6;border:none;color:#374151;font-size:.75rem;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:4px; }
+        .dlo-cell-color-actions button:hover { background:#e5e7eb; }
+        .dlo-info-wrap { position:relative; }
+        .dlo-info-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:1000;min-width:140px;flex-direction:column;gap:2px; }
+        .dlo-info-menu.show { display:flex; }
+        .dlo-info-menu button { width:100%;background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:8px;color:#374151;border-radius:6px;padding:8px 12px;text-align:left;font-size:.85rem;font-weight:500; }
+        .dlo-info-menu button:hover { background:#f3f4f6; }
+        .dlo-edit-modal.fullscreen { max-width:100% !important;width:100% !important;height:100vh !important;max-height:100vh !important;border-radius:0; }
+        .dlo-edit-modal.fullscreen .dlo-rich, .dlo-edit-modal.fullscreen .dlo-html-view { min-height:calc(100vh - 380px); max-height:none; }
+        .dlo-rich blockquote { border-left:4px solid #6b8e58;padding:8px 18px;margin:14px 0;background:#f6f8f1;font-style:italic;color:#374151; }
+        .dlo-rich pre { background:#f3f4f6;border:1px solid #e5e7eb;border-radius:6px;padding:14px;font-family:'Menlo','Monaco',monospace;font-size:.85rem;overflow-x:auto;margin:14px 0; }
+        .dlo-rich hr { border:none;border-top:2px solid #e5e7eb;margin:24px 0; }
+        .dlo-rich table { border-collapse:collapse;width:100%;margin:14px 0; }
+        .dlo-rich th, .dlo-rich td { border:1px solid #d1d5db;padding:8px;text-align:left; }
+        .dlo-rich th { background:#f9fafb;font-weight:600; }
+        .dlo-color-wrap { position:relative; }
+        .dlo-color-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:10px;z-index:1000;width:172px; }
+        .dlo-color-menu.show { display:block; }
+        .dlo-color-grid { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px; }
+        .dlo-color-grid button { width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;padding:0; }
+        .dlo-color-grid button:hover { transform:scale(1.15);border-color:#1f2937; }
+        .dlo-color-input { width:100%;height:32px;border:1px solid #e5e7eb;border-radius:6px;cursor:pointer;padding:2px; }
+        .dlo-align-wrap { position:relative; }
+        .dlo-align-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;gap:2px;z-index:1000;flex-direction:column; }
+        .dlo-align-menu.show { display:flex; }
+        .dlo-align-menu button { width:32px;height:32px;background:none;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#374151;border-radius:6px; }
+        .dlo-align-menu button:hover { background:#f3f4f6; }
+        .dlo-mode-btn { background:#f3f4f6;border:1px solid #e5e7eb;border-bottom:none;padding:8px 14px;font-size:.82rem;font-weight:600;cursor:pointer;color:#6b7280;display:inline-flex;align-items:center;gap:6px;border-radius:8px 8px 0 0;margin-right:4px;transition:all .15s; }
+        .dlo-mode-btn:hover { background:#e5e7eb;color:#1f2937; }
+        .dlo-mode-btn.active { background:#2563eb;color:#fff;border-color:#2563eb; }
+        .dlo-toolbar { display:flex;gap:4px;align-items:center;border:1px solid #e5e7eb;border-radius:0 8px 0 0;padding:6px 10px;background:#f9fafb;flex-wrap:wrap;row-gap:6px; }
+        .dlo-toolbar button { background:none;border:none;width:30px;height:30px;border-radius:6px;cursor:pointer;color:#374151;display:flex;align-items:center;justify-content:center; }
+        .dlo-toolbar button:hover { background:#e5e7eb; }
+        .dlo-sep { width:1px;height:20px;background:#d1d5db;margin:0 4px; }
+        .dlo-content { width:100%;padding:14px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;font-size:.95rem;line-height:1.7;color:#1f2937;background:#fff;font-family:inherit; }
+        .dlo-content:focus { outline:none;border-color:#2563eb; }
+        .dlo-rich { min-height:340px;max-height:600px;overflow-y:auto; }
+        .dlo-rich img { max-width:100%;height:auto;display:block;margin:14px 0;border-radius:4px; }
+        .dlo-rich h1 { font-size:1.6rem;font-weight:700;margin:18px 0 12px; }
+        .dlo-rich h2 { font-size:1.3rem;font-weight:700;margin:14px 0 10px; }
+        .dlo-rich p { margin:0 0 12px; }
+        .dlo-rich a { color:#2563eb;text-decoration:underline; }
+        .dlo-rich ul, .dlo-rich ol { padding-left:24px;margin:0 0 12px; }
+        .dlo-rich:empty:before { content:attr(data-placeholder);color:#9ca3af; }
+        .dlo-edit-footer { padding:16px 28px;border-top:1px solid #e5e7eb;display:flex;justify-content:flex-end;gap:10px; }
+        .dlo-btn-cancel { background:#f3f4f6;color:#374151;border:none;padding:10px 22px;border-radius:8px;font-weight:600;cursor:pointer; }
+        .dlo-btn-cancel:hover { background:#e5e7eb; }
+        .dlo-btn-save { background:#2563eb;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.95rem; }
+        .dlo-btn-save:hover { background:#1d4ed8; }
+    </style>
+}
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Sayfa Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.PageName ?? $"Sayfa #{deleteTarget.PageID}")</strong> sayfasını silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Page> all;
+    private List<Page> filtered;
+    private string searchText = "";
+    private bool editOpen = false;
+    private Page editing;
+    private string activeLang = "Tr";
+
+    private void SwitchLang(string lang) { activeLang = lang; StateHasChanged(); }
+
+    private string GetName() => activeLang switch
+    {
+        "En" => editing?.PageNameEn, "Ar" => editing?.PageNameAr, "De" => editing?.PageNameDe,
+        "It" => editing?.PageNameIt, "Es" => editing?.PageNameEs, "Fr" => editing?.PageNameFr,
+        "Ru" => editing?.PageNameRu, _ => editing?.PageName
+    };
+    private void SetName(string v)
+    {
+        if (editing == null) return;
+        switch (activeLang)
+        {
+            case "En": editing.PageNameEn = v; break; case "Ar": editing.PageNameAr = v; break;
+            case "De": editing.PageNameDe = v; break; case "It": editing.PageNameIt = v; break;
+            case "Es": editing.PageNameEs = v; break; case "Fr": editing.PageNameFr = v; break;
+            case "Ru": editing.PageNameRu = v; break; default: editing.PageName = v; break;
+        }
+    }
+    private string GetContent() => activeLang switch
+    {
+        "En" => editing?.PageContentEn, "Ar" => editing?.PageContentAr, "De" => editing?.PageContentDe,
+        "It" => editing?.PageContentIt, "Es" => editing?.PageContentEs, "Fr" => editing?.PageContentFr,
+        "Ru" => editing?.PageContentRu, _ => editing?.PageContent
+    };
+    private void SetContent(string v)
+    {
+        if (editing == null) return;
+        switch (activeLang)
+        {
+            case "En": editing.PageContentEn = v; break; case "Ar": editing.PageContentAr = v; break;
+            case "De": editing.PageContentDe = v; break; case "It": editing.PageContentIt = v; break;
+            case "Es": editing.PageContentEs = v; break; case "Fr": editing.PageContentFr = v; break;
+            case "Ru": editing.PageContentRu = v; break; default: editing.PageContent = v; break;
+        }
+    }
+    private void SetNameForLang(string lang, string v)
+    {
+        if (editing == null) return;
+        switch (lang.ToLower())
+        {
+            case "en": editing.PageNameEn = v; break; case "ar": editing.PageNameAr = v; break;
+            case "de": editing.PageNameDe = v; break; case "it": editing.PageNameIt = v; break;
+            case "es": editing.PageNameEs = v; break; case "fr": editing.PageNameFr = v; break;
+            case "ru": editing.PageNameRu = v; break;
+        }
+    }
+    private void SetContentForLang(string lang, string v)
+    {
+        if (editing == null) return;
+        switch (lang.ToLower())
+        {
+            case "en": editing.PageContentEn = v; break; case "ar": editing.PageContentAr = v; break;
+            case "de": editing.PageContentDe = v; break; case "it": editing.PageContentIt = v; break;
+            case "es": editing.PageContentEs = v; break; case "fr": editing.PageContentFr = v; break;
+            case "ru": editing.PageContentRu = v; break;
+        }
+    }
+
+    private void NoOp() { }
+
+    private void OpenEdit(Page p)
+    {
+        editing = new Page
+        {
+            PageID = p.PageID,
+            PageName = p.PageName, PageContent = p.PageContent,
+            Slug = p.Slug, MetaTitle = p.MetaTitle, MetaDescription = p.MetaDescription,
+            CoverImagePath = p.CoverImagePath, IsPublished = p.IsPublished, PublishedDate = p.PublishedDate,
+            PageNameEn = p.PageNameEn, PageContentEn = p.PageContentEn,
+            PageNameAr = p.PageNameAr, PageContentAr = p.PageContentAr,
+            PageNameDe = p.PageNameDe, PageContentDe = p.PageContentDe,
+            PageNameIt = p.PageNameIt, PageContentIt = p.PageContentIt,
+            PageNameEs = p.PageNameEs, PageContentEs = p.PageContentEs,
+            PageNameFr = p.PageNameFr, PageContentFr = p.PageContentFr,
+            PageNameRu = p.PageNameRu, PageContentRu = p.PageContentRu
+        };
+        activeLang = "Tr";
+        editOpen = true;
+        StateHasChanged();
+    }
+
+    private void OnDosyaSec()
+    {
+        NotificationService.Notify(NotificationSeverity.Info, "Dosya Seç", "Görsel yükleme yakında. Şimdilik manuel olarak URL'i 'Kapak Görseli' alanına yapıştırabilirsiniz.");
+    }
+
+    private void OnPanodanYapistir()
+    {
+        NotificationService.Notify(NotificationSeverity.Info, "Pano", "Görseli kopyalayıp textarea'ya Ctrl+V yapıştırın (HTML olarak).");
+    }
+
+    private void InsertSnippet(string html)
+    {
+        editing.PageContent = (editing.PageContent ?? "") + "\n" + html;
+        StateHasChanged();
+    }
+
+    private async Task SaveEdit()
+    {
+        Console.WriteLine($"[SaveEdit] called. editing={editing?.PageID} name={editing?.PageName}");
+        NotificationService.Notify(NotificationSeverity.Info, "Kaydediliyor", $"ID={editing?.PageID}, Ad={editing?.PageName}");
+        if (editing == null) { Console.WriteLine("[SaveEdit] editing is null!"); return; }
+        if (string.IsNullOrWhiteSpace(editing.PageName))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Sayfa adı zorunlu.");
+            return;
+        }
+        try
+        {
+            // Raw ADO.NET UPDATE — typed parameter, null → "" fallback (DBNull crash bypass)
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"UPDATE `Page` SET
+                `PageName`=@n,`PageContent`=@c,`Slug`=@s,`MetaTitle`=@mt,`MetaDescription`=@md,`CoverImagePath`=@ci,
+                `PageNameEn`=@nEn,`PageContentEn`=@cEn,`PageNameAr`=@nAr,`PageContentAr`=@cAr,
+                `PageNameDe`=@nDe,`PageContentDe`=@cDe,`PageNameIt`=@nIt,`PageContentIt`=@cIt,
+                `PageNameEs`=@nEs,`PageContentEs`=@cEs,`PageNameFr`=@nFr,`PageContentFr`=@cFr,
+                `PageNameRu`=@nRu,`PageContentRu`=@cRu
+                WHERE `PageID`=@id;";
+            void addStr(string name, string val)
+            {
+                var p = cmd.CreateParameter();
+                p.ParameterName = name;
+                p.DbType = System.Data.DbType.String;
+                p.Value = (object)val ?? string.Empty;
+                cmd.Parameters.Add(p);
+            }
+            void addInt(string name, int val)
+            {
+                var p = cmd.CreateParameter();
+                p.ParameterName = name;
+                p.DbType = System.Data.DbType.Int32;
+                p.Value = val;
+                cmd.Parameters.Add(p);
+            }
+            addStr("@n", editing.PageName); addStr("@c", editing.PageContent);
+            addStr("@s", editing.Slug); addStr("@mt", editing.MetaTitle);
+            addStr("@md", editing.MetaDescription); addStr("@ci", editing.CoverImagePath);
+            addStr("@nEn", editing.PageNameEn); addStr("@cEn", editing.PageContentEn);
+            addStr("@nAr", editing.PageNameAr); addStr("@cAr", editing.PageContentAr);
+            addStr("@nDe", editing.PageNameDe); addStr("@cDe", editing.PageContentDe);
+            addStr("@nIt", editing.PageNameIt); addStr("@cIt", editing.PageContentIt);
+            addStr("@nEs", editing.PageNameEs); addStr("@cEs", editing.PageContentEs);
+            addStr("@nFr", editing.PageNameFr); addStr("@cFr", editing.PageContentFr);
+            addStr("@nRu", editing.PageNameRu); addStr("@cRu", editing.PageContentRu);
+            addInt("@id", editing.PageID);
+            var affected = await cmd.ExecuteNonQueryAsync();
+            // Kayıt başarılı → bekleyen localStorage taslağını temizle
+            try { await JS.InvokeVoidAsync("dloClearDraft"); } catch { }
+            editOpen = false;
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", $"Sayfa güncellendi. ({affected} satır)");
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[AdminPageGrid.SaveEdit] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load()
+    {
+        try
+        {
+            // Raw ADO.NET — Page tablosunda DB'de NULL int kolon olabilir
+            all = await Task.Run(() =>
+            {
+                var list = new List<Page>();
+                var conn = Db.Database.GetDbConnection();
+                if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = @"SELECT `PageID`,`PageName`,`PageContent`,`Slug`,`MetaTitle`,`MetaDescription`,`CoverImagePath`,`IsPublished`,`PublishedDate`,
+                    `PageNameEn`,`PageContentEn`,`PageNameAr`,`PageContentAr`,`PageNameDe`,`PageContentDe`,
+                    `PageNameIt`,`PageContentIt`,`PageNameEs`,`PageContentEs`,`PageNameFr`,`PageContentFr`,`PageNameRu`,`PageContentRu`
+                    FROM `Page` ORDER BY `PageID`;";
+                using var r = cmd.ExecuteReader();
+                string getS(int i) => r.IsDBNull(i) ? null : r.GetString(i);
+                while (r.Read())
+                {
+                    list.Add(new Page
+                    {
+                        PageID = r.IsDBNull(0) ? 0 : Convert.ToInt32(r.GetValue(0)),
+                        PageName = getS(1), PageContent = getS(2), Slug = getS(3),
+                        MetaTitle = getS(4), MetaDescription = getS(5), CoverImagePath = getS(6),
+                        IsPublished = !r.IsDBNull(7) && Convert.ToBoolean(r.GetValue(7)),
+                        PublishedDate = r.IsDBNull(8) ? null : (DateTime?)r.GetDateTime(8),
+                        PageNameEn = getS(9), PageContentEn = getS(10),
+                        PageNameAr = getS(11), PageContentAr = getS(12),
+                        PageNameDe = getS(13), PageContentDe = getS(14),
+                        PageNameIt = getS(15), PageContentIt = getS(16),
+                        PageNameEs = getS(17), PageContentEs = getS(18),
+                        PageNameFr = getS(19), PageContentFr = getS(20),
+                        PageNameRu = getS(21), PageContentRu = getS(22)
+                    });
+                }
+                return list;
+            });
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[AdminPageGrid.Load] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Yükleme hatası", inner.Message);
+            all = new List<Page>();
+        }
+        Filter();
+    }
+    private void Filter()
+    {
+        var q = (all ?? new()).AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(searchText)) { var t = searchText.ToLower(); q = q.Where(p => (p.PageName ?? "").ToLower().Contains(t) || (p.PageContent ?? "").ToLower().Contains(t)); }
+        filtered = q.ToList();
+        StateHasChanged();
+    }
+    private async Task Toggle(Page p)
+    {
+        p.IsPublished = !p.IsPublished;
+        if (p.IsPublished && !p.PublishedDate.HasValue) p.PublishedDate = DateTime.Now;
+        await Db.SaveChangesAsync();
+        await Load();
+    }
+    private async Task AddNew()
+    {
+        try
+        {
+            await Db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO `Page` (`PageName`,`Slug`,`IsPublished`) VALUES ({0},{1},{2});",
+                "Yeni Sayfa", "yeni-sayfa-" + DateTime.Now.Ticks, false);
+            NotificationService.Notify(NotificationSeverity.Success, "Eklendi", "Yeni sayfa oluşturuldu.");
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[AdminPageGrid.AddNew] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+    private Page deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Page p) { deleteTarget = p; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var p = deleteTarget;
+        deleteConfirmOpen = false;
+        if (p == null) return;
+        try
+        {
+            // Raw ADO.NET DELETE — EF Core DBNull mapping crash bypass
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM `Page` WHERE `PageID`=@id;";
+            var param = cmd.CreateParameter();
+            param.ParameterName = "@id";
+            param.DbType = System.Data.DbType.Int32;
+            param.Value = p.PageID;
+            cmd.Parameters.Add(param);
+            var affected = await cmd.ExecuteNonQueryAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"{p.PageName} ({affected} satır)");
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; Console.WriteLine($"[ConfirmDelete] {inner.GetType().Name}: {inner.Message}"); NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+}

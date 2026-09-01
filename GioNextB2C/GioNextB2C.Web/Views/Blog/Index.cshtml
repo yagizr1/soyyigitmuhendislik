@@ -1,0 +1,55 @@
+@model List<GioNextB2C.Db.Entities.Concrete.BlogPost>
+@{
+    ViewBag.seoTitle = "Blog";
+    ViewBag.seoDescription = "Son yazılar ve haberler";
+    var culture = ViewBag.Culture as string ?? "tr";
+}
+
+<div class="pub-container" style="padding:28px 16px 72px;">
+    <h1 style="font-weight: 700; margin-bottom: 8px;">📝 Blog</h1>
+    <p style="color: var(--text-secondary); margin-bottom: 32px;">Son yazılar (@ViewBag.TotalCount yazı)</p>
+
+    @if (Model == null || !Model.Any())
+    {
+        <div style="text-align: center; padding: 80px 20px; background: var(--surface-2); border-radius: 16px;">
+            <div style="font-size: 4rem; margin-bottom: 16px;">📭</div>
+            <h4>Henüz yayınlanmış blog yazısı yok</h4>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            @foreach (var p in Model)
+            {
+                <div class="col-md-4 mb-4">
+                    <a href="/blog/@p.Slug" style="text-decoration: none; color: inherit;">
+                        <article style="background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-1); height: 100%;">
+                            @if (!string.IsNullOrWhiteSpace(p.CoverImagePath))
+                            {
+                                <img src="@p.CoverImagePath" alt="@p.TitleTr" style="width:100%; height: 220px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div style="height:220px; background: linear-gradient(135deg,#667eea,#764ba2); display:flex; align-items:center; justify-content:center; color:#fff; font-size:3rem;">📝</div>
+                            }
+                            <div style="padding: 20px;">
+                                <h4 style="font-weight: 700; margin-bottom: 8px;">@p.Title.Get(culture)</h4>
+                                @{
+                                    var excerpt = p.Excerpt.Get(culture);
+                                    if (!string.IsNullOrWhiteSpace(excerpt))
+                                    {
+                                        <p style="color:#6c757d; font-size: 0.95rem; margin: 0;">@(excerpt.Length > 150 ? excerpt.Substring(0,150) + "..." : excerpt)</p>
+                                    }
+                                }
+                                <small style="color:#adb5bd; display:block; margin-top: 12px;">
+                                    @((p.PublishedDate ?? p.CreatedAt).ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")))
+                                    · 👁 @p.ViewCount görüntüleme
+                                </small>
+                            </div>
+                        </article>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</div>

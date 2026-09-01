@@ -1,0 +1,311 @@
+@{
+    // Tam HTML dokümanı — storefront layout'una gömülmemeli.
+    Layout = null;
+}
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="msapplication-TileColor" content="#0061da">
+    <meta name="theme-color" content="#1643a3">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="MobileOptimized" content="320">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
+
+    <!-- Title -->
+    <title>NatraSoft B2C Giriş</title>
+    <link rel="stylesheet" href="~/Content/assets-backend/fonts/fonts/font-awesome.min.css">
+
+    <!-- Font Family -->
+    <link href="https://fonts.googleapis.com/css?family=Lato:300,400,700,900" rel="stylesheet">
+
+    <!-- Sidemenu Css -->
+    <link href="~/Content/assets-backend/plugins/fullside-menu/css/style.css" rel="stylesheet">
+    <link href="~/Content/assets-backend/plugins/fullside-menu/waves.min.css" rel="stylesheet">
+
+    <!-- Dashboard Css -->
+    <link href="~/Content/assets-backend/css/dashboard.css" rel="stylesheet">
+
+    <!-- c3.js Charts Plugin -->
+    <link href="~/Content/assets-backend/plugins/charts-c3/c3-chart.css" rel="stylesheet">
+
+    <!-- Custom scroll bar css-->
+    <link href="~/Content/assets-backend/plugins/scroll-bar/jquery.mCustomScrollbar.css" rel="stylesheet">
+
+    <!--Font icons-->
+    <link href="~/Content/assets-backend/css/icons.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --theme-primary: #c0392b;
+            --theme-secondary: #962d22;
+            --theme-text: #1a1d24;
+        }
+        body {
+            background:
+                radial-gradient(circle at 15% 20%, rgba(99,102,241,.20), transparent 45%),
+                radial-gradient(circle at 85% 80%, rgba(236,72,153,.18), transparent 50%),
+                linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            font-family: 'Lato', sans-serif;
+            min-height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        body::before {
+            content: ""; position: fixed; inset: 0; pointer-events: none;
+            background:
+                radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,.4), transparent),
+                radial-gradient(1px 1px at 60% 70%, rgba(255,255,255,.3), transparent),
+                radial-gradient(2px 2px at 80% 20%, rgba(255,255,255,.35), transparent),
+                radial-gradient(1px 1px at 40% 60%, rgba(255,255,255,.25), transparent);
+            background-size: 200px 200px;
+            opacity: .6;
+            animation: gn-twinkle 8s ease-in-out infinite alternate;
+        }
+        @@keyframes gn-twinkle { from { opacity: .35; } to { opacity: .8; } }
+
+        .login-wrapper {
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            padding: 16px; position: relative; z-index: 1;
+        }
+
+        .login-card-modern {
+            max-width: 440px; width: 100%;
+            border-radius: 20px;
+            box-shadow:
+                0 24px 64px rgba(15, 23, 42, .55),
+                0 0 0 1px rgba(255,255,255,.06);
+            overflow: hidden;
+            background: rgba(255,255,255,.98);
+            backdrop-filter: blur(20px);
+            border-top: 5px solid #c0392b;
+            animation: gn-card-in .5s cubic-bezier(.34,1.56,.64,1);
+        }
+        @@keyframes gn-card-in { from { opacity: 0; transform: translateY(20px) scale(.95); } to { opacity: 1; transform: none; } }
+
+        .login-card-modern-header {
+            padding: 32px 32px 18px;
+            text-align: center;
+            border-bottom: 1px solid #eef1f4;
+            background: linear-gradient(180deg, #fafbfc, #fff);
+        }
+
+        .login-card-modern-header img {
+            max-height: 60px;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,.1));
+        }
+
+        .login-card-modern-title {
+            margin-top: 16px;
+            font-size: 22px;
+            font-weight: 800;
+            color: #111827;
+            letter-spacing: -.2px;
+        }
+        .login-card-modern-subtitle {
+            margin-top: 4px;
+            font-size: 13px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .login-card-modern-body {
+            padding: 28px 32px 30px;
+        }
+
+        .login-card-modern .lg-field {
+            position: relative;
+            margin-bottom: 14px;
+        }
+        .login-card-modern .form-control,
+        .login-card-modern .lg-field input.form-control {
+            border-radius: 999px;
+            padding: 0 18px 0 50px !important;
+            height: 48px;
+            line-height: 48px;
+            font-size: 14px;
+            background: #f7f8fa;
+            border: 1px solid #e3e6ea;
+            transition: all .18s ease;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .login-card-modern .form-control:focus {
+            background: #fff;
+            border-color: var(--theme-primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent);
+            outline: none;
+        }
+
+        .login-card-modern .lg-ico {
+            position: absolute !important;
+            left: 18px !important;
+            right: auto !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            font-size: 17px;
+            transition: color .18s ease;
+            pointer-events: none;
+            z-index: 5;
+            line-height: 1;
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+        }
+        .login-card-modern .lg-ico i {
+            color: #9ca3af !important;
+            display: inline-block;
+            line-height: 1;
+            font-size: 17px;
+        }
+        .login-card-modern .lg-field:focus-within .lg-ico i {
+            color: var(--theme-primary) !important;
+        }
+
+        .login-card-modern .btn-primary.btn_red {
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 14px;
+            padding: 13px 16px;
+            background: var(--theme-primary) !important;
+            border-color: var(--theme-primary) !important;
+            box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-primary) 30%, transparent);
+            transition: all .18s ease;
+            letter-spacing: .3px;
+        }
+        .login-card-modern .btn-primary.btn_red:hover {
+            background: var(--theme-secondary) !important;
+            border-color: var(--theme-secondary) !important;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px color-mix(in srgb, var(--theme-primary) 40%, transparent);
+        }
+
+        .login-card-modern .remember-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0 18px;
+            padding-left: 4px;
+        }
+        .login-card-modern .remember-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--theme-primary);
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .login-card-modern .remember-row label {
+            font-size: 13px;
+            color: #4b5563;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 0;
+            user-select: none;
+        }
+        .login-card-modern .custom-control-label {
+            font-size: 13px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+        .login-card-modern .custom-control-input:checked ~ .custom-control-label::before {
+            background: var(--theme-primary);
+            border-color: var(--theme-primary);
+        }
+
+        .alert { border-radius: 12px !important; padding: 12px 16px !important; font-size: 13.5px !important; border: none !important; }
+        .alert-danger { background: #fef2f2 !important; color: #b91c1c !important; }
+
+        .login-card-modern .small { font-size: 12.5px; color: var(--theme-primary); font-weight: 600; text-decoration: none; }
+        .login-card-modern .small:hover { text-decoration: underline; }
+
+        /* Brand footer */
+        .login-card-modern-footer {
+            text-align: center;
+            padding: 14px 32px 18px;
+            font-size: 11.5px;
+            color: #9ca3af;
+            background: #fafbfc;
+            border-top: 1px solid #f0f1f3;
+            font-weight: 600;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+        }
+        .login-card-modern-footer i { color: var(--theme-primary); margin-right: 4px; }
+    </style>
+</head>
+<body>
+    <div id="global-loader"></div>
+    <div class="login-wrapper">
+        <form class="login-card-modern" method="post">
+            <div class="login-card-modern-header">
+                @* Site ayarlarından gelen logo *@
+                @await Component.InvokeAsync("HeaderLogo")
+                <div class="login-card-modern-title">Yönetim Paneli</div>
+                <div class="login-card-modern-subtitle"><i class="fa fa-lock" style="margin-right:5px;font-size:11px;"></i> Devam etmek için giriş yapın</div>
+            </div>
+            <div class="login-card-modern-body">
+                @if (TempData["mesaj"] != null)
+                {
+                    <div class="alert alert-danger mb-3">@TempData["mesaj"]</div>
+                }
+                <div class="lg-field">
+                    <span class="lg-ico">
+                        <i class="mdi mdi-account"></i>
+                    </span>
+                    <input type="text" name="UserEmail" class="form-control" placeholder="Email Adresi Giriniz" autocomplete="username">
+                </div>
+                <div class="lg-field">
+                    <span class="lg-ico">
+                        <i class="zmdi zmdi-lock"></i>
+                    </span>
+                    <input type="password" name="UserPassword" class="form-control" id="exampleInputPassword1" placeholder="Şifre Giriniz" autocomplete="current-password">
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin:-6px 0 4px;">
+                    <a href="@Url.Action("SifremiUnuttum", "Account")" class="small">Şifremi Unuttum</a>
+                </div>
+                <div class="remember-row">
+                    <input type="checkbox" id="rememberMeChk" name="RememberMe" value="true" checked>
+                    <label for="rememberMeChk">Beni Hatırla (30 gün)</label>
+                </div>
+                <div class="form-footer">
+                    <button type="submit" class="btn btn-primary btn-block btn_red"><i class="fa fa-sign-in-alt" style="margin-right:6px;"></i> Giriş Yap</button>
+                </div>
+            </div>
+            <div class="login-card-modern-footer">
+                <i class="fa fa-shield-alt"></i> NatraSoft B2C · Güvenli yönetim
+            </div>
+        </form>
+    </div>
+    <!-- Dashboard js -->
+    <script src="~/Content/assets-backend/js/vendors/jquery-3.2.1.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/bootstrap.bundle.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/jquery.sparkline.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/selectize.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/jquery.tablesorter.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/circle-progress.min.js"></script>
+    <script src="~/Content/assets-backend/plugins/rating/jquery.rating-stars.js"></script>
+
+    <!-- Fullside-menu Js-->
+    <script src="~/Content/assets-backend/plugins/fullside-menu/jquery.slimscroll.min.js"></script>
+    <script src="~/Content/assets-backend/plugins/fullside-menu/waves.min.js"></script>
+
+    <!-- Custom scroll bar Js-->
+    <script src="~/Content/assets-backend/plugins/scroll-bar/jquery.mCustomScrollbar.concat.min.js"></script>
+
+    <!-- Custom Js-->
+    <script src="~/Content/assets-backend/js/custom.js"></script>
+</body>
+</html>

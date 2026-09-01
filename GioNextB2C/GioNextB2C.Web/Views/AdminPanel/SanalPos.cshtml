@@ -1,0 +1,6 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Sanal POS Yönetimi"; }
+<div class="page-header">
+    <h1>💳 Sanal POS Yönetimi</h1>
+</div>
+<component type="typeof(GioNextB2C.Web.Components.AdminPaymentProvidersGrid)" render-mode="Server" />

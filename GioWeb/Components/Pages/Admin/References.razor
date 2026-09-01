@@ -1,0 +1,301 @@
+@page "/admin/references"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<PageTitle>GioWeb - @L["References"]</PageTitle>
+<h3 class="page-title">🏢 @L["References"]</h3>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <RadzenButton Text="@L["Add"]" Icon="add" Click="@OnAdd" ButtonStyle="ButtonStyle.Primary" />
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <!-- DESKTOP GRID -->
+    <RadzenDataGrid Data="@_items.GlobalFilter(_searchQuery)" TItem="Reference" AllowSorting="true" AllowPaging="true" PageSize="20" class="responsive-grid">
+    <Columns>
+        <RadzenDataGridColumn TItem="Reference" Property="Id" Title="@L["ID"]" Width="60px" />
+        <RadzenDataGridColumn TItem="Reference" Title="@L["Logo"]" Width="120px">
+            <Template Context="r">
+                @if (!string.IsNullOrEmpty(r.LogoUrl))
+                { <img src="@r.LogoUrl" style="height:48px; width:auto; max-width:100px; border-radius:4px; object-fit:contain; background:#fff; border:1px solid #f1f5f9;" /> }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Reference" Property="CompanyName" Title="@L["CompanyName"]" />
+        <RadzenDataGridColumn TItem="Reference" Property="WebUrl" Title="@L["Website"]" Width="200px">
+            <Template Context="r">
+                @if (!string.IsNullOrEmpty(r.WebUrl))
+                { <a href="@r.WebUrl" target="_blank" style="color:var(--primary);">@r.WebUrl</a> }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Reference" Property="SortOrder" Title="@L["SortOrder"]" Width="80px" />
+        <RadzenDataGridColumn TItem="Reference" Property="IsActive" Title="@L["IsActive"]" Width="80px">
+            <Template Context="r"><RadzenSwitch Value="@r.IsActive" Disabled="true" /></Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Reference" Title="@L["Actions"]" Width="150px" Sortable="false">
+            <Template Context="r">
+                <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => OnEdit(r))" ButtonStyle="ButtonStyle.Info" class="me-1" data-tooltip="@L["Edit"]" />
+                <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => OnDelete(r))" ButtonStyle="ButtonStyle.Danger" data-tooltip="@L["Delete"]" />
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <!-- CARDS (FLEX WRAP) -->
+    <RadzenDataList Data="@_items.GlobalFilter(_searchQuery)" TItem="Reference" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="c">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <RadzenBadge BadgeStyle="@(c.IsActive ? BadgeStyle.Success : BadgeStyle.Light)" Text="@(c.IsActive ? L["Active"] : L["Passive"])" Style="font-size:0.7rem;" />
+                    <span style="font-weight:800; color:#94a3b8; font-size:0.8rem;">@L["ID"]: @c.Id</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:15px; align-items:center; margin-bottom:15px;">
+                    @if (!string.IsNullOrEmpty(c.LogoUrl))
+                    {
+                        <img src="@c.LogoUrl" style="height:100px; width:100px; border-radius:10px; object-fit:contain; border:1px solid #f1f5f9; padding:10px; background:white;" />
+                    }
+                    <div style="flex:1; width:100%; text-align:center;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@c.CompanyName</h4>
+                        @if (!string.IsNullOrEmpty(c.WebUrl))
+                        {
+                            <a href="@c.WebUrl" target="_blank" style="font-size:0.8rem; color:var(--primary); word-break:break-all;">@c.WebUrl</a>
+                        }
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <span style="font-size:0.8rem; color:#475569; font-weight:700;">@L["SortOrder"]: @c.SortOrder</span>
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => OnEdit(c))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" data-tooltip="@L["Edit"]" />
+                        <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => OnDelete(c))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" data-tooltip="@L["Delete"]" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@if (_showDialog)
+{
+    <div class="dialog-overlay" @onclick="@(() => { if (!_showCropDialog) _showDialog = false; })">
+        <div class="dialog-box" @onclick:stopPropagation="true">
+            <h4>@(_isNew ? L["Add"] : L["Edit"]) — @L["Reference"]</h4>
+            
+            <div class="form-group">
+                <RadzenLabel Text="@L["CompanyName"]" />
+                <RadzenTextBox @bind-Value="_edit.CompanyName" Style="width:100%;" />
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Logo"]" />
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                    @if (!string.IsNullOrEmpty(_edit.LogoUrl))
+                    {
+                        <img src="@_edit.LogoUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff;" />
+                    }
+                    <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectLogo"]" Size="ButtonSize.Small"
+                                  Click="@(() => _imgEditor!.OpenAsync(_edit.LogoUrl))" />
+                    <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small"
+                                  Click="@(() => _imgEditor!.OpenAndPasteAsync())" />
+                </div>
+                <RadzenTextBox @bind-Value="_edit.LogoUrl" Style="width:100%;" Placeholder="@L["OrEnterUrlLogo"]" />
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Website"]" style="display:block; margin-bottom:4px;" />
+                <RadzenTextBox @bind-Value="_edit.WebUrl" Style="width:100%;" Placeholder="@L["WebsitePlaceholder"]" />
+            </div>
+
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="6">
+                    <div class="form-group">
+                        <RadzenLabel Text="@L["SortOrder"]" />
+                        <RadzenNumeric @bind-Value="_edit.SortOrder" Style="width:100%;" />
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="6">
+                    <div class="form-group mt-3">
+                        <RadzenSwitch @bind-Value="_edit.IsActive" />
+                        <RadzenLabel Text="@L["IsActive"]" Style="margin-left:8px;" />
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showDialog = false)" />
+                <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" />
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showCropDialog)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:white;border-radius:12px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column;">
+            <div style="padding:16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;">
+                <h5 style="margin:0;">@L["EditLogo"]</h5>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _showCropDialog = false)" />
+            </div>
+            <div style="flex:1; overflow:hidden; background:#f0f0f0; min-height:300px;">
+                <img id="crop-target-ref" style="max-width:100%; display:block;" />
+            </div>
+            <div style="padding:16px; border-top:1px solid #eee; display:flex; gap:8px; justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showCropDialog = false)" />
+                <RadzenButton Text="@L["CropAndSave"]" Icon="crop" ButtonStyle="ButtonStyle.Primary" Click="@OnCropSave" />
+            </div>
+        </div>
+    </div>
+}
+
+@implements IDisposable
+
+<ImageEditor @ref="_imgEditor" Folder="references" OnSaved="OnImgEditorSaved" />
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private List<Reference> _items = new();
+    private Reference _edit = new();
+    private bool _showDialog, _isNew;
+    private ImageEditor? _imgEditor;
+
+    private void OnImgEditorSaved(string url) { _edit.LogoUrl = url; StateHasChanged(); }
+    private bool _showCropDialog;
+    private string? _pendingImageSrc;
+    private bool _cropperPending;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        await LoadData();
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) 
+        { 
+            try
+            {
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992) 
+                {
+                    _isCardView = true;
+                    StateHasChanged();
+                }
+            }
+            catch { }
+        }
+
+        if (_cropperPending && _showCropDialog && !string.IsNullOrEmpty(_pendingImageSrc))
+        {
+            _cropperPending = false;
+            await Task.Delay(200);
+            try {
+                await JS.InvokeVoidAsync("GioWeb.initCropper", "crop-target-ref", _pendingImageSrc);
+            } catch { }
+        }
+    }
+
+    private async Task LoadData() { using var db = await DbFactory.CreateDbContextAsync(); _items = await db.References.OrderBy(r => r.SortOrder).ToListAsync(); }
+
+    private void OnAdd() { _edit = new Reference { IsActive = true, SortOrder = _items.Count + 1 }; _isNew = true; _showDialog = true; StateHasChanged(); }
+    private void OnEdit(Reference r) { _edit = new Reference { Id = r.Id, CompanyName = r.CompanyName, LogoUrl = r.LogoUrl, WebUrl = r.WebUrl, SortOrder = r.SortOrder, IsActive = r.IsActive }; _isNew = false; _showDialog = true; StateHasChanged(); }
+
+    private async Task OnSave()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.CompanyName))
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["EnterCompanyName"]);
+            return;
+        }
+
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (_isNew) db.References.Add(_edit);
+        else 
+        { 
+            var e = await db.References.FindAsync(_edit.Id); 
+            if (e != null) 
+            { 
+                db.Entry(e).CurrentValues.SetValues(_edit);
+            } 
+        }
+        await db.SaveChangesAsync();
+        _showDialog = false; 
+        await LoadData();
+        Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+        StateHasChanged();
+    }
+
+    private async Task OnDelete(Reference r)
+    {
+        if (await Dialog.Confirm(string.Format(L["DeleteReferenceConfirm"], r.CompanyName), L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) == true)
+        { using var db = await DbFactory.CreateDbContextAsync(); var e = await db.References.FindAsync(r.Id); if (e != null) { db.References.Remove(e); await db.SaveChangesAsync(); } await LoadData(); StateHasChanged(); }
+    }
+
+    private async Task OnUpload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(25 * 1024 * 1024).CopyToAsync(ms);
+            _pendingImageSrc = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+            _showCropDialog = true;
+            _cropperPending = true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] References.OnUpload failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+
+    private async Task OnCropSave()
+    {
+        try
+        {
+            var croppedBase64 = await JS.InvokeAsync<string>("GioWeb.getCroppedBase64");
+            if (string.IsNullOrEmpty(croppedBase64)) return;
+            var bytes = Convert.FromBase64String(croppedBase64.Split(',')[1]);
+            var fileName = $"{Guid.NewGuid():N}.jpg";
+            var uploadPath = Path.Combine(Env.WebRootPath, "uploads", "references");
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+            await File.WriteAllBytesAsync(Path.Combine(uploadPath, fileName), bytes);
+            _edit.LogoUrl = $"/uploads/references/{fileName}";
+            _showCropDialog = false;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] References.OnCropSave failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+}

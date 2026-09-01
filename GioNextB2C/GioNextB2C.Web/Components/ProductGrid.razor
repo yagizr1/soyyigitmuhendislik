@@ -1,0 +1,236 @@
+@using Microsoft.AspNetCore.Components
+@inject IProductService ProductService
+@inject IProductImagesService ProductImagesService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .product-grid-container { padding: 0; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    .product-grid-header { background: #f8f9fa; padding: 20px; border-bottom: 1px solid #eee; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .product-grid-header h4 { margin: 0; color: #1a1a1a; font-weight: 700; }
+    .rz-grid-table thead th { background-color: #f1f3f5 !important; color: #495057 !important; font-weight: 600 !important; text-transform: uppercase; font-size: 0.8rem; }
+    .product-grid-container .rz-grid-table td { overflow: visible; }
+    
+    .product-thumbnail {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 1px solid #ddd;
+    }
+    .no-image-placeholder {
+        width: 60px;
+        height: 60px;
+        border-radius: 8px;
+        background: #f0f0f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #999;
+        font-size: 0.7rem;
+        border: 1px solid #eee;
+    }
+    .price-cell { font-weight: 600; color: #2c7be5; }
+    .grid-cell-tooltip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
+    .image-tooltip-wrapper { position: relative; display: inline-block; }
+    .image-tooltip-large {
+        position: absolute;
+        top: 50%;
+        left: 110%;
+        transform: translateY(-50%);
+        width: 260px;
+        max-height: 260px;
+        object-fit: contain;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        background: #fff;
+        box-shadow: 0 8px 22px rgba(0,0,0,0.3);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s ease-in-out;
+        z-index: 1000;
+    }
+    .image-tooltip-wrapper:hover .image-tooltip-large {
+        opacity: 1;
+    }
+</style>
+
+<div class="product-grid-container">
+    <div class="product-grid-header">
+        <h4 style="display:flex;align-items:center;gap:8px;"><span class="material-icons" style="color:#c0392b;">inventory_2</span> Ürün Yönetimi</h4>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <input type="text" class="gw-search-inline" placeholder="Hızlı Ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+            <button class="gw-btn-add" @onclick="OnAddProduct"><span class="material-icons">add</span> Yeni Ürün</button>
+        </div>
+    </div>
+    <style>
+        .gw-search-inline { padding:8px 12px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; min-width:240px; }
+        .gw-btn-add { padding:9px 16px; border-radius:6px; border:none; cursor:pointer; font-weight:600; font-size:.85rem; display:inline-flex; align-items:center; gap:6px; background:#c0392b; color:#fff; }
+        .gw-btn-add:hover { background:#a93226; }
+        .gw-btn-add .material-icons { font-size:18px; }
+        .gw-action-btn { width:34px; height:34px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; margin-right:4px; }
+        .gw-action-btn .material-icons { font-size:16px; }
+        .gw-action-edit { background:#3498db; }
+        .gw-action-del { background:#c0392b; }
+    </style>
+
+    <RadzenDataGrid @ref="grid" Data="@filteredProducts" TItem="Products"
+                    AllowPaging="true" PageSize="15" PagerHorizontalAlign="HorizontalAlign.Center"
+                    AllowSorting="true" AllowFiltering="false"
+                    AllowColumnResize="true" SelectionMode="DataGridSelectionMode.Single"
+                    Style="border: none; min-height: 600px;">
+        <Columns>
+            <RadzenDataGridColumn TItem="Products" Title="Resim" Width="90px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center">
+                <Template Context="product">
+                    @{ var imageUrl = GetProductImageUrl(product.stokKodu); }
+                    @if (!string.IsNullOrEmpty(imageUrl)) {
+                        <div class="image-tooltip-wrapper">
+                            <img class="product-thumbnail" src="@imageUrl" alt="@product.StokAciklamaB2C" />
+                            <img class="image-tooltip-large" src="@imageUrl" alt="@product.StokAciklamaB2C" />
+                        </div>
+                    } else {
+                        <div class="no-image-placeholder">Resim Yok</div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="stokKodu" Title="Stok Kodu" Width="130px">
+                <Template Context="product">
+                    <span class="grid-cell-tooltip" title="@(product.stokKodu ?? "")">@(product.stokKodu)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="StokAciklamaB2C" Title="Ürün Adı">
+                <Template Context="product">
+                    <span class="grid-cell-tooltip" title="@(product.StokAciklamaB2C ?? "")">@(product.StokAciklamaB2C)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="marka" Title="Marka" Width="120px">
+                <Template Context="product">
+                    <span class="grid-cell-tooltip" title="@(product.marka ?? "")">@(product.marka)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="KategoriAdi" Title="Kategori" Width="150px">
+                <Template Context="product">
+                    <span class="grid-cell-tooltip" title="@(product.KategoriAdi ?? "")">@(product.KategoriAdi)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="B2Csatisfiyati" Title="Fiyat" Width="110px" TextAlign="TextAlign.Right">
+                <Template Context="product">
+                    <span class="price-cell">@product.B2Csatisfiyati.ToString("N2") ₺</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Property="StokBakiye" Title="Stok" Width="90px" TextAlign="TextAlign.Center">
+                <Template Context="product">
+                    <RadzenBadge BadgeStyle="@(product.StokBakiye > 0 ? BadgeStyle.Success : BadgeStyle.Danger)" Text="@product.StokBakiye.ToString("N0")" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Products" Title="İşlemler" Width="140px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center">
+                <Template Context="product">
+                    <button class="gw-action-btn gw-action-edit" @onclick="@(() => OnEditProduct(product))" title="Düzenle"><span class="material-icons">edit</span></button>
+                    <button class="gw-action-btn gw-action-del" @onclick="@(() => OnDeleteProduct(product))" title="Sil"><span class="material-icons">delete</span></button>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<RadzenDialog />
+<RadzenNotification />
+<RadzenTooltip />
+<RadzenContextMenu />
+
+@code {
+    [Parameter] public bool OnlyMissingImages { get; set; } = false;
+
+    RadzenDataGrid<Products> grid;
+    List<Products> allProducts = new();
+    IEnumerable<Products> filteredProducts;
+    string searchText = "";
+    int count;
+    Dictionary<string, string> imageCache = new();
+    
+    [Inject] TooltipService tooltipService { get; set; }
+
+    void ShowTooltip(ElementReference elementReference, string text)
+    {
+        tooltipService.Open(elementReference, text);
+    }
+
+    protected override void OnInitialized() {
+        LoadProducts();
+    }
+
+    void LoadProducts() {
+        try {
+            var items = ProductService.GetAll() ?? new List<Products>();
+            if (OnlyMissingImages) {
+                var itemsHasImages = ProductImagesService.GetAll(x => x.IsActive == true).GroupBy(x => x.StockCode).Select(x => x.Key).ToList();
+                items = items.Where(x => !itemsHasImages.Contains(x.stokKodu)).ToList();
+            }
+            allProducts = items;
+            ApplyFilter();
+        } catch (Exception ex) { 
+            allProducts = new(); filteredProducts = allProducts; 
+        }
+    }
+
+    void ApplyFilter() {
+        if (string.IsNullOrWhiteSpace(searchText)) {
+            filteredProducts = allProducts;
+        } else {
+            var search = searchText.ToLowerInvariant();
+            filteredProducts = allProducts.Where(p =>
+                (p.StokAciklamaB2C?.ToLowerInvariant().Contains(search) ?? false) ||
+                (p.stokKodu?.ToLowerInvariant().Contains(search) ?? false) ||
+                (p.marka?.ToLowerInvariant().Contains(search) ?? false) ||
+                (p.KategoriAdi?.ToLowerInvariant().Contains(search) ?? false)
+            );
+        }
+    }
+
+    void OnSearch(string value) {
+        searchText = value;
+        ApplyFilter();
+    }
+
+    string GetProductImageUrl(string stockCode) {
+        if (string.IsNullOrEmpty(stockCode)) return null;
+        if (imageCache.TryGetValue(stockCode, out var cached)) return cached;
+        try {
+            var images = ProductImagesService.GetByStockCode(stockCode);
+            var url = images?.FirstOrDefault()?.ImageUrl;
+            imageCache[stockCode] = url;
+            return url;
+        } catch { imageCache[stockCode] = null; return null; }
+    }
+
+    async Task ShowImagePopup(string imageUrl, string productName) {
+        await DialogService.OpenAsync(productName ?? "Ürün Resmi", ds =>
+            @<div style="text-align:center; padding:10px;"><img src="@imageUrl" style="max-width:100%; border-radius:8px;" /></div>,
+            new DialogOptions { Width = "600px" }
+        );
+    }
+
+    async Task OnAddProduct() {
+        var newProduct = new Products { recdate = DateTime.Now, B2C = true, StokBakiye = 0 };
+        var result = await DialogService.OpenAsync<ProductEditDialog>("Yeni Ürün Ekle",
+            new Dictionary<string, object> { { "Product", newProduct }, { "IsNew", true } },
+            new DialogOptions { Width = "700px", CssClass = "product-dialog" });
+        if (result == true) { LoadProducts(); NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Ürün eklendi."); }
+    }
+
+    async Task OnEditProduct(Products product) {
+        var result = await DialogService.OpenAsync<ProductEditDialog>("Ürünü Düzenle",
+            new Dictionary<string, object> { { "Product", product }, { "IsNew", false } },
+            new DialogOptions { Width = "700px", CssClass = "product-dialog" });
+        if (result == true) { LoadProducts(); NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Ürün güncellendi."); }
+    }
+
+    async Task OnDeleteProduct(Products product) {
+        var confirmed = await DialogService.Confirm($"'{product.StokAciklamaB2C}' ürününü silmek istediğinize emin misiniz?", "Ürün Sil", new ConfirmOptions { CssClass = "confirm-delete-dialog" });
+        if (confirmed == true) {
+            try { ProductService.Delete(product); LoadProducts(); NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Ürün silindi."); }
+            catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+        }
+    }
+}

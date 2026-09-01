@@ -1,0 +1,2 @@
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at GioNextB2CWebApi.Controllers.ProductsApiController.Post(List`1 products) in C:\Users\besimm\Documents\Visual Studio 2015\Projects\b2c_web\GioNextB2C.MvcUI\Controllers\ProductsApiController.cs:line 140

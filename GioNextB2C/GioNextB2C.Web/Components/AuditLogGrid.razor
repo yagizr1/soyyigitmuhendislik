@@ -1,0 +1,186 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+
+<style>
+    .al-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .al-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .al-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .al-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .al-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .al-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .al-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+    .al-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .al-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .al-stat-ico.added { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .al-stat-ico.mod { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .al-stat-ico.del { background: linear-gradient(135deg, #ff5e62, #ff2d55); }
+    .al-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .al-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .al-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .al-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .al-toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .al-input { padding: 9px 12px; border: 1px solid #ced4da; border-radius: 10px; font-size: .88rem; }
+    .al-btn { padding: 8px 14px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; }
+    .al-btn-primary { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .al-btn-light { background: #fff; border: 1px solid #ced4da; color: #495057; }
+    .al-btn .material-icons { font-size: 16px; }
+
+    .al-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .al-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 600; }
+    .al-view-btn:hover { background: #f1f5f9; }
+    .al-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .al-view-btn .material-icons { font-size: 16px; }
+
+    .al-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+    .al-card { background: #fff; border-radius: 14px; padding: 16px 18px 14px 22px; border: 1px solid #f0f0f0; position: relative; transition: all .2s; display: flex; flex-direction: column; gap: 8px; }
+    .al-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .al-card.added::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .al-card.modified::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .al-card.deleted::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+    .al-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+
+    .al-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .al-action { padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+    .al-action.added { background: #d4edda; color: #155724; }
+    .al-action.modified { background: #cfe2ff; color: #0d6efd; }
+    .al-action.deleted { background: #f8d7da; color: #721c24; }
+    .al-date { font-size: .76rem; color: #94a3b8; }
+    .al-entity { font-weight: 700; font-size: 1rem; color: #1a1d24; }
+    .al-entity small { color: #94a3b8; font-weight: 400; }
+    .al-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: .78rem; color: #475569; }
+    .al-meta-pill { background: #f1f5f9; padding: 3px 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .al-meta-pill .material-icons { font-size: 13px; color: #94a3b8; }
+    .al-changes { background: #f9f9f9; border-left: 3px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-family: 'Menlo', monospace; font-size: .76rem; color: #475569; max-height: 60px; overflow: hidden; word-break: break-all; }
+
+    .al-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .grid-container { padding: 0; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .action-add { color: #28a745; font-weight: 600; }
+    .action-mod { color: #007bff; font-weight: 600; }
+    .action-del { color: #dc3545; font-weight: 600; }
+</style>
+
+<div class="al-stats">
+    <div class="al-stat">
+        <div class="al-stat-ico total"><span class="material-icons">history</span></div>
+        <div><div class="al-stat-lbl">Toplam Kayıt</div><div class="al-stat-val">@(items?.Count ?? 0)</div></div>
+    </div>
+    <div class="al-stat">
+        <div class="al-stat-ico added"><span class="material-icons">add_circle</span></div>
+        <div><div class="al-stat-lbl">Eklenen</div><div class="al-stat-val">@(items?.Count(i => i.Action == "Added") ?? 0)</div></div>
+    </div>
+    <div class="al-stat">
+        <div class="al-stat-ico mod"><span class="material-icons">edit</span></div>
+        <div><div class="al-stat-lbl">Düzenlenen</div><div class="al-stat-val">@(items?.Count(i => i.Action == "Modified") ?? 0)</div></div>
+    </div>
+    <div class="al-stat">
+        <div class="al-stat-ico del"><span class="material-icons">delete</span></div>
+        <div><div class="al-stat-lbl">Silinen</div><div class="al-stat-val">@(items?.Count(i => i.Action == "Deleted") ?? 0)</div></div>
+    </div>
+</div>
+
+<div class="al-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">history</span> Etkinlik Günlüğü</h3>
+    <div class="al-toolbar-right">
+        <input type="text" class="al-input" @bind="filterEntity" placeholder="Entity (örn. Products)" style="width:180px" />
+        <select class="al-input" @bind="filterAction" style="width:160px;">
+            <option value="">Aksiyon (tümü)</option>
+            <option value="Added">Added</option>
+            <option value="Modified">Modified</option>
+            <option value="Deleted">Deleted</option>
+        </select>
+        <button class="al-btn al-btn-primary" @onclick="Load"><span class="material-icons">filter_alt</span> Filtrele</button>
+        <div class="al-view-toggle">
+            <button class="al-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons">grid_view</span> Kart</button>
+            <button class="al-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"'><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+    </div>
+</div>
+
+@if (items == null || !items.Any())
+{
+    <div class="al-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">history</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz etkinlik yok</h4>
+        <p style="color:#999;margin:0;">Sistem üzerinde işlem yapıldıkça loglar burada görünecek.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="al-grid">
+        @foreach (var a in items)
+        {
+            var actionCls = a.Action?.ToLower() ?? "modified";
+            <RadzenCard class="@($"al-card {actionCls}")" Style="padding:16px 18px 14px 22px;">
+                <div class="al-head">
+                    <span class="@($"al-action {actionCls}")">
+                        <span class="material-icons" style="font-size:13px;">@(a.Action == "Added" ? "add_circle" : a.Action == "Deleted" ? "delete" : "edit")</span>
+                        @a.Action
+                    </span>
+                    <span class="al-date">@a.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")</span>
+                </div>
+                <div class="al-entity">@a.EntityType <small>#@a.EntityId</small></div>
+                <div class="al-meta">
+                    <span class="al-meta-pill"><span class="material-icons">person</span> @(string.IsNullOrEmpty(a.UserName) ? "—" : a.UserName)</span>
+                    @if (!string.IsNullOrEmpty(a.IpAddress))
+                    {
+                        <span class="al-meta-pill"><span class="material-icons">computer</span> @a.IpAddress</span>
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(a.Changes))
+                {
+                    <div class="al-changes">@(a.Changes.Length > 180 ? a.Changes.Substring(0,180) + "..." : a.Changes)</div>
+                }
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@items" TItem="AuditLog" AllowPaging="true" PageSize="25" AllowSorting="true" Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="AuditLog" Property="AuditLogId" Title="ID" Width="70px" />
+                <RadzenDataGridColumn TItem="AuditLog" Title="Tarih" Width="160px">
+                    <Template Context="a">@a.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AuditLog" Property="UserName" Title="Kullanıcı" Width="140px" />
+                <RadzenDataGridColumn TItem="AuditLog" Property="EntityType" Title="Entity" Width="160px" />
+                <RadzenDataGridColumn TItem="AuditLog" Property="EntityId" Title="ID" Width="100px" />
+                <RadzenDataGridColumn TItem="AuditLog" Title="Aksiyon" Width="100px">
+                    <Template Context="a">
+                        <span class="@(a.Action == "Added" ? "action-add" : a.Action == "Modified" ? "action-mod" : "action-del")">@a.Action</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AuditLog" Title="Değişiklikler">
+                    <Template Context="a">
+                        <div style="font-family:monospace; font-size:.75rem; max-width:400px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="@a.Changes">@(a.Changes?.Length > 100 ? a.Changes.Substring(0,100) + "..." : a.Changes)</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="AuditLog" Property="IpAddress" Title="IP" Width="120px" />
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@code {
+    private List<AuditLog> items;
+    private string filterEntity = "";
+    private string filterAction = "";
+    private string viewMode = "card";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        items = await Task.Run(() =>
+        {
+            var q = Db.AuditLog.AsQueryable();
+            if (!string.IsNullOrWhiteSpace(filterEntity)) q = q.Where(a => a.EntityType.Contains(filterEntity));
+            if (!string.IsNullOrWhiteSpace(filterAction)) q = q.Where(a => a.Action == filterAction);
+            return q.OrderByDescending(a => a.CreatedAt).Take(2000).ToList();
+        });
+        StateHasChanged();
+    }
+}

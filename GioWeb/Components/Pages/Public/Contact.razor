@@ -1,0 +1,181 @@
+@page "/iletisim"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+
+<PageTitle>@(_companyName ?? "GioWeb") — @L["Contact"]</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@L["Contact"]" Subtitle="@L["ContactHeaderSubtitle"]"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(L["Contact"]) })" />
+}
+else
+{
+<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
+    <div class="pub-container" style="text-align: center;">
+        <RadzenText Text="@L["Contact"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
+        <RadzenText Text="@L["ContactHeaderSubtitle"]" TextStyle="TextStyle.Subtitle1" Style="color: #64748b; margin-bottom: 0;" />
+    </div>
+</section>
+}
+
+<section class="pub-section">
+    <div class="pub-container">
+        <div class="contact-grid">
+            <div class="contact-form-area">
+                <h3>@L["ReachUs"]</h3>
+                @if (_sent)
+                {
+                    <div class="success-msg">@L["MessageSentSuccess"]</div>
+                }
+                else
+                {
+                    <div class="form-group"><input type="text" @bind="_msg.Name" placeholder="@L["FormFullName"]" class="pub-input" /></div>
+                    <div class="form-group"><input type="email" @bind="_msg.Email" placeholder="@L["FormEmail"]" class="pub-input" /></div>
+                    <div class="form-group"><input type="tel" @bind="_msg.Phone" placeholder="@L["FormPhone"]" class="pub-input" /></div>
+                    <div class="form-group"><input type="text" @bind="_msg.Subject" placeholder="@L["FormSubject"]" class="pub-input" /></div>
+                    <div class="form-group"><textarea @bind="_msg.Message" placeholder="@L["FormMessage"]" rows="5" class="pub-input"></textarea></div>
+                    <button class="btn-primary" @onclick="OnSend">@L["Send"]</button>
+                }
+            </div>
+            <div class="contact-info-area">
+                <h3>@L["ContactInfo"]</h3>
+                @if (!string.IsNullOrEmpty(_companyFullName))
+                {
+                    <h4 style="margin: 0 0 10px; color: #1e293b; font-weight: 700;">@_companyFullName</h4>
+                }
+                @if (!string.IsNullOrEmpty(_companyAddress))
+                {
+                    <div class="contact-item"><span>📍</span><p>@_companyAddress @(!string.IsNullOrEmpty(_companyDistrict) ? _companyDistrict : "") @(!string.IsNullOrEmpty(_companyCity) ? "/ " + _companyCity : "")</p></div>
+                }
+                @if (!string.IsNullOrEmpty(_companyPhone1) || !string.IsNullOrEmpty(_companyPhone2))
+                {
+                    <div class="contact-item"><span>📞</span><p>
+                        @if (!string.IsNullOrEmpty(_companyPhone1)) { <a href="tel:@_companyPhone1">@_companyPhone1</a> }
+                        @if (!string.IsNullOrEmpty(_companyPhone1) && !string.IsNullOrEmpty(_companyPhone2)) { <span> – </span> }
+                        @if (!string.IsNullOrEmpty(_companyPhone2)) { <a href="tel:@_companyPhone2">@_companyPhone2</a> }
+                    </p></div>
+                }
+                @if (!string.IsNullOrEmpty(_companyFax))
+                {
+                    <div class="contact-item"><span>📠</span><p>@_companyFax</p></div>
+                }
+                @if (!string.IsNullOrEmpty(_companyEmail))
+                {
+                    <div class="contact-item"><span>✉️</span><p><a href="mailto:@_companyEmail">@_companyEmail</a></p></div>
+                }
+                @if (!string.IsNullOrEmpty(_companyWebsite))
+                {
+                    <div class="contact-item"><span>🌐</span><p><a href="@_companyWebsite" target="_blank">@_companyWebsite</a></p></div>
+                }
+                
+                <h3 style="margin-top:30px;">@L["FollowUs"]</h3>
+                <div class="footer-socials" style="margin-top:10px;">
+                    @if (!string.IsNullOrEmpty(_smFacebook)) { <a href="@_smFacebook" target="_blank" class="sm-icon facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg></a> }
+                    @if (!string.IsNullOrEmpty(_smInstagram)) { <a href="@_smInstagram" target="_blank" class="sm-icon instagram" title="Instagram"><svg viewBox="0 0 24 24"><path d="M16 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm5-8a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"></path></svg></a> }
+                    @if (!string.IsNullOrEmpty(_smYoutube)) { <a href="@_smYoutube" target="_blank" class="sm-icon youtube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.42a2.78 2.78 0 0 0-1.94 2C1 8.12 1 12 1 12s0 3.88.46 5.58a2.78 2.78 0 0 0 1.94 2c1.72.42 8.6.42 8.6.42s6.88 0 8.6-.42a2.78 2.78 0 0 0 1.94-2C23 15.88 23 12 23 12s0-5.58-.46-5.58zM9.75 15.02V8.98L15 12l-5.25 3.02z"></path></svg></a> }
+                    @if (!string.IsNullOrEmpty(_smLinkedin)) { <a href="@_smLinkedin" target="_blank" class="sm-icon linkedin" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></svg></a> }
+                    @if (!string.IsNullOrEmpty(_smX)) { <a href="@_smX" target="_blank" class="sm-icon x-twitter" title="X"><svg viewBox="0 0 24 24"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"></path></svg></a> }
+                    @if (!string.IsNullOrEmpty(_smTiktok)) { <a href="@_smTiktok" target="_blank" class="sm-icon tiktok" title="TikTok"><svg viewBox="0 0 24 24"><path d="M9 12a4 4 0 1 0 4 4V2a5 5 0 0 0 3 4.58 1 1 0 1 1-2-1.16A3 3 0 0 1 11 3v9.05a4 4 0 1 0-2 2.95V12z"></path></svg></a> }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- HARİTA (Google / Yandex / düz adres — MapEmbedHelper normalize eder) -->
+@{
+    var _mapSrc = GioWeb.Services.MapEmbedHelper.Normalize(_mapUrl);
+}
+@if (!string.IsNullOrWhiteSpace(_mapSrc))
+{
+    <section class="pub-section" style="padding:0;">
+        <div class="map-container">
+            <iframe src="@_mapSrc"
+                    width="100%" height="450" style="border:0;" allowfullscreen="" loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+    </section>
+}
+
+@implements IDisposable
+
+@code {
+    private ContactMessage _msg = new();
+    private bool _sent;
+    private string _mapUrl = "";
+    private string _smFacebook = "", _smInstagram = "", _smYoutube = "", _smLinkedin = "", _smX = "", _smTiktok = "";
+    private string _headerBg = "#fdf2e9";
+    private string? _companyName, _companyFullName, _companyAddress, _companyDistrict, _companyCity, _companyPhone1, _companyPhone2, _companyFax, _companyEmail, _companyWebsite;
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += async () => await OnLanguageChanged();
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _pageVariant = await SS.GetProductsVariantAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadSettingsAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnLanguageChanged()
+    {
+        await LoadSettingsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var mapSetting = await db.SiteSettings.FirstOrDefaultAsync(s => s.Key == "google_map_embed_url");
+            if (mapSetting != null && !string.IsNullOrWhiteSpace(mapSetting.Value))
+                _mapUrl = mapSetting.Value;
+
+            var smSettings = await db.SiteSettings.Where(x => x.Key.StartsWith("sm_")).ToListAsync();
+            _smFacebook = smSettings.Find(s => s.Key == "sm_facebook")?.Value ?? "";
+            _smInstagram = smSettings.Find(s => s.Key == "sm_instagram")?.Value ?? "";
+            _smYoutube = smSettings.Find(s => s.Key == "sm_youtube")?.Value ?? "";
+            _smLinkedin = smSettings.Find(s => s.Key == "sm_linkedin")?.Value ?? "";
+            _smX = smSettings.Find(s => s.Key == "sm_x")?.Value ?? "";
+            _smTiktok = smSettings.Find(s => s.Key == "sm_tiktok")?.Value ?? "";
+
+            _companyFullName = await SS.GetLocalizedSettingAsync("company_fullname", L.CurrentLanguage);
+            _companyName = await SS.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
+            _companyAddress = await SS.GetLocalizedSettingAsync("company_address", L.CurrentLanguage);
+            _companyDistrict = await SS.GetLocalizedSettingAsync("company_district", L.CurrentLanguage);
+            _companyCity = await SS.GetLocalizedSettingAsync("company_city", L.CurrentLanguage);
+            _companyPhone1 = await SS.GetSettingAsync("company_phone1");
+            _companyPhone2 = await SS.GetSettingAsync("company_phone2");
+            _companyFax = await SS.GetSettingAsync("company_fax");
+            _companyEmail = await SS.GetSettingAsync("company_email");
+            _companyWebsite = await SS.GetSettingAsync("company_website");
+        }
+        catch { }
+    }
+
+    private async Task OnSend()
+    {
+        if (string.IsNullOrWhiteSpace(_msg.Name) || string.IsNullOrWhiteSpace(_msg.Email)) return;
+        using var db = await DbFactory.CreateDbContextAsync();
+        _msg.CreatedAt = DateTime.UtcNow;
+        db.ContactMessages.Add(_msg);
+        await db.SaveChangesAsync();
+        _sent = true;
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= async () => await OnLanguageChanged();
+    }
+}

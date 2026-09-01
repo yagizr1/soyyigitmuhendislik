@@ -1,0 +1,35 @@
+@model GioNextB2C.Db.Entities.Concrete.HeroBlock
+@if (Model != null)
+{
+    <section class="hero-block-component" style="position: relative; min-height: 400px; display: flex; align-items: center; justify-content: center; padding: 60px 24px; background: var(--theme-bg); border-radius: 16px; margin-bottom: 32px; overflow: hidden;">
+        @if (!string.IsNullOrWhiteSpace(Model.VideoUrl))
+        {
+            <video autoplay muted loop playsinline style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:0;">
+                <source src="@Model.VideoUrl" type="video/mp4" />
+            </video>
+            <div style="position:absolute; inset:0; background: rgba(0,0,0,.35); z-index:1;"></div>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+        {
+            <picture style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:0;">
+                @if (!string.IsNullOrWhiteSpace(Model.MobileImagePath))
+                {
+                    <source media="(max-width: 768px)" srcset="@Model.MobileImagePath" />
+                }
+                <img src="@Model.ImagePath" alt="@Model.HeadlineTr" style="width:100%; height:100%; object-fit:cover;" />
+            </picture>
+            <div style="position:absolute; inset:0; background: linear-gradient(180deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.5) 100%); z-index:1;"></div>
+        }
+        <div style="position:relative; z-index:2; text-align: center; color: #fff; max-width: 900px;">
+            <h1 style="font-size: clamp(2rem, 5vw, 4rem); font-weight: 700; margin-bottom: 16px; letter-spacing: -0.02em;">@Model.HeadlineTr</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.SubHeadlineTr))
+            {
+                <p style="font-size: clamp(1rem, 2vw, 1.4rem); opacity: 0.95; margin-bottom: 24px;">@Model.SubHeadlineTr</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CtaTextTr) && !string.IsNullOrWhiteSpace(Model.CtaUrl))
+            {
+                <a href="@Model.CtaUrl" class="btn btn-primary btn-lg" style="background: var(--theme-primary); border-color: var(--theme-primary); padding: 14px 32px;">@Model.CtaTextTr</a>
+            }
+        </div>
+    </section>
+}

@@ -1,0 +1,77 @@
+@model GioNextB2C.Web.ViewComponents.FruesTriColumnModel
+@functions {
+    string Norm(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        var t = s.Trim();
+        if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t;
+        return "/" + t.TrimStart('/');
+    }
+
+    string PickImg(GioNextB2C.Db.Entities.Concrete.Products p)
+    {
+        // 1) ProductImages tablosundan
+        var fromTable = Norm(p?.ProductImages?.FirstOrDefault()?.ImageUrl);
+        if (!string.IsNullOrEmpty(fromTable)) return fromTable;
+        // 2) Legacy Products.resim kolonu
+        var legacy = Norm(p?.resim);
+        if (!string.IsNullOrEmpty(legacy)) return legacy;
+        // 3) Stok kodundan path tahmini
+        if (!string.IsNullOrWhiteSpace(p?.stokKodu)) return "/uploads/products/" + p.stokKodu + ".jpg";
+        return null;
+    }
+
+    string Money(decimal? v)
+    {
+        if (!v.HasValue) return "";
+        return v.Value.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " ₺";
+    }
+}
+
+@{
+    if ((Model.Featured?.Count ?? 0) + (Model.TopRated?.Count ?? 0) + (Model.TopSale?.Count ?? 0) == 0) { return; }
+
+    var cols = new (string title, List<GioNextB2C.Db.Entities.Concrete.Products> items)[]
+    {
+        ("ÖNE ÇIKAN ÜRÜNLER", Model.Featured ?? new()),
+        ("EN İYİ PUAN ALAN ÜRÜNLER", Model.TopRated ?? new()),
+        ("EN ÇOK SATAN ÜRÜNLER", Model.TopSale ?? new())
+    };
+}
+
+<section class="frues-tricol">
+    <div class="pub-container">
+        <div class="frues-tricol-grid">
+            @foreach (var col in cols)
+            {
+                <div class="frues-tricol-col">
+                    <h3 class="frues-tricol-title">@col.title</h3>
+                    <div class="frues-tricol-list">
+                        @foreach (var p in col.items)
+                        {
+                            var img = PickImg(p);
+                            var url = "/Home/ProductDetail/" + p.ID;
+                            var hasOld = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati;
+                            <a class="frues-tricol-row" href="@url">
+                                @if (!string.IsNullOrEmpty(img))
+                                {
+                                    <div class="frues-tricol-thumb"><img src="@img" alt="" loading="lazy" onerror="this.parentNode.style.display='none'" /></div>
+                                }
+                                <div class="frues-tricol-body">
+                                    <div class="frues-tricol-name">@(p.StokAciklamaB2C ?? p.stokAciklamasi)</div>
+                                    <div class="frues-tricol-price-row">
+                                        <span class="frues-tricol-price">@Money(p.B2Csatisfiyati)</span>
+                                        @if (hasOld)
+                                        {
+                                            <span class="frues-tricol-old-price">@Money(p.satisFiyati1)</span>
+                                        }
+                                    </div>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>

@@ -1,0 +1,150 @@
+@page "/login"
+@layout EmptyLayout
+
+@inject AuthService AuthSvc
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject SiteSettingsService SettingsSvc
+
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f1f5f9; font-family: 'Inter', sans-serif;">
+    
+    <div style="width: 100%; max-width: 440px; padding: 0 20px;">
+        <!-- Card -->
+        <div style="background: white; border: 1px solid rgba(0,0,0,0.05); border-radius: 24px; padding: 48px 40px; box-shadow: 0 25px 80px rgba(0,0,0,0.07);">
+            
+            <!-- Logo & Title -->
+            <div style="text-align: center; margin-bottom: 36px;">
+                @if (!string.IsNullOrEmpty(_logoUrl))
+                {
+                    <img src="@_logoUrl" style="max-height: 80px; max-width: 200px; margin-bottom: 20px;" />
+                }
+                else
+                {
+                    <div style="width: 64px; height: 64px; margin: 0 auto 16px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: #fff; font-weight: 800; box-shadow: 0 10px 20px rgba(102, 126, 234, 0.2);">G</div>
+                }
+                @* <h1 style="font-size: 1.8rem; font-weight: 800; color: #1e293b; margin: 0 0 6px; letter-spacing: -0.5px;">@(_companyName ?? L["AppTitle"])</h1> *@
+                <p style="color: #64748b; font-size: 0.85rem; margin: 0; font-weight: 500;">@L["AdminPanel"]</p>
+            </div>
+
+            <!-- Error -->
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div style="background: #fef2f2; border: 1px solid #fee2e2; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; color: #991b1b; font-size: 0.85rem; display: flex; align-items: center; gap: 8px;">
+                    <span>⚠️</span> @_errorMessage
+                </div>
+            }
+
+            <!-- Username -->
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px;">@L["Username"]</label>
+                <div style="position: relative;">
+                    <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1.1rem;">👤</span>
+                    <input type="text" @bind="_username" @bind:event="oninput" @onkeydown="OnKeyDown"
+                           placeholder="@L["Username"]"
+                           style="width: 100%; padding: 14px 16px 14px 44px; background: white; border: 1.5px solid #e2e8f0; border-radius: 12px; color: #1e293b; font-size: 0.95rem; font-family: inherit; outline: none; transition: all 0.2s; box-sizing: border-box;"
+                           onfocus="this.style.borderColor='#667eea'; this.style.boxShadow='0 0 0 4px rgba(102, 126, 234, 0.1)';" 
+                           onblur="this.style.borderColor='#e2e8f0'; this.style.boxShadow='none';" />
+                </div>
+            </div>
+
+            <!-- Password -->
+            <div style="margin-bottom: 28px;">
+                <label style="display: block; font-size: 0.75rem; font-weight: 700; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px;">@L["Password"]</label>
+                <div style="position: relative;">
+                    <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1.1rem;">🔒</span>
+                    <input type="password" @bind="_password" @bind:event="oninput" @onkeydown="OnKeyDown"
+                           placeholder="@L["Password"]"
+                           style="width: 100%; padding: 14px 16px 14px 44px; background: white; border: 1.5px solid #e2e8f0; border-radius: 12px; color: #1e293b; font-size: 0.95rem; font-family: inherit; outline: none; transition: all 0.2s; box-sizing: border-box;" 
+                           onfocus="this.style.borderColor='#667eea'; this.style.boxShadow='0 0 0 4px rgba(102, 126, 234, 0.1)';" 
+                           onblur="this.style.borderColor='#e2e8f0'; this.style.boxShadow='none';" />
+                </div>
+            </div>
+
+            <!-- Login Button -->
+            <button @onclick="OnLogin" disabled="@_isLoading"
+                    style="width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea, #764ba2); border: none; border-radius: 12px; color: #fff; font-size: 1rem; font-weight: 700; font-family: inherit; cursor: pointer; letter-spacing: 0.5px; transition: all 0.2s; box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);">
+                @if (_isLoading) { <span>⏳ @L["LoggingIn"]</span> } else { <span>@L["Login"]</span> }
+            </button>
+
+            <!-- Language -->
+            <div style="margin-top: 32px; text-align: center; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                @foreach (var lang in LocalizationService.SupportedLanguages)
+                {
+                    <div @onclick="@(async () => { await L.SetLanguageAsync(lang.Code); await L.PersistToBrowserAsync(JS); StateHasChanged(); })"
+                            style="padding: 6px 12px; border-radius: 10px; border: 1.5px solid @(L.CurrentLanguage == lang.Code ? "#667eea" : "#f1f5f9"); background: @(L.CurrentLanguage == lang.Code ? "#eef2ff" : "white"); color: @(L.CurrentLanguage == lang.Code ? "#4f46e5" : "#64748b"); font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items:center; gap:6px;">
+                        <span>@(lang.Code == "tr" ? "🇹🇷" : lang.Code == "en" ? "🇬🇧" : lang.Code == "de" ? "🇩🇪" : lang.Code == "fr" ? "🇫🇷" : lang.Code == "es" ? "🇪🇸" : lang.Code == "it" ? "🇮🇹" : lang.Code == "pt" ? "🇵🇹" : "🇦🇪")</span>
+                        <span>@lang.Name</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <p style="text-align: center; color: #94a3b8; font-size: 0.8rem; margin-top: 32px; font-weight: 500;">© @DateTime.Now.Year @(_companyName ?? L["AppTitle"]) — @L["AllRightsReserved"]</p>
+    </div>
+</div>
+
+@code {
+    private string _username = "";
+    private string _password = "";
+    private string _errorMessage = "";
+    private bool _isLoading;
+    private string? _logoUrl;
+    private string? _companyName;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await L.LoadDefaultAsync();
+            await L.RestoreFromBrowserAsync(JS);
+            
+            _logoUrl = await SettingsSvc.GetSettingAsync("site_logo");
+            _companyName = await SettingsSvc.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
+
+            var userId = await JS.InvokeAsync<string?>("sessionStorage.getItem", "gioweb_user_id");
+            if (!string.IsNullOrEmpty(userId))
+            {
+                Nav.NavigateTo("/admin");
+                return;
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await OnLogin();
+    }
+
+    private async Task OnLogin()
+    {
+        _errorMessage = "";
+        _isLoading = true;
+
+        try
+        {
+            var user = await AuthSvc.LoginAsync(_username, _password);
+            if (user != null)
+            {
+                await JS.InvokeVoidAsync("sessionStorage.setItem", "gioweb_user_id", user.Id.ToString());
+                await JS.InvokeVoidAsync("sessionStorage.setItem", "gioweb_user_name", user.Username);
+                await JS.InvokeVoidAsync("sessionStorage.setItem", "gioweb_full_name", user.FullName);
+                Nav.NavigateTo("/admin", true);
+            }
+            else
+            {
+                _errorMessage = L["LoginError"];
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"{L["ConnectionError"]}: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

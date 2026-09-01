@@ -1,0 +1,614 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .pv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .pv-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .pv-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .pv-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .pv-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .pv-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .pv-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .pv-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .pv-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .pv-stat-ico.active { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .pv-stat-ico.stock { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .pv-stat-ico.product { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .pv-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .pv-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .pv-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .pv-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .pv-toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pv-filter-input { padding: 11px 14px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; width: 140px; transition: all .15s; }
+    .pv-filter-input:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .pv-btn { padding: 9px 16px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; color: #495057; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .pv-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .pv-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .pv-btn-add:hover { transform: translateY(-1px); }
+
+    .pv-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .pv-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 600; }
+    .pv-view-btn:hover { background: #f1f5f9; }
+    .pv-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .pv-view-btn .material-icons { font-size: 16px; }
+
+    .pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .pv-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .pv-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.08); }
+    .pv-card.inactive { opacity: .6; }
+    .pv-card-head { aspect-ratio: 4/3; background: linear-gradient(135deg, #f1f5f9, #cbd5e1); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .pv-card-head img { width: 100%; height: 100%; object-fit: cover; }
+    .pv-card-head .ph { font-size: 2.8rem; color: #94a3b8; }
+    .pv-card-head .pv-color-strip { position: absolute; bottom: 0; left: 0; right: 0; height: 6px; }
+    .pv-card-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .pv-pill { padding: 4px 9px; border-radius: 999px; font-size: .68rem; font-weight: 800; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; }
+    .pv-pill.active { background: rgba(40,167,69,.92); color: #fff; }
+    .pv-pill.inactive { background: rgba(108,117,125,.92); color: #fff; }
+    .pv-pill.sku { background: rgba(255,255,255,.9); color: #1a1d24; font-family: monospace; }
+    .pv-pill.kind { background: rgba(255,255,255,.9); color: #1a1d24; }
+
+    .pv-card-body { padding: 14px 16px 10px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .pv-card-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .pv-card-pid { font-size: .76rem; color: #94a3b8; display: flex; align-items: center; gap: 4px; }
+    .pv-card-pid .material-icons { font-size: 13px; }
+    .pv-card-size { font-weight: 700; font-size: .96rem; color: #1a1d24; }
+    .pv-card-dim { font-size: .76rem; color: #64748b; margin-top: 2px; }
+    .pv-card-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pv-meta-chip { font-size: .72rem; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+    .pv-meta-chip .pv-color-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.1); }
+    .pv-card-price-row { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px dashed #e2e8f0; margin-top: auto; }
+    .pv-card-price { font-weight: 800; font-size: 1.05rem; color: #1a1d24; }
+    .pv-card-price.delta-pos { color: #16a34a; }
+    .pv-card-price.delta-neg { color: #dc2626; }
+    .pv-card-stock { font-size: .78rem; color: #64748b; }
+    .pv-card-stock strong { color: #1a1d24; font-weight: 800; font-size: .95rem; }
+    .pv-card-stock.low strong { color: #ef4444; }
+
+    .pv-card-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 8px; align-items: center; }
+    .pv-toggle-switch { width: 44px; height: 24px; background: #ced4da; border-radius: 999px; position: relative; cursor: pointer; transition: background .2s; border: none; flex-shrink: 0; }
+    .pv-toggle-switch.on { background: #5a4dd1; }
+    .pv-toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .pv-toggle-switch.on::after { transform: translateX(20px); }
+    .pv-btn-sm { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .78rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .pv-btn-sm .material-icons { font-size: 15px; }
+    .pv-btn-sm.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .pv-btn-sm.toggle:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .pv-btn-sm.del { color: #dc2626; border-color: #fecaca; flex: 0 0 auto; padding: 7px 11px; }
+    .pv-btn-sm.del:hover { background: #dc2626; color: #fff; }
+
+    .pv-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+
+    .grid-container { padding: 0; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .img-preview { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; }
+    .color-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.1); }
+</style>
+
+<div class="pv-stats">
+    <div class="pv-stat">
+        <div class="pv-stat-ico total"><span class="material-icons">tune</span></div>
+        <div><div class="pv-stat-lbl">Toplam Varyant</div><div class="pv-stat-val">@(items?.Count ?? 0)</div></div>
+    </div>
+    <div class="pv-stat">
+        <div class="pv-stat-ico active"><span class="material-icons">check_circle</span></div>
+        <div><div class="pv-stat-lbl">Aktif</div><div class="pv-stat-val">@(items?.Count(i => i.IsActive) ?? 0)</div></div>
+    </div>
+    <div class="pv-stat">
+        <div class="pv-stat-ico stock"><span class="material-icons">inventory_2</span></div>
+        <div><div class="pv-stat-lbl">Toplam Stok</div><div class="pv-stat-val">@(items?.Sum(i => (int)i.StockQuantity) ?? 0)</div></div>
+    </div>
+    <div class="pv-stat">
+        <div class="pv-stat-ico product"><span class="material-icons">inventory</span></div>
+        <div><div class="pv-stat-lbl">Farklı Ürün</div><div class="pv-stat-val">@(items?.Select(i => i.ProductId).Distinct().Count() ?? 0)</div></div>
+    </div>
+</div>
+
+<div class="pv-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">tune</span> Ürün Varyantları (@(items?.Count ?? 0))</h3>
+    <div class="pv-toolbar-right">
+        <input type="number" class="pv-filter-input" placeholder="Ürün ID filtre" @bind="filterProductId" />
+        <button class="pv-btn" @onclick="Load"><span class="material-icons" style="font-size:16px;">filter_alt</span> Filtrele</button>
+        <div class="pv-view-toggle">
+            <button class="pv-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons">grid_view</span> Kart</button>
+            <button class="pv-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"'><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+        <button class="pv-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Varyant</button>
+    </div>
+</div>
+
+@if (items == null || !items.Any())
+{
+    <div class="pv-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">tune</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz varyant yok</h4>
+        <p style="color:#999;margin:0;">Yeni Varyant ile başla — ürünlerine boyut/renk/malzeme ekle.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="pv-grid">
+        @foreach (var v in items)
+        {
+            var swatch = v.ColorSwatchId.HasValue ? Db.ColorSwatch.Find(v.ColorSwatchId.Value) : null;
+            var colorHex = swatch?.HexValue;
+            var colorName = swatch?.NameTr ?? swatch?.Code ?? v.ColorLabel;
+            var cardCls = v.IsActive ? "pv-card" : "pv-card inactive";
+            var kindLabel = v.VariantKind switch { "Furniture" => "🪑", "Apparel" => "👕", "Footwear" => "👟", _ => "📦" };
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="pv-card-head">
+                    @if (!string.IsNullOrEmpty(v.ImagePath))
+                    {
+                        <img src="@v.ImagePath" alt="@v.Sku" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">image</span>
+                    }
+                    <div class="pv-card-overlay">
+                        <span class="pv-pill kind">@kindLabel @v.VariantKind</span>
+                        <span class="@($"pv-pill {(v.IsActive ? "active" : "inactive")}")">@(v.IsActive ? "✓ AKTİF" : "PASİF")</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(colorHex))
+                    {
+                        <div class="pv-color-strip" style="background:@colorHex"></div>
+                    }
+                </div>
+                <div class="pv-card-body">
+                    <div class="pv-card-row">
+                        <div>
+                            <div class="pv-card-size">@(string.IsNullOrEmpty(v.SizeLabel) ? (v.AbsolutePrice.HasValue || v.PriceDelta.HasValue ? "Varyant" : "—") : v.SizeLabel)</div>
+                            @if (v.Width.HasValue || v.Height.HasValue || v.Depth.HasValue)
+                            {
+                                <div class="pv-card-dim">
+                                    @v.Width@(v.Height.HasValue ? " × " + v.Height : "")@(v.Depth.HasValue ? " × " + v.Depth : "") @v.DimensionUnit
+                                </div>
+                            }
+                        </div>
+                        <div class="pv-card-pid">
+                            <span class="material-icons">shopping_bag</span> #@v.ProductId
+                        </div>
+                    </div>
+                    <div class="pv-card-meta">
+                        @if (!string.IsNullOrEmpty(v.Sku))
+                        {
+                            <span class="pv-meta-chip"><span class="material-icons" style="font-size:12px;">qr_code</span> @v.Sku</span>
+                        }
+                        @if (!string.IsNullOrEmpty(colorName))
+                        {
+                            <span class="pv-meta-chip">
+                                @if (!string.IsNullOrEmpty(colorHex))
+                                {
+                                    <span class="pv-color-dot" style="background:@colorHex"></span>
+                                }
+                                @colorName
+                            </span>
+                        }
+                        @if (!string.IsNullOrEmpty(v.Material))
+                        {
+                            <span class="pv-meta-chip">🧵 @v.Material</span>
+                        }
+                        @if (!string.IsNullOrEmpty(v.ApparelSize))
+                        {
+                            <span class="pv-meta-chip">📏 @v.ApparelSize</span>
+                        }
+                    </div>
+                    <div class="pv-card-price-row">
+                        <div>
+                            @if (v.AbsolutePrice.HasValue)
+                            {
+                                <div class="pv-card-price">₺@v.AbsolutePrice.Value.ToString("N2")</div>
+                            }
+                            else if (v.PriceDelta.HasValue)
+                            {
+                                var deltaCls = v.PriceDelta.Value > 0 ? "delta-pos" : "delta-neg";
+                                <div class="@($"pv-card-price {deltaCls}")">@(v.PriceDelta.Value > 0 ? "+" : "")₺@v.PriceDelta.Value.ToString("N2")</div>
+                            }
+                            else
+                            {
+                                <div class="pv-card-price" style="color:#cbd5e1;">—</div>
+                            }
+                        </div>
+                        <div class="@($"pv-card-stock {(v.StockQuantity < 5 ? "low" : "")}")">
+                            <strong>@v.StockQuantity.ToString("N0")</strong> stok
+                        </div>
+                    </div>
+                </div>
+                <div class="pv-card-foot">
+                    <button type="button" class="pv-toggle-switch @(v.IsActive ? "on" : "")" @onclick="@(() => Toggle(v))" title="@(v.IsActive ? "Pasifleştir" : "Aktifleştir")"></button>
+                    <span style="flex:1;font-weight:600;color:@(v.IsActive ? "#5a4dd1" : "#6b7280");font-size:.82rem;">@(v.IsActive ? "Aktif" : "Pasif")</span>
+                    <button class="pv-btn-sm edit" style="flex:none;padding:6px 12px;" @onclick="@(() => OpenEdit(v))" title="Düzenle"><span class="material-icons">edit</span></button>
+                    <button class="pv-btn-sm del" style="flex:none;padding:6px 12px;" @onclick="@(() => Delete(v))" title="Sil"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@items" TItem="ProductVariant" AllowPaging="true" PageSize="15" AllowSorting="true" Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="ProductVariant" Property="ProductVariantId" Title="ID" Width="60px" />
+                <RadzenDataGridColumn TItem="ProductVariant" Property="ProductId" Title="Ürün" Width="80px" />
+                <RadzenDataGridColumn TItem="ProductVariant" Title="Görsel" Width="80px" Sortable="false">
+                    <Template Context="v">@(string.IsNullOrEmpty(v.ImagePath) ? (MarkupString)"<span style='color:#adb5bd'>—</span>" : (MarkupString)$"<img src='{v.ImagePath}' class='img-preview' />")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ProductVariant" Property="Sku" Title="SKU" Width="140px" />
+                <RadzenDataGridColumn TItem="ProductVariant" Title="Boyut" Width="200px">
+                    <Template Context="v">
+                        @if (!string.IsNullOrEmpty(v.SizeLabel)) { <strong>@v.SizeLabel</strong>}
+                        @if (v.Width.HasValue || v.Height.HasValue || v.Depth.HasValue)
+                        {
+                            <small style="display:block; color:#6c757d;">
+                                @v.Width @(v.Height.HasValue ? "× " + v.Height : "") @(v.Depth.HasValue ? "× " + v.Depth : "") @v.DimensionUnit
+                            </small>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ProductVariant" Title="Renk" Width="160px">
+                    <Template Context="v">
+                        @{
+                            var swatch = v.ColorSwatchId.HasValue ? Db.ColorSwatch.Find(v.ColorSwatchId.Value) : null;
+                        }
+                        @if (swatch != null)
+                        {
+                            <span class="color-dot" style="background:@(swatch.HexValue ?? "#ccc")"></span>
+                            <span style="margin-left:6px;">@(swatch.NameTr ?? swatch.Code)</span>
+                        }
+                        else if (!string.IsNullOrEmpty(v.ColorLabel))
+                        {
+                            <span>@v.ColorLabel</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ProductVariant" Property="Material" Title="Malzeme" Width="120px" />
+                <RadzenDataGridColumn TItem="ProductVariant" Title="Fiyat" Width="120px" TextAlign="TextAlign.Right">
+                    <Template Context="v">
+                        @if (v.AbsolutePrice.HasValue) { <strong>₺@v.AbsolutePrice.Value.ToString("N2")</strong> }
+                        else if (v.PriceDelta.HasValue) { <span style="color:@(v.PriceDelta.Value > 0 ? "#28a745" : "#dc3545")">@(v.PriceDelta.Value > 0 ? "+" : "")₺@v.PriceDelta.Value.ToString("N2")</span> }
+                        else { <span style="color:#adb5bd;">—</span> }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ProductVariant" Property="StockQuantity" Title="Stok" Width="80px" TextAlign="TextAlign.Right" FormatString="{0:N0}" />
+                <RadzenDataGridColumn TItem="ProductVariant" Title="Aktif" Width="80px" TextAlign="TextAlign.Center">
+                    <Template Context="v">@(v.IsActive ? "✅" : "❌")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ProductVariant" Title="İşlem" Width="160px" Sortable="false">
+                    <Template Context="v">
+                        <button class="pv-btn-sm edit" style="display:inline-flex;width:auto;flex:none;" @onclick="@(() => OpenEdit(v))" title="Düzenle"><span class="material-icons" style="font-size:14px;">edit</span></button>
+                        <button class="pv-btn-sm toggle" style="display:inline-flex;width:auto;flex:none;" @onclick="@(() => Toggle(v))" title="@(v.IsActive ? "Pasifleştir" : "Aktifleştir")"><span class="material-icons" style="font-size:14px;">@(v.IsActive ? "visibility_off" : "visibility")</span></button>
+                        <button class="pv-btn-sm del" style="display:inline-flex;width:auto;flex:none;" @onclick="@(() => Delete(v))" title="Sil"><span class="material-icons" style="font-size:14px;">delete</span></button>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">tune</span> @(editing.ProductVariantId == 0 ? "Yeni Varyant Ekle" : "Varyant Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Ürün ID *</label><input type="number" @bind="editing.ProductId" /></div>
+                    <div><label>SKU</label><input @bind="editing.Sku" placeholder="örn. PRD-001-XL-RED" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Varyant Tipi</label>
+                        <select @bind="editing.VariantKind">
+                            <option value="Furniture">🪑 Mobilya / Endüstriyel</option>
+                            <option value="Apparel">👕 Giysi / Tekstil</option>
+                            <option value="Footwear">👟 Ayakkabı</option>
+                            <option value="Other">📦 Diğer (Serbest)</option>
+                        </select>
+                    </div>
+                    <div><label>Cinsiyet/Hedef</label>
+                        <select @bind="editing.Gender">
+                            <option value="">— Yok / Unisex —</option>
+                            <option value="Erkek">Erkek</option>
+                            <option value="Kadin">Kadın</option>
+                            <option value="Cocuk">Çocuk</option>
+                            <option value="Bebek">Bebek</option>
+                            <option value="Unisex">Unisex</option>
+                        </select>
+                    </div>
+                </div>
+
+                @switch (editing.VariantKind)
+                {
+                    case "Apparel":
+                        <div class="row2">
+                            <div><label>Beden *</label>
+                                <select @bind="editing.ApparelSize">
+                                    <option value="">— Seçiniz —</option>
+                                    <option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>XXXL</option><option>4XL</option><option>5XL</option>
+                                    <option>One Size</option>
+                                </select>
+                            </div>
+                            <div><label>Materyal/Kumaş</label><input @bind="editing.Material" placeholder="Pamuk, Polyester vb." /></div>
+                        </div>
+                        <div><label>Desen / Stil (opsiyonel)</label><input @bind="editing.Pattern" placeholder="Düz, Çizgili, Çiçekli" /></div>
+                        break;
+
+                    case "Footwear":
+                        <div class="row2">
+                            <div><label>Numara *</label><input type="number" step="0.5" min="20" max="55" @bind="editing.ShoeSize" placeholder="42" /></div>
+                            <div><label>Genişlik</label>
+                                <select @bind="editing.ShoeWidth">
+                                    <option value="">— Yok —</option>
+                                    <option value="Narrow">Dar (N)</option>
+                                    <option value="Regular">Normal (M)</option>
+                                    <option value="Wide">Geniş (W)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row2">
+                            <div><label>Üst Materyal</label><input @bind="editing.Material" placeholder="Deri, Süet, Tekstil" /></div>
+                            <div><label>Stil/Form</label><input @bind="editing.Pattern" placeholder="Spor, Klasik, Botin" /></div>
+                        </div>
+                        break;
+
+                    case "Furniture":
+                        <div class="row2">
+                            <div><label>Boyut Etiketi</label><input @bind="editing.SizeLabel" placeholder="Tek Kişilik, 200x100 vs." /></div>
+                            <div><label>Barkod</label><input @bind="editing.Barcode" /></div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 80px;gap:12px;">
+                            <div><label>Genişlik</label><input type="number" step="0.01" @bind="editing.Width" /></div>
+                            <div><label>Yükseklik</label><input type="number" step="0.01" @bind="editing.Height" /></div>
+                            <div><label>Derinlik</label><input type="number" step="0.01" @bind="editing.Depth" /></div>
+                            <div><label>Birim</label>
+                                <select @bind="editing.DimensionUnit"><option>cm</option><option>mm</option><option>in</option></select>
+                            </div>
+                        </div>
+                        <div class="row2">
+                            <div><label>Materyal</label><input @bind="editing.Material" placeholder="Ahşap, Metal, MDF" /></div>
+                            <div><label>Desen/Doku</label><input @bind="editing.Pattern" /></div>
+                        </div>
+                        break;
+
+                    default: // Other
+                        <div class="row2">
+                            <div><label>Boyut/Beden Etiketi</label><input @bind="editing.SizeLabel" placeholder="serbest metin" /></div>
+                            <div><label>Barkod</label><input @bind="editing.Barcode" /></div>
+                        </div>
+                        <div class="row2">
+                            <div><label>Materyal</label><input @bind="editing.Material" /></div>
+                            <div><label>Desen</label><input @bind="editing.Pattern" /></div>
+                        </div>
+                        break;
+                }
+
+                <div class="row2">
+                    <div><label>Renk Paleti</label>
+                        <select @bind="editing.ColorSwatchId">
+                            <option value="">— Yok —</option>
+                            @if (swatches != null) { foreach (var s in swatches) { <option value="@s.ColorSwatchId">@(s.NameTr ?? s.Code)</option> } }
+                        </select>
+                    </div>
+                    <div><label>Renk Etiketi (manuel)</label><input @bind="editing.ColorLabel" placeholder="Mavi, Antrasit Gri" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Fiyat Farkı (+/-)</label><input type="number" step="0.01" @bind="editing.PriceDelta" placeholder="ana fiyata ek" /></div>
+                    <div><label>Mutlak Fiyat (override)</label><input type="number" step="0.01" @bind="editing.AbsolutePrice" placeholder="boş = override yok" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Stok Adedi</label><input type="number" step="0.01" @bind="editing.StockQuantity" /></div>
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                </div>
+                <div><label>Varyant Görseli</label><ImagePicker @bind-Value="editing.ImagePath" Folder="variants" Aspect="1:1" /></div>
+                <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="varActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" /><label for="varActive" style="margin:0;">Aktif</label></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Varyant Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;">
+                    <strong>@(!string.IsNullOrEmpty(deleteTarget.Sku) ? deleteTarget.Sku : (deleteTarget.SizeLabel ?? $"Varyant #{deleteTarget.ProductVariantId}"))</strong> adlı varyantı silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Varyanta bağlı stok ve fiyat kayıtları silinecek.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<ProductVariant> items;
+    private string viewMode = "card";
+    private List<ColorSwatch> swatches;
+    private int? filterProductId;
+    private bool dialogOpen = false;
+    private ProductVariant editing = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load()
+    {
+        items = await Task.Run(() =>
+        {
+            var q = Db.ProductVariant.AsQueryable();
+            if (filterProductId.HasValue) q = q.Where(v => v.ProductId == filterProductId.Value);
+            return q.OrderByDescending(v => v.CreatedAt).ToList();
+        });
+        StateHasChanged();
+    }
+    private void AddNew()
+    {
+        // Eğer filterProductId verilmişse, o ürünün DefaultVariantKind'ını al
+        var defaultKind = "Furniture";
+        if (filterProductId.HasValue && filterProductId.Value > 0)
+        {
+            var prod = Db.Products.AsNoTracking().FirstOrDefault(p => p.ID == filterProductId.Value);
+            if (prod != null && !string.IsNullOrEmpty(prod.DefaultVariantKind))
+                defaultKind = prod.DefaultVariantKind;
+        }
+        editing = new ProductVariant
+        {
+            ProductId = filterProductId ?? 0,
+            VariantKind = defaultKind,
+            DimensionUnit = "cm",
+            IsActive = true,
+            StockQuantity = 0
+        };
+        swatches = Db.ColorSwatch.OrderBy(s => s.SortOrder).ToList();
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void OpenEdit(ProductVariant v)
+    {
+        editing = new ProductVariant
+        {
+            ProductVariantId = v.ProductVariantId,
+            ProductId = v.ProductId,
+            VariantKind = v.VariantKind ?? "Furniture",
+            ApparelSize = v.ApparelSize,
+            ShoeSize = v.ShoeSize,
+            ShoeWidth = v.ShoeWidth,
+            Gender = v.Gender,
+            SizeLabel = v.SizeLabel,
+            Width = v.Width,
+            Height = v.Height,
+            Depth = v.Depth,
+            DimensionUnit = v.DimensionUnit,
+            ColorSwatchId = v.ColorSwatchId,
+            ColorLabel = v.ColorLabel,
+            Material = v.Material,
+            Pattern = v.Pattern,
+            PriceDelta = v.PriceDelta,
+            AbsolutePrice = v.AbsolutePrice,
+            StockQuantity = v.StockQuantity,
+            Sku = v.Sku,
+            Barcode = v.Barcode,
+            ImagePath = v.ImagePath,
+            VectorImagePath = v.VectorImagePath,
+            IsActive = v.IsActive,
+            SortOrder = v.SortOrder,
+            CreatedAt = v.CreatedAt
+        };
+        swatches = Db.ColorSwatch.OrderBy(s => s.SortOrder).ToList();
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        if (editing.ProductId <= 0)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Geçerli bir Ürün ID girin.", Duration = 2500 });
+            return;
+        }
+        try
+        {
+            if (editing.ProductVariantId == 0)
+            {
+                editing.CreatedAt = DateTime.Now;
+                Db.ProductVariant.Add(editing);
+            }
+            else
+            {
+                var entity = await Db.ProductVariant.FindAsync(editing.ProductVariantId);
+                if (entity != null)
+                {
+                    entity.ProductId = editing.ProductId;
+                    entity.VariantKind = editing.VariantKind;
+                    entity.ApparelSize = editing.ApparelSize;
+                    entity.ShoeSize = editing.ShoeSize;
+                    entity.ShoeWidth = editing.ShoeWidth;
+                    entity.Gender = editing.Gender;
+                    entity.SizeLabel = editing.SizeLabel;
+                    entity.Width = editing.Width;
+                    entity.Height = editing.Height;
+                    entity.Depth = editing.Depth;
+                    entity.DimensionUnit = editing.DimensionUnit;
+                    entity.ColorSwatchId = editing.ColorSwatchId;
+                    entity.ColorLabel = editing.ColorLabel;
+                    entity.Material = editing.Material;
+                    entity.Pattern = editing.Pattern;
+                    entity.PriceDelta = editing.PriceDelta;
+                    entity.AbsolutePrice = editing.AbsolutePrice;
+                    entity.StockQuantity = editing.StockQuantity;
+                    entity.Sku = editing.Sku;
+                    entity.Barcode = editing.Barcode;
+                    entity.ImagePath = editing.ImagePath;
+                    entity.IsActive = editing.IsActive;
+                    entity.SortOrder = editing.SortOrder;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
+        }
+    }
+
+    private async Task Toggle(ProductVariant v)
+    {
+        try
+        {
+            var e = await Db.ProductVariant.FindAsync(v.ProductVariantId);
+            if (e == null) return;
+            e.IsActive = !e.IsActive;
+            await Db.SaveChangesAsync();
+            v.IsActive = e.IsActive;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[Variant.Toggle] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+    private ProductVariant deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(ProductVariant v) { deleteTarget = v; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var v = deleteTarget;
+        deleteConfirmOpen = false;
+        if (v == null) return;
+        var name = !string.IsNullOrEmpty(v.Sku) ? v.Sku : (v.SizeLabel ?? $"Varyant #{v.ProductVariantId}");
+        var entity = await Db.ProductVariant.FindAsync(v.ProductVariantId);
+        if (entity == null) return;
+        Db.ProductVariant.Remove(entity);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = name, Duration = 2000 });
+        await Load();
+    }
+}

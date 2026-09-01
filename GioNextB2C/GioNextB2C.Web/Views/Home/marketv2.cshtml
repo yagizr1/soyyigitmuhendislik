@@ -1,0 +1,298 @@
+@using System.Net;
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Web.Models
+@model GioNextB2C.Web.Models.ProductAddViewsModel
+@{ Layout = "~/Views/_view.cshtml"; }
+@{ NatraDbContext db = new NatraDbContext();}
+@{CategoryViewsModel cats = new CategoryViewsModel();}
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name
+              .Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "")
+              .Replace("/", "-")
+              .Replace("%", "-")
+              .Replace(@"\", "-")
+              .Replace("/", "%2F");
+    }
+}
+
+
+<div class="container" style="margin-top:10px;">
+    <div id="carouselExampleControls" class="carousel slide" data-ride="carousel">
+        <div class="carousel-inner">
+            @foreach (var slider in Model.BannerList.Where(x => x.BannerType == 1).OrderByDescending(o => o.BannerID).Take(1))
+            {
+                <div class="carousel-item active">
+                    <a href="/@slider.BannerUrl">
+                        <img class="d-block w-100" src="@slider.BannerPath" alt="@slider.BannerTitle">
+                    </a>
+                </div>
+            }
+            @foreach (var slider2 in Model.BannerList.Where(x => x.BannerType == 1).OrderByDescending(o => o.BannerID).Skip(1))
+            {
+                <div class="carousel-item">
+                    <a href="/@slider2.BannerUrl">
+                        <img class="d-block w-100" src="@slider2.BannerPath" alt="@slider2.BannerTitle">
+                    </a>
+                </div>
+            }
+        </div>
+        <a class="carousel-control-prev" href="#carouselExampleControls" role="button" data-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            <span class="sr-only">Previous</span>
+        </a>
+        <a class="carousel-control-next" href="#carouselExampleControls" role="button" data-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            <span class="sr-only">Next</span>
+        </a>
+    </div>
+</div>
+
+<div class="block-space block-space--layout--divider-nl"></div>
+<div class="block block-zone">
+    <div class="container">
+        <div class="block-zone__body">
+            <div class="block-zone__card category-card category-card--layout--overlay">
+                <div class="category_bg">
+                    <ul id="accordion" class="accordion">
+                        @{ int menuLimit = Convert.ToInt32(ViewBag.MenuLimit);}
+                        @foreach (var category in Model.Categories.Where(x => x.Pr_parent == 0).Take(menuLimit).OrderBy(o => o.Sira))
+                        {
+                            <li>
+                                @{
+                                    cats.Categories = (from i in Model.Categories where i.Pr_parent == category.Pr_id select i).ToList();
+                                    var subCategoryCount = cats.Categories.Count();
+
+                                    if (subCategoryCount == 0)
+                                    {
+                                        <a class="link" href="/kategori/@ReplaceName(category.Pr_name)/@category.Pr_id">@category.Pr_name</a>
+                                    }
+                                    else
+                                    {
+                                        <div class="link">@category.Pr_name<i class="fa fa-chevron-down"></i></div>
+                                        <ul class="submenu1">
+                                            @foreach (var subCategory in cats.Categories.OrderBy(x => x.Sira))
+                                            {
+                                                var subCategories2 = (from i in Model.Categories where i.Pr_parent == subCategory.Pr_id select i).ToList();
+                                                if (subCategories2.Count == 0)
+                                                {
+                                                    <li><a href="/kategori/@ReplaceName(subCategory.Pr_name)/@subCategory.Pr_id">@subCategory.Pr_name</a></li>
+                                                }
+                                                else
+                                                {
+                                                    <li>
+                                                        <div class="link">@subCategory.Pr_name<i class="fa fa-chevron-down"></i></div>
+                                                        <ul class="submenu3">
+                                                            @foreach (var subCategory2 in subCategories2.OrderBy(x => x.Sira))
+                                                            {
+                                                                var subCategories3 = (from i in Model.Categories where i.Pr_parent == subCategory2.Pr_id select i).ToList();
+                                                                if (subCategories3.Count == 0)
+                                                                {
+                                                                    <li><a href="/kategori/@ReplaceName(subCategory2.Pr_name)/@subCategory2.Pr_id">@subCategory2.Pr_name</a></li>
+                                                                }
+                                                                else
+                                                                {
+                                                                    @foreach (var subCategory3 in subCategories3.OrderBy(x => x.Sira))
+                                                                    {
+                                                                        <li><a href="/kategori/@ReplaceName(subCategory3.Pr_name)/@subCategory3.Pr_id">@subCategory3.Pr_name</a></li>
+                                                                    }
+                                                                }
+                                                            }
+                                                        </ul>
+                                                    </li>
+                                                }
+
+                                            }
+                                        </ul>
+                                    }
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <div class="block-zone__widget">
+                <div class="block-zone__widget-header">
+                    <div class="block-zone__tabs">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="home_category_title">
+                        <div class="row">
+                            <div class="col-6">
+                                <span>Öne Çıkanlar</span>
+                            </div>
+                            <div class="col-6">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="block-zone__widget-body">
+                    <div class="row">
+                        @foreach (var item in Model.ProductsList.Take(12))
+                        {
+                            <div class="col-6 col-sm-6 col-md-6 col-lg-3 my-3">
+                                <div class="product-card product-card--layout--grid">
+                                    <div class="product-card__actions-list">
+                                    </div>
+                                    <div class="product-card__image">
+                                        @{ var stok = item.stokKodu;}
+                                        <a href="urun/@ReplaceName(@item.stokAciklamasi)/@item.ID">
+                                            @{
+                                                var imageUrl = item.ProductImages?.FirstOrDefault()?.ImageUrl;
+                                                if (imageUrl!= null && imageUrl.Contains(item.stokKodu))
+                                                {
+                                                    <img data-lazysrc="@imageUrl" alt="@item.StokAciklamaB2C">
+                                                }
+                                                else
+                                                {
+                                                    <img src="~/Content/assets-frontend/images/image-not-available.png" />
+                                                }
+                                            }
+                                        </a>
+                                    </div>
+                                    <div class="product-card__info">
+                                        <div class="product-card__name">
+                                            <div>
+                                                <div class="product-card__badges">
+                                                    <div class="tag-badge tag-badge--hot">Öne Çıkan</div>
+                                                </div>
+                                                <a href="urun/@ReplaceName(@item.stokAciklamasi)/@item.ID">
+                                                    @{string aciklama = item.StokAciklamaB2C ?? "";}
+                                                    @if (aciklama != null)
+                                                    {
+                                                        string stokadi = item.StokAciklamaB2C;
+                                                        @stokadi
+                                                    }
+                                                    @if (aciklama == null)
+                                                    {
+                                                        string stokadi = item.stokAciklamasi;
+                                                        @stokadi
+                                                    }
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="product-card__footer mobile-product-row">
+                                        <div class="row mobile-row">
+                                            <div class="col-md-12 col-12">
+                                                <div class="product-card__prices" style="justify-content:center;">
+                                                    <div class="product-card__price product-card__price--current anafiyat">
+                                                        @{
+                                                            string para = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.B2Csatisfiyati);
+                                                            @para
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-12 col-12">
+                                                <div style="text-align:center;" id="sepetform">
+                                                    <input type="hidden" name="productId" id="productId2-@item.ID" value="@item.ID" />
+                                                    <input type="hidden" name="Quantity" id="quantity2-@item.ID" value="1" />
+
+                                                    @if (item.satisYap == 0)
+                                                    {
+                                                        var stok3 = item.StokBakiye;
+                                                        @if (stok3 >= 1)
+                                                        {
+                                                            <button class="btn btn-primary anabtn" type="submit" id="@item.ID" onclick="formsepet(this.id)" aria-label="Sepete Ekle" style="font-size:12px">
+                                                                Sepete Ekle
+                                                                <svg width="20" height="20">
+
+                                                                    <circle cx="7" cy="17" r="2" />
+                                                                    <circle cx="15" cy="17" r="2" />
+                                                                    <path d="M20,4.4V5l-1.8,6.3c-0.1,0.4-0.5,0.7-1,0.7H6.7c-0.4,0-0.8-0.3-1-0.7L3.3,3.9C3.1,3.3,2.6,3,2.1,3H0.4C0.2,3,0,2.8,0,2.6
+	V1.4C0,1.2,0.2,1,0.4,1h2.5c1,0,1.8,0.6,2.1,1.6L5.1,3l2.3,6.8c0,0.1,0.2,0.2,0.3,0.2h8.6c0.1,0,0.3-0.1,0.3-0.2l1.3-4.4
+	C17.9,5.2,17.7,5,17.5,5H9.4C9.2,5,9,4.8,9,4.6V3.4C9,3.2,9.2,3,9.4,3h9.2C19.4,3,20,3.6,20,4.4z" />
+                                                                </svg>
+                                                            </button>
+                                                        }
+                                                        @if (stok3 <= 0)
+                                                        {
+                                                            <div style="text-align:center;">
+                                                                <a class="btn btn-success"
+                                                                   aria-label="İletişime Geç"
+                                                                   style="font-size:12px;"
+                                                                   target="_blank"
+                                                                   href="https://api.whatsapp.com/send?phone= @ViewBag.Mobil.Replace(" ","")">
+                                                                    İletişime Geç
+                                                                    <i class="fab fa-whatsapp" style="font-size:1.4em"> </i>
+                                                                </a>
+                                                            </div>
+                                                        }
+                                                    }
+                                                    @if (item.satisYap == 1)
+                                                    {
+                                                        <button class="btn btn-primary anabtn"
+                                                                type="submit"
+                                                                id="@item.ID"
+                                                                onclick="formsepet(this.id)"
+                                                                aria-label="Sepete Ekle"
+                                                                style="font-size:12px;">
+                                                            Sepete Ekle
+                                                            <svg width="20" height="20">
+
+                                                                <circle cx="7" cy="17" r="2" />
+                                                                <circle cx="15" cy="17" r="2" />
+                                                                <path d="M20,4.4V5l-1.8,6.3c-0.1,0.4-0.5,0.7-1,0.7H6.7c-0.4,0-0.8-0.3-1-0.7L3.3,3.9C3.1,3.3,2.6,3,2.1,3H0.4C0.2,3,0,2.8,0,2.6
+	V1.4C0,1.2,0.2,1,0.4,1h2.5c1,0,1.8,0.6,2.1,1.6L5.1,3l2.3,6.8c0,0.1,0.2,0.2,0.3,0.2h8.6c0.1,0,0.3-0.1,0.3-0.2l1.3-4.4
+	C17.9,5.2,17.7,5,17.5,5H9.4C9.2,5,9,4.8,9,4.6V3.4C9,3.2,9.2,3,9.4,3h9.2C19.4,3,20,3.6,20,4.4z" />
+                                                            </svg>
+                                                        </button>
+
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="~/Content/assets-frontend/vendor/jquery/jquery.min.js"></script>
+<script>
+    function ReLoadImages() {
+        $('img[data-lazysrc]').each(function () {
+            $('#wait').hide();
+            //* set the img src from data-src
+            $(this).attr('src', $(this).attr('data-lazysrc'));
+        }
+        );
+    }
+
+    document.addEventListener('readystatechange', event => {
+        if (event.target.readyState === "interactive") {  //or at "complete" if you want it to execute in the most last state of window.
+            $('#wait').hide();
+            ReLoadImages();
+        }
+    });
+</script>
+

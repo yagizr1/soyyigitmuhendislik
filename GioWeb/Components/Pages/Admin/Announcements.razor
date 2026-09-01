@@ -1,0 +1,159 @@
+@page "/admin/duyurular"
+@using GioWeb.Models
+@using GioWeb.Data
+@using Microsoft.EntityFrameworkCore
+@using Radzen.Blazor
+@inject GioWebDbContext Db
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject IJSRuntime JS
+@layout MainLayout
+@inject LocalizationService L
+
+<RadzenStack>
+    <RadzenRow AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom:15px;">
+        <RadzenColumn>
+            <RadzenText Text="@L["Announcements"]" TextStyle="TextStyle.H4" Style="margin: 0;" />
+        </RadzenColumn>
+        <RadzenColumn Style="text-align: right; display:flex; justify-content:flex-end; gap:10px; align-items:center;">
+            <RadzenButton Text="@L["Add"]" Icon="add_circle_outline" Click="@(() => EditAnnouncement(new Announcement()))" ButtonStyle="ButtonStyle.Primary" />
+            <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+                <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+                <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+                    <Items>
+                        <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                        <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+                    </Items>
+                </RadzenSelectBar>
+            </div>
+        </RadzenColumn>
+    </RadzenRow>
+
+@if (!_isCardView)
+{
+    <RadzenDataGrid Data="@announcements.GlobalFilter(_searchQuery)" TItem="Announcement" AllowFiltering="true" AllowSorting="true" AllowPaging="true" PageSize="20" class="responsive-grid">
+        <Columns>
+            <RadzenDataGridColumn TItem="Announcement" Property="ImageUrl" Title="@L["Image"]" Width="100px" Sortable="false" Filterable="false">
+                <Template Context="item">
+                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                    {
+                        <RadzenImage Path="@item.ImageUrl" Style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px;" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Announcement" Title="@L.GetLocalizedTitle("Title")">
+                <Template Context="item">
+                    @(L.GetLocalizedProperty(item, "Title"))
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Announcement" Property="IsActive" Title="@L["IsActive"]" Width="100px">
+                <Template Context="item">
+                    <RadzenBadge BadgeStyle="@(item.IsActive ? BadgeStyle.Success : BadgeStyle.Danger)" Text="@(item.IsActive ? L["Active"] : L["Passive"])" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Announcement" Property="ExpiryDate" Title="@L["ExpiryDate"]">
+                <Template Context="item">
+                    @(item.ExpiryDate?.ToString("dd.MM.yyyy") ?? L["None"])
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Announcement" Title="@L["Actions"]" Width="150px" TextAlign="TextAlign.Center">
+                <Template Context="item">
+                    <RadzenButton Icon="edit"   ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" Click="@(() => EditAnnouncement(item))" />
+                    <RadzenButton Icon="delete"  ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => DeleteAnnouncement(item))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+else
+{
+    <RadzenDataList Data="@announcements.GlobalFilter(_searchQuery)" TItem="Announcement" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="item">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <RadzenBadge BadgeStyle="@(item.IsActive ? BadgeStyle.Success : BadgeStyle.Danger)" Text="@(item.IsActive ? L["Active"] : L["Passive"])" Style="font-size:0.7rem;" />
+                    @L["ExpiryDateShort"]: @(item.ExpiryDate?.ToString("dd.MM.yyyy") ?? L["None"])
+                </div>
+                <div style="display:flex; flex-direction:column; gap:12px; align-items:center; margin-bottom:15px;">
+                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                    {
+                        <img src="@item.ImageUrl" style="width:100px; height:100px; border-radius:10px; object-fit:cover; border:1px solid #f1f5f9; padding:2px; background:white;" />
+                    }
+                    <div style="text-align:center;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@(L.GetLocalizedProperty(item, "Title"))</h4>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:center; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => EditAnnouncement(item))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" />
+                        <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => DeleteAnnouncement(item))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+</RadzenStack>
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    List<Announcement> announcements = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAnnouncements();
+    }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992)
+                {
+                    _isCardView = true;
+                    StateHasChanged();
+                }
+            }
+            catch { }
+        }
+    }
+
+    async Task LoadAnnouncements()
+    {
+        announcements = await Db.Announcements.OrderByDescending(x => x.SortOrder).ThenByDescending(x => x.Id).ToListAsync();
+    }
+
+    async Task EditAnnouncement(Announcement item)
+    {
+        var result = await DialogService.OpenAsync<AnnouncementEditDialog>($"{L["Announcement"]}: {(item.Id == 0 ? L["Add"] : L["Edit"])}",
+            new Dictionary<string, object> { { "Item", item } },
+            new DialogOptions { Width = "700px" });
+
+        if (result == true)
+        {
+            await LoadAnnouncements();
+        }
+    }
+
+    async Task DeleteAnnouncement(Announcement item)
+    {
+        var confirm = await DialogService.Confirm(L["DeleteConfirm"], L["Delete"]);
+        if (confirm == true)
+        {
+            Db.Announcements.Remove(item);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, L["Success"], L["AnnouncementDeleted"]);
+            await LoadAnnouncements();
+        }
+    }
+}

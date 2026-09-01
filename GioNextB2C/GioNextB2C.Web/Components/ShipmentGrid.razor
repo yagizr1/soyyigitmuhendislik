@@ -1,0 +1,199 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .kg-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .kg-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .kg-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .kg-search { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; font-size: .9rem; min-width: 240px; }
+    .kg-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .kg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .kg-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; position: relative; }
+    .kg-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .kg-card.inactive::before { background: linear-gradient(180deg, #cbd5e1, #94a3b8); }
+    .kg-card.inactive { opacity: .7; }
+    .kg-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+    .kg-card-head { padding: 18px 18px 12px 24px; display: flex; gap: 12px; align-items: center; }
+    .kg-logo { width: 54px; height: 54px; border-radius: 12px; background: linear-gradient(135deg, #e0f2fe, #bae6fd); display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 6px; overflow: hidden; }
+    .kg-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .kg-logo .material-icons { color: #0c4a6e; font-size: 1.6rem; }
+    .kg-name { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; line-height: 1.2; }
+    .kg-pill { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 999px; font-size: .68rem; font-weight: 700; margin-top: 6px; }
+    .kg-pill.active { background: #d4edda; color: #155724; }
+    .kg-pill.inactive { background: #f1f5f9; color: #475569; }
+
+    .kg-body { padding: 0 24px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kg-fee { background: #fef3c7; border-radius: 10px; padding: 10px 12px; }
+    .kg-fee.kapida { background: #fce7f3; }
+    .kg-fee-lbl { font-size: .68rem; color: #92400e; text-transform: uppercase; font-weight: 700; letter-spacing: .5px; margin-bottom: 4px; }
+    .kg-fee.kapida .kg-fee-lbl { color: #831843; }
+    .kg-fee-val { font-size: 1.15rem; font-weight: 800; color: #1a1d24; }
+
+    .kg-foot { padding: 10px 24px 14px; display: flex; justify-content: flex-end; gap: 6px; border-top: 1px solid #f4f4f4; }
+    .kg-ic { width: 34px; height: 34px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .kg-ic .material-icons { font-size: 16px; }
+    .kg-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .kg-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .kg-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .kg-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="kg-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">local_shipping</span> Kargo Yönetimi (@allShipments.Count)</h3>
+    <div class="kg-toolbar-right">
+        <input type="text" class="kg-search" placeholder="🔍 Kargo adı ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        <button class="kg-btn-add" @onclick="OnAddShipment"><span class="material-icons">add</span> Yeni Kargo</button>
+    </div>
+</div>
+
+@if (filteredShipments != null && filteredShipments.Any())
+{
+    <div class="kg-grid">
+        @foreach (var s in filteredShipments)
+        {
+            var cardCls = s.Aktif == 1 ? "kg-card" : "kg-card inactive";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="kg-card-head">
+                    <div class="kg-logo">
+                        @if (!string.IsNullOrEmpty(s.KargoLogo))
+                        {
+                            <img src="@s.KargoLogo" alt="@s.KargoName" />
+                        }
+                        else
+                        {
+                            <span class="material-icons">local_shipping</span>
+                        }
+                    </div>
+                    <div style="flex:1;">
+                        <h4 class="kg-name">@(string.IsNullOrEmpty(s.KargoName) ? "—" : s.KargoName)</h4>
+                        <span class="@($"kg-pill {(s.Aktif == 1 ? "active" : "inactive")}")">@(s.Aktif == 1 ? "✓ Aktif" : "Pasif")</span>
+                    </div>
+                </div>
+                <div class="kg-body">
+                    <div class="kg-fee">
+                        <div class="kg-fee-lbl">Kargo Fiyatı</div>
+                        <div class="kg-fee-val">₺@s.KargoFiyat.ToString("N2")</div>
+                    </div>
+                    <div class="kg-fee kapida">
+                        <div class="kg-fee-lbl">Kapıda Ödeme</div>
+                        <div class="kg-fee-val">₺@s.KapidaOdeme.ToString("N2")</div>
+                    </div>
+                </div>
+                <div class="kg-foot">
+                    <button class="kg-ic edit" title="Düzenle" @onclick="@(() => OnEditShipment(s))"><span class="material-icons">edit</span></button>
+                    <button class="kg-ic sil" title="Sil" @onclick="@(() => OnDeleteShipment(s))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="kg-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">local_shipping</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz kargo firması yok</h4>
+        <p style="color:#999;margin:0;">Yeni Kargo ile ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">local_shipping</span> @(editing.KargoID == 0 ? "Yeni Kargo Ekle" : "Kargo Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Kargo Adı *</label><input @bind="editing.KargoName" /></div>
+                <div class="row2">
+                    <div><label>Kargo Fiyatı (₺)</label><input type="number" step="0.01" @bind="editing.KargoFiyat" /></div>
+                    <div><label>Kapıda Ödeme (₺)</label><input type="number" step="0.01" @bind="editing.KapidaOdeme" /></div>
+                </div>
+                <div><label>Kargo Logosu</label><ImagePicker @bind-Value="editing.KargoLogo" Folder="kargo" Aspect="1:1" /></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" id="kgAktif" checked="@(editing.Aktif == 1)" @onchange="@((ChangeEventArgs e) => editing.Aktif = (bool)e.Value ? 1 : 0)" />
+                    <label for="kgAktif" style="margin:0;">Aktif</label>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Kargo> allShipments = new();
+    IEnumerable<Kargo> filteredShipments;
+    string searchText = "";
+
+    protected override void OnInitialized() => LoadShipments();
+
+    void LoadShipments()
+    {
+        allShipments = Db.Kargo.OrderByDescending(k => k.KargoID).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredShipments = allShipments; }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredShipments = allShipments.Where(k =>
+                (k.KargoName?.ToLowerInvariant().Contains(s) ?? false) ||
+                k.KargoID.ToString().Contains(s));
+        }
+    }
+
+    bool dialogOpen = false;
+    Kargo editing = new();
+
+    void OnAddShipment() { editing = new Kargo { Aktif = 1 }; dialogOpen = true; StateHasChanged(); }
+    void OnEditShipment(Kargo s) { editing = new Kargo { KargoID = s.KargoID, KargoName = s.KargoName, KargoFiyat = s.KargoFiyat, KapidaOdeme = s.KapidaOdeme, KargoLogo = s.KargoLogo, Aktif = s.Aktif }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.KargoName)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Kargo adı zorunlu."); return; }
+        try
+        {
+            if (editing.KargoID == 0) Db.Kargo.Add(editing);
+            else
+            {
+                var entity = await Db.Kargo.FindAsync(editing.KargoID);
+                if (entity != null) { entity.KargoName = editing.KargoName; entity.KargoFiyat = editing.KargoFiyat; entity.KapidaOdeme = editing.KapidaOdeme; entity.KargoLogo = editing.KargoLogo; entity.Aktif = editing.Aktif; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadShipments();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Kargo kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task OnDeleteShipment(Kargo shipment)
+    {
+        try
+        {
+            Db.Kargo.Remove(shipment);
+            await Db.SaveChangesAsync();
+            LoadShipments();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", "Kargo silindi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kargo silinirken hata oluştu: " + ex.Message); }
+    }
+}

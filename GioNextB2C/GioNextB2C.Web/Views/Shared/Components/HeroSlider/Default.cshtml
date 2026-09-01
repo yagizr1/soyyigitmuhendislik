@@ -1,0 +1,61 @@
+@model List<GioNextB2C.Db.Entities.Concrete.Slider>
+@if (Model != null && Model.Any())
+{
+    <section class="hero-slider-component" style="margin-bottom: 32px;">
+        <div id="dynamicHeroCarousel" class="carousel slide" data-ride="carousel" data-interval="6000">
+            <ol class="carousel-indicators">
+                @for (int i = 0; i < Model.Count; i++)
+                {
+                    <li data-target="#dynamicHeroCarousel" data-slide-to="@i" class="@(i == 0 ? "active" : "")"></li>
+                }
+            </ol>
+            <div class="carousel-inner" style="border-radius: 12px; overflow: hidden;">
+                @{ int idx = 0; }
+                @foreach (var s in Model)
+                {
+                    <div class="carousel-item @(idx == 0 ? "active" : "")">
+                        @if (!string.IsNullOrWhiteSpace(s.LinkUrl))
+                        {
+                            <a href="@s.LinkUrl">
+                                <picture>
+                                    @if (!string.IsNullOrWhiteSpace(s.MobileImagePath))
+                                    {
+                                        <source media="(max-width: 768px)" srcset="@s.MobileImagePath" />
+                                    }
+                                    <img src="@s.ImagePath" alt="@s.TitleTr" class="d-block w-100" style="object-fit:cover; min-height: 280px; max-height: 560px;" />
+                                </picture>
+                            </a>
+                        }
+                        else
+                        {
+                            <picture>
+                                @if (!string.IsNullOrWhiteSpace(s.MobileImagePath))
+                                {
+                                    <source media="(max-width: 768px)" srcset="@s.MobileImagePath" />
+                                }
+                                <img src="@s.ImagePath" alt="@s.TitleTr" class="d-block w-100" style="object-fit:cover; min-height: 280px; max-height: 560px;" />
+                            </picture>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(s.TitleTr) || !string.IsNullOrWhiteSpace(s.SubtitleTr))
+                        {
+                            <div class="carousel-caption d-md-block" style="background: rgba(0,0,0,.35); padding: 16px 24px; border-radius: 8px;">
+                                <h3 style="font-weight:700;">@s.TitleTr</h3>
+                                @if (!string.IsNullOrWhiteSpace(s.SubtitleTr)) { <p>@s.SubtitleTr</p> }
+                                @if (!string.IsNullOrWhiteSpace(s.ButtonTextTr) && !string.IsNullOrWhiteSpace(s.LinkUrl))
+                                {
+                                    <a href="@s.LinkUrl" class="btn btn-light">@s.ButtonTextTr</a>
+                                }
+                            </div>
+                        }
+                    </div>
+                    idx++;
+                }
+            </div>
+            @if (Model.Count > 1)
+            {
+                <a class="carousel-control-prev" href="#dynamicHeroCarousel" role="button" data-slide="prev"><span class="carousel-control-prev-icon"></span></a>
+                <a class="carousel-control-next" href="#dynamicHeroCarousel" role="button" data-slide="next"><span class="carousel-control-next-icon"></span></a>
+            }
+        </div>
+    </section>
+}

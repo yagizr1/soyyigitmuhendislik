@@ -1,0 +1,376 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .col-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .col-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .col-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .col-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .col-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .col-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #f093fb, #f5576c); }
+    .col-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .col-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .col-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .col-stat-ico.active { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .col-stat-ico.live { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .col-stat-ico.future { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .col-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .col-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .col-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .col-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .col-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .col-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .col-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .col-card.inactive { opacity: .6; }
+    .col-cover { aspect-ratio: 16/9; background: linear-gradient(135deg, #ede9fe, #ddd6fe); overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+    .col-cover img { width: 100%; height: 100%; object-fit: contain; padding: 10px; background: #fff; }
+    .col-cover .ph { color: #a78bfa; font-size: 3.5rem; }
+    .col-cover-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .col-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 800; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; letter-spacing: .3px; }
+    .col-pill.active { background: rgba(40,167,69,.92); color: #fff; }
+    .col-pill.inactive { background: rgba(108,117,125,.92); color: #fff; }
+    .col-pill.live { background: rgba(245,87,108,.92); color: #fff; }
+    .col-pill.future { background: rgba(79,172,254,.92); color: #fff; }
+    .col-pill.expired { background: rgba(108,117,125,.92); color: #fff; }
+    .col-pill.code { background: rgba(255,255,255,.85); color: #1a1d24; font-family: monospace; }
+    .col-card-body { padding: 14px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .col-card-title { font-weight: 700; font-size: 1.05rem; color: #1a1d24; margin: 0; line-height: 1.3; }
+    .col-card-slug { font-family: 'Menlo', monospace; font-size: .72rem; color: #94a3b8; }
+    .col-card-meta { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: .78rem; color: #475569; }
+    .col-card-meta-row { display: flex; align-items: center; gap: 5px; }
+    .col-card-meta-row .material-icons { font-size: 14px; color: #94a3b8; }
+    .col-card-meta-row strong { color: #1a1d24; font-weight: 700; }
+    .col-card-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 8px; align-items: center; }
+    .col-toggle-switch { width: 44px; height: 24px; background: #ced4da; border-radius: 999px; position: relative; cursor: pointer; transition: background .2s; border: none; flex-shrink: 0; }
+    .col-toggle-switch.on { background: #5a4dd1; }
+    .col-toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .col-toggle-switch.on::after { transform: translateX(20px); }
+    .col-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .8rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .col-btn .material-icons { font-size: 15px; }
+    .col-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .col-btn.toggle:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .col-btn.del { color: #dc2626; border-color: #fecaca; flex: 0 0 auto; padding: 7px 12px; }
+    .col-btn.del:hover { background: #dc2626; color: #fff; }
+    .col-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="col-stats">
+    <div class="col-stat">
+        <div class="col-stat-ico total"><span class="material-icons">collections</span></div>
+        <div><div class="col-stat-lbl">Toplam</div><div class="col-stat-val">@(items?.Count ?? 0)</div></div>
+    </div>
+    <div class="col-stat">
+        <div class="col-stat-ico active"><span class="material-icons">check_circle</span></div>
+        <div><div class="col-stat-lbl">Aktif</div><div class="col-stat-val">@(items?.Count(i => i.IsActive) ?? 0)</div></div>
+    </div>
+    <div class="col-stat">
+        <div class="col-stat-ico live"><span class="material-icons">campaign</span></div>
+        <div><div class="col-stat-lbl">Yayında</div><div class="col-stat-val">@(items?.Count(i => i.IsActive && IsLive(i)) ?? 0)</div></div>
+    </div>
+    <div class="col-stat">
+        <div class="col-stat-ico future"><span class="material-icons">schedule</span></div>
+        <div><div class="col-stat-lbl">Yaklaşan</div><div class="col-stat-val">@(items?.Count(i => i.StartDate.HasValue && i.StartDate.Value > DateTime.Today) ?? 0)</div></div>
+    </div>
+</div>
+
+<div class="col-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">collections</span> Koleksiyon Yönetimi (@(items?.Count ?? 0))</h3>
+    <button class="col-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Koleksiyon</button>
+</div>
+
+@if (items != null && items.Any())
+{
+    <div class="col-grid">
+        @foreach (var c in items)
+        {
+            var cardCls = c.IsActive ? "col-card" : "col-card inactive";
+            var status = GetStatus(c);
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="col-cover">
+                    @if (!string.IsNullOrEmpty(c.CoverImagePath))
+                    {
+                        <img src="@c.CoverImagePath" alt="@c.NameTr" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">collections</span>
+                    }
+                    <div class="col-cover-overlay">
+                        @if (!string.IsNullOrEmpty(c.Code))
+                        {
+                            <span class="col-pill code">@c.Code</span>
+                        }
+                        <span class="@($"col-pill {status.cls}")">@status.label</span>
+                    </div>
+                </div>
+                <div class="col-card-body">
+                    <h4 class="col-card-title">@(string.IsNullOrEmpty(c.NameTr) ? "(İsimsiz)" : c.NameTr)</h4>
+                    @if (!string.IsNullOrEmpty(c.Slug))
+                    {
+                        <div class="col-card-slug">/@c.Slug</div>
+                    }
+                    <div class="col-card-meta">
+                        <div class="col-card-meta-row"><span class="material-icons">date_range</span><span>Geçerlilik: <strong>@(c.StartDate?.ToString("dd.MM.yy") ?? "—") → @(c.EndDate?.ToString("dd.MM.yy") ?? "—")</strong></span></div>
+                        <div class="col-card-meta-row"><span class="material-icons">sort</span><span>Sıra: <strong>#@c.SortOrder</strong></span></div>
+                    </div>
+                </div>
+                <div class="col-card-foot">
+                    <button type="button" class="col-toggle-switch @(c.IsActive ? "on" : "")" @onclick="@(() => Toggle(c))" title="@(c.IsActive ? "Pasifleştir" : "Aktifleştir")"></button>
+                    <span style="flex:1;font-weight:600;font-size:.82rem;color:@(c.IsActive ? "#5a4dd1" : "#6b7280");">@(c.IsActive ? "Aktif" : "Pasif")</span>
+                    <button class="col-btn edit" style="flex:none;padding:7px 12px;" @onclick="@(() => OpenEdit(c))" title="Düzenle"><span class="material-icons">edit</span></button>
+                    <button class="col-btn del" style="flex:none;" @onclick="@(() => Delete(c))" title="Sil"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="col-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">collections</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz koleksiyon yok</h4>
+        <p style="color:#999;margin:0;">Yeni Koleksiyon ile başla — kampanya/sezon grupları oluştur.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">collections</span> @(editing.CollectionId == 0 ? "Yeni Koleksiyon" : "Koleksiyon Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs">
+                    <button class="lang-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => activeLang = "Tr")'>🇹🇷 TR</button>
+                    <button class="lang-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => activeLang = "En")'>🇬🇧 EN</button>
+                    <button class="lang-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => activeLang = "Ar")'>🇸🇦 AR</button>
+                    <button class="lang-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => activeLang = "De")'>🇩🇪 DE</button>
+                    <button class="lang-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => activeLang = "Fr")'>🇫🇷 FR</button>
+                    <button class="lang-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => activeLang = "Ru")'>🇷🇺 RU</button>
+                    <button class="lang-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => activeLang = "Es")'>🇪🇸 ES</button>
+                    <button class="lang-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => activeLang = "It")'>🇮🇹 IT</button>
+                </div>
+                <div>
+                    <label>Koleksiyon Adı</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <input @bind="editing.NameTr" /> break;
+                        case "En": <input @bind="editing.NameEn" /> break;
+                        case "Ar": <input @bind="editing.NameAr" dir="rtl" /> break;
+                        case "De": <input @bind="editing.NameDe" /> break;
+                        case "Fr": <input @bind="editing.NameFr" /> break;
+                        case "Ru": <input @bind="editing.NameRu" /> break;
+                        case "Es": <input @bind="editing.NameEs" /> break;
+                        case "It": <input @bind="editing.NameIt" /> break;
+                    }
+                </div>
+                <div>
+                    <label>Açıklama</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <textarea @bind="editing.DescriptionTr"></textarea> break;
+                        case "En": <textarea @bind="editing.DescriptionEn"></textarea> break;
+                        case "Ar": <textarea @bind="editing.DescriptionAr" dir="rtl"></textarea> break;
+                        case "De": <textarea @bind="editing.DescriptionDe"></textarea> break;
+                        case "Fr": <textarea @bind="editing.DescriptionFr"></textarea> break;
+                        case "Ru": <textarea @bind="editing.DescriptionRu"></textarea> break;
+                        case "Es": <textarea @bind="editing.DescriptionEs"></textarea> break;
+                        case "It": <textarea @bind="editing.DescriptionIt"></textarea> break;
+                    }
+                </div>
+                <div class="row2">
+                    <div><label>Kod</label><input @bind="editing.Code" /></div>
+                    <div><label>Slug (URL)</label><input @bind="editing.Slug" /></div>
+                </div>
+                <div><label>Kapak Görseli</label><ImagePicker @bind-Value="editing.CoverImagePath" Folder="collections" Aspect="16:9" /></div>
+                <div class="row2">
+                    <div><label>Başlangıç Tarihi</label><input type="date" value="@(editing.StartDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.StartDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                    <div><label>Bitiş Tarihi</label><input type="date" value="@(editing.EndDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.EndDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                    <div style="padding-bottom:8px;">
+                        <label style="display:block;font-size:.78rem;color:#64748b;font-weight:600;margin-bottom:6px;">Durum</label>
+                        <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                            <input type="checkbox" checked="@editing.IsActive"
+                                @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)"
+                                style="background:@(editing.IsActive ? "#16a34a" : "#cbd5e1");" />
+                            <span style="font-weight:600;color:@(editing.IsActive ? "#16a34a" : "#6b7280");">
+                                @(editing.IsActive ? "✓ Aktif" : "○ Pasif")
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="Collection" EntityId="@editing.CollectionId" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Name"]        = () => editing.NameTr,
+                            ["Description"] = () => editing.DescriptionTr
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Name"]        = (l, v) => SetNameLang(l, v),
+                            ["Description"] = (l, v) => SetDescriptionLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:440px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 10px;font-size:.95rem;">
+                    <strong>@(string.IsNullOrEmpty(deleteTarget.NameTr) ? (deleteTarget.Code ?? $"#{deleteTarget.CollectionId}") : deleteTarget.NameTr)</strong> adlı koleksiyonu silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Collection> items;
+    private bool dialogOpen = false;
+    private Collection editing = new();
+    private string activeLang = "Tr";
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.Collection.OrderBy(c => c.SortOrder).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new Collection { IsActive = true, SortOrder = (items?.Count ?? 0) + 1, CreatedAt = DateTime.Now, Code = "COLL-" + DateTime.Now.Ticks.ToString().Substring(10), Slug = "koleksiyon-" + DateTime.Now.Ticks }; activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void OpenEdit(Collection c) { editing = Db.Collection.AsNoTracking().FirstOrDefault(x => x.CollectionId == c.CollectionId) ?? new Collection(); activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        try
+        {
+            if (editing.CollectionId == 0) Db.Collection.Add(editing);
+            else
+            {
+                var entity = await Db.Collection.FindAsync(editing.CollectionId);
+                if (entity != null)
+                {
+                    entity.Code = editing.Code; entity.Slug = editing.Slug; entity.CoverImagePath = editing.CoverImagePath; entity.StartDate = editing.StartDate; entity.EndDate = editing.EndDate; entity.IsActive = editing.IsActive; entity.SortOrder = editing.SortOrder;
+                    entity.NameTr = editing.NameTr; entity.NameEn = editing.NameEn; entity.NameAr = editing.NameAr; entity.NameDe = editing.NameDe; entity.NameFr = editing.NameFr; entity.NameRu = editing.NameRu; entity.NameEs = editing.NameEs; entity.NameIt = editing.NameIt;
+                    entity.DescriptionTr = editing.DescriptionTr; entity.DescriptionEn = editing.DescriptionEn; entity.DescriptionAr = editing.DescriptionAr; entity.DescriptionDe = editing.DescriptionDe; entity.DescriptionFr = editing.DescriptionFr; entity.DescriptionRu = editing.DescriptionRu; entity.DescriptionEs = editing.DescriptionEs; entity.DescriptionIt = editing.DescriptionIt;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(Collection c)
+    {
+        try
+        {
+            var entity = await Db.Collection.FindAsync(c.CollectionId);
+            if (entity == null) return;
+            entity.IsActive = !entity.IsActive;
+            await Db.SaveChangesAsync();
+            c.IsActive = entity.IsActive;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[Collection.Toggle] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+    private Collection deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Collection c) { deleteTarget = c; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var c = deleteTarget;
+        deleteConfirmOpen = false;
+        if (c == null) return;
+        var name = string.IsNullOrEmpty(c.NameTr) ? (c.Code ?? $"#{c.CollectionId}") : c.NameTr;
+        var entity = await Db.Collection.FindAsync(c.CollectionId);
+        if (entity == null) return;
+        Db.Collection.Remove(entity);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = name, Duration = 2000 });
+        await Load();
+    }
+
+    private bool IsLive(Collection c)
+    {
+        var today = DateTime.Today;
+        var startOk = !c.StartDate.HasValue || c.StartDate.Value <= today;
+        var endOk = !c.EndDate.HasValue || c.EndDate.Value >= today;
+        return startOk && endOk;
+    }
+
+    private (string cls, string label) GetStatus(Collection c)
+    {
+        if (!c.IsActive) return ("inactive", "Pasif");
+        var today = DateTime.Today;
+        if (c.StartDate.HasValue && c.StartDate.Value > today) return ("future", "📅 Yaklaşıyor");
+        if (c.EndDate.HasValue && c.EndDate.Value < today) return ("expired", "Süresi Bitti");
+        return ("live", "🔥 Yayında");
+    }
+
+    private void SetNameLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.NameEn = val; break;
+            case "ar": editing.NameAr = val; break;
+            case "de": editing.NameDe = val; break;
+            case "fr": editing.NameFr = val; break;
+            case "ru": editing.NameRu = val; break;
+            case "es": editing.NameEs = val; break;
+            case "it": editing.NameIt = val; break;
+        }
+    }
+    private void SetDescriptionLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.DescriptionEn = val; break;
+            case "ar": editing.DescriptionAr = val; break;
+            case "de": editing.DescriptionDe = val; break;
+            case "fr": editing.DescriptionFr = val; break;
+            case "ru": editing.DescriptionRu = val; break;
+            case "es": editing.DescriptionEs = val; break;
+            case "it": editing.DescriptionIt = val; break;
+        }
+    }
+}

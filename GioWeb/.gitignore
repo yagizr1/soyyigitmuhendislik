@@ -1,0 +1,20 @@
+# Build output
+bin/
+obj/
+publish/
+Publish/
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+.claude/
+
+# Secrets — gerçek bağlantı dizesi; appsettings.Example.json'u referans alın
+appsettings.json
+
+# Local database / scratch
+*.db
+test.csx

@@ -1,0 +1,4 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Etkinlik Günlüğü"; }
+<div class="page-header"><h1>📋 Etkinlik Günlüğü</h1></div>
+<component type="typeof(GioNextB2C.Web.Components.AuditLogGrid)" render-mode="Server" />

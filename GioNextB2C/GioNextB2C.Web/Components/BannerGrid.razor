@@ -1,0 +1,439 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Hosting
+@using System.IO
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IWebHostEnvironment Env
+
+<style>
+    .bn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .bn-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .bn-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .bn-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .bn-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .bn-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .bn-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .bn-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .bn-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .bn-stat-ico.active { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .bn-stat-ico.slider { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .bn-stat-ico.home { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .bn-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .bn-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .bn-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .bn-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .bn-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .bn-search-wrap { position: relative; min-width: 280px; }
+    .bn-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .bn-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .bn-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .bn-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .bn-btn-add:hover { transform: translateY(-1px); }
+    .bn-btn-add .material-icons { font-size: 18px; }
+    .bn-btn-import { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; background: #fff; color: #495057; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; }
+    .bn-btn-import:hover { background: #f1f5f9; }
+
+    .bn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .bn-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .2s; display: flex; flex-direction: column; }
+    .bn-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .bn-card.inactive { opacity: .6; }
+
+    .bn-card-img { aspect-ratio: 16/9; background: linear-gradient(135deg, #f0f4ff, #faf0ff); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+    .bn-card-img img { width: 100%; height: 100%; object-fit: cover; }
+    .bn-card-img .placeholder { color: #cbd5e1; }
+    .bn-card-img-overlay { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 6px; }
+    .bn-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 700; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; }
+    .bn-pill.type { background: rgba(255,255,255,.85); color: #1a1d24; }
+    .bn-pill.active { background: rgba(40,167,69,.9); color: #fff; }
+    .bn-pill.inactive { background: rgba(192,57,43,.9); color: #fff; }
+
+    .bn-card-body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .bn-card-title { font-weight: 700; font-size: .98rem; color: #1a1d24; margin: 0; }
+    .bn-card-meta { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: #64748b; }
+    .bn-card-meta-row { display: flex; align-items: center; gap: 5px; }
+    .bn-card-meta-row .material-icons { font-size: 14px; color: #94a3b8; }
+    .bn-card-meta-row a { color: #3498db; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bn-card-meta-row a:hover { text-decoration: underline; }
+
+    .bn-card-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; }
+    .bn-sira { font-size: .78rem; color: #64748b; display: flex; align-items: center; gap: 4px; font-weight: 600; }
+    .bn-acts { display: flex; gap: 6px; }
+    .bn-ic-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .bn-ic-btn .material-icons { font-size: 15px; }
+    .bn-ic-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .bn-ic-btn.sil { color: #dc2626; border-color: #fecaca; }
+    .bn-ic-btn.sil:hover { background: #dc2626; color: #fff; }
+
+    .bn-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .bn-empty-ico { color: #d0d0d0; margin-bottom: 12px; }
+</style>
+
+<div class="bn-stats">
+    <div class="bn-stat">
+        <div class="bn-stat-ico total"><span class="material-icons">image</span></div>
+        <div><div class="bn-stat-lbl">Toplam</div><div class="bn-stat-val">@allBanners.Count</div></div>
+    </div>
+    <div class="bn-stat">
+        <div class="bn-stat-ico active"><span class="material-icons">check_circle</span></div>
+        <div><div class="bn-stat-lbl">Aktif</div><div class="bn-stat-val">@(allBanners.Count(b => b.IsActive))</div></div>
+    </div>
+    <div class="bn-stat">
+        <div class="bn-stat-ico slider"><span class="material-icons">view_carousel</span></div>
+        <div><div class="bn-stat-lbl">Slider</div><div class="bn-stat-val">@(allBanners.Count(b => b.BannerType == 1))</div></div>
+    </div>
+    <div class="bn-stat">
+        <div class="bn-stat-ico home"><span class="material-icons">home</span></div>
+        <div><div class="bn-stat-lbl">Anasayfa</div><div class="bn-stat-val">@(allBanners.Count(b => b.BannerType == 2))</div></div>
+    </div>
+</div>
+
+<div class="bn-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">image</span> Banner Yönetimi</h3>
+    <div class="bn-toolbar-right">
+        <div class="bn-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="bn-search" placeholder="Banner adı veya URL ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        </div>
+        <button class="bn-btn-add" @onclick="OnAddBanner"><span class="material-icons">add_photo_alternate</span> Yeni Banner</button>
+    </div>
+</div>
+
+@if (filteredBanners != null && filteredBanners.Any())
+{
+    <div class="bn-grid">
+        @foreach (var b in filteredBanners)
+        {
+            var imgSrc = !string.IsNullOrEmpty(b.BannerPath) ? (b.BannerPath.StartsWith("/") ? b.BannerPath : "/" + b.BannerPath.TrimStart('/')) : b.BannerUrl;
+            var typeLabel = b.BannerType == 1 ? "🎠 Slider" : b.BannerType == 2 ? "🏠 Anasayfa" : "Banner";
+            var statusCls = b.IsActive ? "active" : "inactive";
+            var cardCls = b.IsActive ? "bn-card" : "bn-card inactive";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="bn-card-img">
+                    @if (!string.IsNullOrEmpty(imgSrc))
+                    {
+                        <img src="@imgSrc" alt="@b.BannerTitle" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons placeholder" style="font-size:3.5rem;">image</span>
+                    }
+                    <div class="bn-card-img-overlay">
+                        <span class="bn-pill type">@typeLabel</span>
+                        <span class="@($"bn-pill {statusCls}")">@(b.IsActive ? "✓ Aktif" : "Pasif")</span>
+                    </div>
+                </div>
+                <div class="bn-card-body">
+                    <h4 class="bn-card-title" title="@b.BannerTitle">@(string.IsNullOrEmpty(b.BannerTitle) ? "—" : b.BannerTitle)</h4>
+                    <div class="bn-card-meta">
+                        @if (!string.IsNullOrEmpty(b.BannerUrl))
+                        {
+                            <div class="bn-card-meta-row"><span class="material-icons">link</span><a href="@b.BannerUrl" target="_blank" title="@b.BannerUrl">@b.BannerUrl</a></div>
+                        }
+                        @if (!string.IsNullOrEmpty(b.ButtonText))
+                        {
+                            <div class="bn-card-meta-row"><span class="material-icons">smart_button</span><span>@b.ButtonText</span></div>
+                        }
+                        @if (b.StartDate.HasValue || b.EndDate.HasValue)
+                        {
+                            <div class="bn-card-meta-row"><span class="material-icons">event</span><span>@(b.StartDate?.ToString("dd.MM.yy") ?? "—") → @(b.EndDate?.ToString("dd.MM.yy") ?? "—")</span></div>
+                        }
+                    </div>
+                </div>
+                <div class="bn-card-foot">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <button type="button" class="bn-toggle-switch @(b.IsActive ? "on" : "")" @onclick="@(() => ToggleBanner(b))" title="@(b.IsActive ? "Pasifleştir" : "Aktifleştir")" style="width:44px;height:24px;background:@(b.IsActive ? "#5a4dd1" : "#cbd5e1");border-radius:999px;position:relative;cursor:pointer;border:none;transition:background .2s;flex-shrink:0;">
+                            <span style="position:absolute;top:2px;left:@(b.IsActive ? "22px" : "2px");width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.2);"></span>
+                        </button>
+                        <span style="font-weight:600;font-size:.82rem;color:@(b.IsActive ? "#5a4dd1" : "#6b7280");">@(b.IsActive ? "Aktif" : "Pasif")</span>
+                    </div>
+                    <div class="bn-acts">
+                        <button class="bn-ic-btn edit" title="Düzenle" @onclick="@(() => OnEditBanner(b))"><span class="material-icons">edit</span></button>
+                        <button class="bn-ic-btn sil" title="Sil" @onclick="@(() => OnDeleteBanner(b))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="bn-empty">
+        <div class="bn-empty-ico"><span class="material-icons" style="font-size:4rem;">image</span></div>
+        <h4 style="color:#555;margin:0 0 6px;">Henüz banner yok</h4>
+        <p style="color:#999;margin:0;">Yeni Banner butonu ile başla veya İçe Aktar'a tıkla.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">image</span> @(editing.BannerID == 0 ? "Yeni Banner Ekle" : "Banner Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Banner Adı *</label><input @bind="editing.BannerTitle" /></div>
+                <div class="row2">
+                    <div><label>Gösterim Alanı</label>
+                        <select @bind="editing.BannerType">
+                            <option value="1">Hero Kart (Üst 3 büyük kart — sol Bolkar + 2 sağ stack)</option>
+                            <option value="2">Promo Bölümü (20% İndirim alanı)</option>
+                        </select>
+                    </div>
+                    <div><label>Tema</label><input @bind="editing.ThemeName" placeholder="modern-fashion vb." /></div>
+                </div>
+                <div><label>Görsel (Desktop)</label><ImagePicker @bind-Value="editing.BannerPath" Folder="banner" Aspect="16:9" /></div>
+                <div><label>Görsel (Mobil)</label><ImagePicker @bind-Value="editing.MobileImagePath" Folder="banner" Aspect="9:16" /></div>
+                <div><label>Bağlantı (URL)</label><input @bind="editing.BannerUrl" placeholder="/urun/..." /></div>
+                <div class="row2">
+                    <div><label>Buton Metni</label><input @bind="editing.ButtonText" /></div>
+                    <div><label>Sıra (Position)</label><input type="number" @bind="editing.Position" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Başlangıç Tarihi</label><input type="date" value="@(editing.StartDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.StartDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                    <div><label>Bitiş Tarihi</label><input type="date" value="@(editing.EndDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.EndDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="bannerActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" /><label for="bannerActive" style="margin:0;">Aktif</label></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Banner Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.BannerTitle ?? $"Banner #{deleteTarget.BannerID}")</strong> banner'ını silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDeleteBanner"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Banner> allBanners = new();
+    IEnumerable<Banner> filteredBanners;
+    string searchText = "";
+
+    protected override void OnInitialized() => LoadBanners();
+
+    void LoadBanners()
+    {
+        try
+        {
+            // Raw ADO.NET — Banner tablosunda DB seviyesinde extra NULL int kolonlar olabilir
+            allBanners = new List<Banner>();
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT `BannerID`,`BannerTitle`,`BannerUrl`,`BannerType`,`BannerPath`,`MobileImagePath`,`ButtonText`,`IsActive`,`StartDate`,`EndDate`,`ThemeName`,`Position` FROM `Banner` ORDER BY `Position` ASC, `BannerID` DESC;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                allBanners.Add(new Banner
+                {
+                    BannerID = r.IsDBNull(0) ? 0 : Convert.ToInt32(r.GetValue(0)),
+                    BannerTitle = r.IsDBNull(1) ? null : r.GetString(1),
+                    BannerUrl = r.IsDBNull(2) ? null : r.GetString(2),
+                    BannerType = r.IsDBNull(3) ? null : (int?)Convert.ToInt32(r.GetValue(3)),
+                    BannerPath = r.IsDBNull(4) ? null : r.GetString(4),
+                    MobileImagePath = r.IsDBNull(5) ? null : r.GetString(5),
+                    ButtonText = r.IsDBNull(6) ? null : r.GetString(6),
+                    IsActive = !r.IsDBNull(7) && Convert.ToBoolean(r.GetValue(7)),
+                    StartDate = r.IsDBNull(8) ? null : (DateTime?)r.GetDateTime(8),
+                    EndDate = r.IsDBNull(9) ? null : (DateTime?)r.GetDateTime(9),
+                    ThemeName = r.IsDBNull(10) ? null : r.GetString(10),
+                    Position = r.IsDBNull(11) ? null : (int?)Convert.ToInt32(r.GetValue(11))
+                });
+            }
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[BannerGrid.Load] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Yükleme hatası", inner.Message);
+            allBanners = new List<Banner>();
+            ApplyFilter();
+        }
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredBanners = allBanners; }
+        else
+        {
+            var search = searchText.ToLowerInvariant();
+            filteredBanners = allBanners.Where(b =>
+                (b.BannerTitle?.ToLowerInvariant().Contains(search) ?? false) ||
+                (b.BannerUrl?.ToLowerInvariant().Contains(search) ?? false));
+        }
+    }
+
+    async Task OnImportFromFolder()
+    {
+        var bannerFolder = Path.Combine(Env.WebRootPath ?? "", "Content", "images", "banner");
+        if (!Directory.Exists(bannerFolder))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Klasör yok", "Content/images/banner klasörü bulunamadı.");
+            return;
+        }
+        var existingPaths = allBanners.Where(b => !string.IsNullOrEmpty(b.BannerPath)).Select(b => b.BannerPath.Replace("/", "\\").TrimEnd('\\')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var maxId = allBanners.Count > 0 ? allBanners.Max(b => b.BannerID) : 0;
+        var extensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+        var added = 0;
+        foreach (var file in Directory.GetFiles(bannerFolder))
+        {
+            var ext = Path.GetExtension(file);
+            if (string.IsNullOrEmpty(ext) || !extensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) continue;
+            var relativePath = "/Content/images/banner/" + Path.GetFileName(file);
+            var normalized = relativePath.Replace("/", "\\");
+            if (existingPaths.Contains(normalized)) continue;
+            var newBanner = new Banner
+            {
+                BannerID = maxId + 1 + added,
+                BannerPath = relativePath,
+                BannerTitle = Path.GetFileNameWithoutExtension(file),
+                BannerType = 1
+            };
+            Db.Banner.Add(newBanner);
+            existingPaths.Add(normalized);
+            added++;
+        }
+        if (added > 0)
+        {
+            await Db.SaveChangesAsync();
+            LoadBanners();
+            NotificationService.Notify(NotificationSeverity.Success, "İçe aktarıldı", $"{added} banner eklendi.");
+        }
+        else
+        {
+            NotificationService.Notify(NotificationSeverity.Info, "Bilgi", "Eklenebilecek yeni dosya bulunamadı.");
+        }
+    }
+
+    bool dialogOpen = false;
+    Banner editing = new();
+
+    void OnAddBanner() { editing = new Banner { IsActive = true, BannerType = 1, Position = 1 }; dialogOpen = true; StateHasChanged(); }
+    void OnEditBanner(Banner b) { editing = new Banner { BannerID = b.BannerID, BannerTitle = b.BannerTitle, BannerUrl = b.BannerUrl, BannerType = b.BannerType, BannerPath = b.BannerPath, MobileImagePath = b.MobileImagePath, ButtonText = b.ButtonText, IsActive = b.IsActive, StartDate = b.StartDate, EndDate = b.EndDate, ThemeName = b.ThemeName, Position = b.Position }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.BannerTitle)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Banner adı zorunlu."); return; }
+        try
+        {
+            if (editing.BannerID == 0)
+            {
+                // Duplicate guard — aynı başlıkta zaten varsa eklemez
+                var conn = Db.Database.GetDbConnection();
+                if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+                using (var c = conn.CreateCommand())
+                {
+                    c.CommandText = "SELECT COUNT(*) FROM `Banner` WHERE `BannerTitle`=@t;";
+                    var p = c.CreateParameter(); p.ParameterName = "@t"; p.Value = editing.BannerTitle; c.Parameters.Add(p);
+                    var dup = Convert.ToInt32(c.ExecuteScalar());
+                    if (dup > 0)
+                    {
+                        NotificationService.Notify(NotificationSeverity.Warning, "Tekrar", $"'{editing.BannerTitle}' başlığında banner zaten var. Yeni kayıt eklenmedi.");
+                        dialogOpen = false;
+                        LoadBanners();
+                        return;
+                    }
+                }
+                // Raw SQL INSERT — EF Core entity tracker'ı bypass et (NULL int kolon güvencesi)
+                await Db.Database.ExecuteSqlRawAsync(
+                    @"INSERT INTO `Banner` (`BannerTitle`,`BannerUrl`,`BannerType`,`BannerPath`,`MobileImagePath`,`ButtonText`,`IsActive`,`StartDate`,`EndDate`,`ThemeName`,`Position`)
+                      VALUES ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10});",
+                    (object)editing.BannerTitle ?? DBNull.Value,
+                    (object)editing.BannerUrl ?? DBNull.Value,
+                    editing.BannerType ?? 1,
+                    (object)editing.BannerPath ?? DBNull.Value,
+                    (object)editing.MobileImagePath ?? DBNull.Value,
+                    (object)editing.ButtonText ?? DBNull.Value,
+                    editing.IsActive,
+                    (object)editing.StartDate ?? DBNull.Value,
+                    (object)editing.EndDate ?? DBNull.Value,
+                    (object)editing.ThemeName ?? DBNull.Value,
+                    editing.Position);
+            }
+            else
+            {
+                // Raw SQL UPDATE — yine EF Core bypass
+                await Db.Database.ExecuteSqlRawAsync(
+                    @"UPDATE `Banner` SET `BannerTitle`={0},`BannerUrl`={1},`BannerType`={2},`BannerPath`={3},`MobileImagePath`={4},`ButtonText`={5},`IsActive`={6},`StartDate`={7},`EndDate`={8},`ThemeName`={9},`Position`={10} WHERE `BannerID`={11};",
+                    (object)editing.BannerTitle ?? DBNull.Value,
+                    (object)editing.BannerUrl ?? DBNull.Value,
+                    editing.BannerType ?? 1,
+                    (object)editing.BannerPath ?? DBNull.Value,
+                    (object)editing.MobileImagePath ?? DBNull.Value,
+                    (object)editing.ButtonText ?? DBNull.Value,
+                    editing.IsActive,
+                    (object)editing.StartDate ?? DBNull.Value,
+                    (object)editing.EndDate ?? DBNull.Value,
+                    (object)editing.ThemeName ?? DBNull.Value,
+                    editing.Position,
+                    editing.BannerID);
+            }
+            dialogOpen = false;
+            LoadBanners();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Banner kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task ToggleBanner(Banner b)
+    {
+        try
+        {
+            await Db.Database.ExecuteSqlRawAsync("UPDATE `Banner` SET `IsActive`={0} WHERE `BannerID`={1};", !b.IsActive, b.BannerID);
+            b.IsActive = !b.IsActive;
+            StateHasChanged();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    Banner deleteTarget;
+    bool deleteConfirmOpen = false;
+    void OnDeleteBanner(Banner banner) { deleteTarget = banner; deleteConfirmOpen = true; }
+    async Task ConfirmDeleteBanner()
+    {
+        var banner = deleteTarget;
+        deleteConfirmOpen = false;
+        if (banner == null) return;
+        try
+        {
+            var entity = await Db.Banner.FindAsync(banner.BannerID);
+            if (entity == null) return;
+            Db.Banner.Remove(entity);
+            await Db.SaveChangesAsync();
+            LoadBanners();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", banner.BannerTitle ?? $"Banner #{banner.BannerID}");
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+}

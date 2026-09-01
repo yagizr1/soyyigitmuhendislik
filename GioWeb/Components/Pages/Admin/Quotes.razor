@@ -1,0 +1,242 @@
+@page "/admin/quotes"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject IJSRuntime JS
+@inject NotificationService Notification
+
+<PageTitle>GioWeb - @L["QuoteRequests"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+        <h3 class="page-title" style="margin:0;">📋 @L["QuoteRequests"]</h3>
+        <span style="background:#3498db; color:white; padding:2px 8px; border-radius:12px; font-size:0.7rem; font-weight:800;">@L["StatusTrackingEnabled"]</span>
+    </div>
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:15px; flex-wrap:wrap;">
+        
+        <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.8rem; font-weight:600; color:#64748b;">@L["QuoteStatus"]:</span>
+            <RadzenSelectBar @bind-Value="_statusFilter" TValue="string" Size="ButtonSize.Small" Change="@(() => LoadData())">
+                <Items>
+                    <RadzenSelectBarItem Text="@L["Pending"]" Value="@("Beklemede")" />
+                    <RadzenSelectBarItem Text="@L["Approved"]" Value="@("Onaylandı")" />
+                    <RadzenSelectBarItem Text="@L["Rejected"]" Value="@("Reddedildi")" />
+                    <RadzenSelectBarItem Text="@L["Archive"]" Value="@("Arşiv")" />
+                    <RadzenSelectBarItem Text="@L["All"]" Value="@("Tümü")" />
+                </Items>
+            </RadzenSelectBar>
+        </div>
+
+        <div style="position:relative; width:100%; max-width:250px;">
+            <input type="text" class="rz-textbox" placeholder="@L["Search"]..." @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem; border-radius:10px;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <RadzenDataGrid Data="@FilteredItems" TItem="QuoteRequest" AllowSorting="true" AllowFiltering="true" AllowPaging="true" PageSize="20"
+                    RowRender="@OnRowRender" class="responsive-grid" Style="border-radius:15px; overflow:hidden;">
+    <Columns>
+        <RadzenDataGridColumn TItem="QuoteRequest" Property="Id" Title="@L["ID"]" Width="60px" />
+        <RadzenDataGridColumn TItem="QuoteRequest" Property="Name" Title="@L["Name"]" Width="150px" />
+        <RadzenDataGridColumn TItem="QuoteRequest" Property="Email" Title="@L["Email"]" Width="180px" />
+        <RadzenDataGridColumn TItem="QuoteRequest" Property="Status" Title="@L["QuoteStatus"]" Width="120px">
+            <Template Context="q">
+                <RadzenBadge BadgeStyle="@GetStatusStyle(q.Status)" Text="@L[q.Status]" />
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="QuoteRequest" Title="@L["QuoteIssued"]" Width="120px" TextAlign="TextAlign.Center">
+            <Template Context="q">
+                @if (q.RepliedAt.HasValue)
+                {
+                    <RadzenIcon Icon="check_circle" Style="color:#2ecc71;" />
+                }
+                else
+                {
+                    <RadzenIcon Icon="pending" Style="color:#cbd5e1;" />
+                }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="QuoteRequest" Property="CreatedAt" Title="@L["RequestDate"]" Width="130px" FormatString="{0:dd.MM.yyyy HH:mm}" />
+        <RadzenDataGridColumn TItem="QuoteRequest" Title="@L["Actions"]" Width="140px" Sortable="false">
+            <Template Context="q">
+                <RadzenButton Icon="visibility" Size="ButtonSize.Small" Click="@(() => OnView(q))" ButtonStyle="ButtonStyle.Info" class="me-1" data-tooltip="@L["ViewDetails"]" />
+                <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(q))" ButtonStyle="ButtonStyle.Danger" data-tooltip="@L["Delete"]" />
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <RadzenDataList Data="@FilteredItems" TItem="QuoteRequest" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="q">
+            <RadzenCard Style="@(q.IsRead ? "width: 310px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;" : "width: 310px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px; border-left:4px solid #f59e0b;")">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <RadzenBadge BadgeStyle="@GetStatusStyle(q.Status)" Text="@L[q.Status]" />
+                    @if(q.RepliedAt.HasValue) { <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="@L["QuoteIssuedShort"]" IsPill="true" Style="font-size:0.6rem;" /> }
+                </div>
+                <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+                    <h4 style="margin:0; font-size:1rem; font-weight:800; color:#0f172a;">@q.Name</h4>
+                    <span style="font-size:0.75rem; color:#94a3b8;">@q.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #f1f5f9; padding-top:12px;">
+                    <RadzenButton Icon="visibility" Size="ButtonSize.Small" Click="@(() => OnView(q))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" data-tooltip="@L["ViewDetails"]" />
+                    <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(q))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" data-tooltip="@L["Delete"]" />
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@if (_selected != null)
+{
+    <div class="dialog-overlay" @onclick="@(() => _selected = null)">
+        <div class="dialog-box" @onclick:stopPropagation="true" style="max-width:550px;">
+            <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:15px;">
+                <h4 style="margin:0;">📋 @L["QuoteRequestDetail"]</h4>
+                <div style="display:flex; align-items:center; gap:10px;">
+                     <RadzenBadge BadgeStyle="@GetStatusStyle(_selected.Status)" Text="@L[_selected.Status]" />
+                </div>
+            </div>
+            
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="6">
+                    <p><strong>@L["Name"]:</strong><br />@_selected.Name</p>
+                    <p><strong>@L["Email"]:</strong><br />@_selected.Email</p>
+                </RadzenColumn>
+                <RadzenColumn Size="6">
+                    <p><strong>@L["Company"]:</strong><br />@(_selected.Company ?? "-")</p>
+                    <p><strong>@L["Date"]:</strong><br />@_selected.CreatedAt.ToString("dd.MM.yyyy HH:mm")</p>
+                </RadzenColumn>
+            </RadzenRow>
+            
+            <hr />
+            <p style="white-space:pre-wrap; background:#f8fafc; padding:15px; border-radius:10px; border:1px solid #edf2f7; font-size:0.9rem;">@_selected.Details</p>
+            
+            <div style="margin:15px 0; padding:15px; background:#f4f7fa; border-radius:10px; display:flex; align-items:center; justify-content:space-between;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <RadzenCheckBox TValue="bool" Value="@(_selected.RepliedAt.HasValue)" Change="@OnToggleReplied" />
+                    <span style="font-weight:700; color:#1e293b;">@L["QuoteIssued"]</span>
+                </div>
+                @if (_selected.RepliedAt.HasValue)
+                {
+                    <span style="font-size:0.8rem; color:#64748b;">@L["Date"]: @_selected.RepliedAt?.ToString("dd.MM.yyyy HH:mm")</span>
+                }
+            </div>
+
+            <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; gap:8px;">
+                    <RadzenButton Text="@L["Approve"]" Icon="done" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="@(() => ChangeStatus("Onaylandı"))" Disabled="@(_selected.Status == "Onaylandı")" />
+                    <RadzenButton Text="@L["Reject"]" Icon="close" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => ChangeStatus("Reddedildi"))" Disabled="@(_selected.Status == "Reddedildi")" />
+                    <RadzenButton Text="@L["Archive"]" Icon="archive" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => ChangeStatus("Arşiv"))" Disabled="@(_selected.Status == "Arşiv")" />
+                </div>
+                <RadzenButton Text="@L["Close"]" ButtonStyle="ButtonStyle.Secondary" Click="@(() => _selected = null)" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private string _statusFilter = "Beklemede";
+    private List<QuoteRequest> _items = new();
+    private QuoteRequest? _selected;
+
+    private IEnumerable<QuoteRequest> FilteredItems {
+        get {
+            var query = _items.AsEnumerable();
+            
+            if (_statusFilter != "Tümü")
+            {
+                query = query.Where(x => x.Status == _statusFilter);
+            }
+            
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            {
+                var q = _searchQuery.ToLower();
+                query = query.Where(x => 
+                    (x.Name?.ToLower().Contains(q) ?? false) || 
+                    (x.Email?.ToLower().Contains(q) ?? false) || 
+                    (x.Company?.ToLower().Contains(q) ?? false) ||
+                    (x.Details?.ToLower().Contains(q) ?? false)
+                );
+            }
+            
+            return query;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() { await LoadData(); }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) 
+    { 
+        if (firstRender) 
+        { 
+            try { var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth"); if (width < 992) _isCardView = true; StateHasChanged(); } catch { }
+        } 
+    }
+    
+    private async Task LoadData() { using var db = await DbFactory.CreateDbContextAsync(); _items = await db.QuoteRequests.OrderByDescending(q => q.CreatedAt).ToListAsync(); }
+
+    private async Task OnView(QuoteRequest q)
+    {
+        _selected = q;
+        if (!q.IsRead) { using var db = await DbFactory.CreateDbContextAsync(); var e = await db.QuoteRequests.FindAsync(q.Id); if (e != null) { e.IsRead = true; await db.SaveChangesAsync(); q.IsRead = true; } }
+    }
+
+    private async Task ChangeStatus(string newStatus)
+    {
+        if (_selected == null) return;
+        using var db = await DbFactory.CreateDbContextAsync();
+        var e = await db.QuoteRequests.FindAsync(_selected.Id);
+        if (e != null)
+        {
+            e.Status = newStatus;
+            await db.SaveChangesAsync();
+            _selected.Status = newStatus;
+            await LoadData();
+            Notification.Notify(NotificationSeverity.Info, L["StatusChanged"], string.Format(L["QuoteStatusUpdated"], newStatus));
+        }
+    }
+
+    private async Task OnToggleReplied(bool val)
+    {
+        if (_selected == null) return;
+        using var db = await DbFactory.CreateDbContextAsync();
+        var e = await db.QuoteRequests.FindAsync(_selected.Id);
+        if (e != null)
+        {
+            e.RepliedAt = val ? DateTime.Now : null;
+            await db.SaveChangesAsync();
+            _selected.RepliedAt = e.RepliedAt;
+            await LoadData();
+            Notification.Notify(NotificationSeverity.Success, L["Updated"], val ? L["QuoteMarkedAsIssued"] : L["QuoteStatusReset"]);
+        }
+    }
+
+    private async Task OnDelete(QuoteRequest q) { if (await Dialog.Confirm(L["DeleteConfirm"], L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) == true) { using var db = await DbFactory.CreateDbContextAsync(); var e = await db.QuoteRequests.FindAsync(q.Id); if (e != null) { db.QuoteRequests.Remove(e); await db.SaveChangesAsync(); } await LoadData(); } }
+
+    private void OnRowRender(RowRenderEventArgs<QuoteRequest> args) { args.Attributes.Add("style", args.Data.IsRead ? "cursor:pointer;" : "font-weight:bold; cursor:pointer; background: rgba(52, 152, 219, 0.05);"); }
+
+    private BadgeStyle GetStatusStyle(string status) => status switch {
+        "Beklemede" => BadgeStyle.Warning,
+        "Onaylandı" => BadgeStyle.Success,
+        "Reddedildi" => BadgeStyle.Danger,
+        "Arşiv" => BadgeStyle.Light,
+        _ => BadgeStyle.Info
+    };
+}

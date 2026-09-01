@@ -1,0 +1,265 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .rv-page { padding: 0; }
+    .rv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .rv-stat-card { background: #fff; border: 1px solid #ececec; border-radius: 12px; padding: 16px 18px 16px 22px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: relative; overflow: hidden; }
+    .rv-stat-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .rv-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .rv-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .rv-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .rv-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #a18cd1, #fbc2eb); }
+    .rv-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .rv-stat-ico.warn { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .rv-stat-ico.ok { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .rv-stat-ico.gold { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .rv-stat-ico.purple { background: linear-gradient(135deg, #a18cd1, #fbc2eb); }
+    .rv-stat-val { font-size: 1.5rem; font-weight: 800; line-height: 1; color: #1a1a1a; }
+    .rv-stat-lbl { font-size: .76rem; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+    .rv-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+    .rv-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: #1a1a1a; }
+
+    .rv-tabs { display: flex; gap: 6px; }
+    .rv-tab { padding: 8px 14px; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; color: #495057; cursor: pointer; font-weight: 600; font-size: .82rem; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+    .rv-tab:hover { background: #fafafa; }
+    .rv-tab.active.pending { background: #f39c12; color: #fff; border-color: #f39c12; }
+    .rv-tab.active.approved { background: #28a745; color: #fff; border-color: #28a745; }
+    .rv-tab.active.all { background: #c0392b; color: #fff; border-color: #c0392b; }
+    .rv-tab .rv-tab-count { background: rgba(0,0,0,.1); padding: 1px 8px; border-radius: 10px; font-size: .72rem; }
+    .rv-tab.active .rv-tab-count { background: rgba(255,255,255,.25); }
+
+    .rv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .rv-card { background: #fff; border: 1px solid #f0f0f0; border-radius: 14px; padding: 18px; transition: all .2s; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .rv-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.06); border-color: #ddd; }
+    .rv-card.pending { border-left: 4px solid #f39c12; }
+    .rv-card.approved { border-left: 4px solid #28a745; }
+    .rv-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .rv-user { display: flex; align-items: center; gap: 10px; }
+    .rv-avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .95rem; }
+    .rv-user-name { font-weight: 600; font-size: .92rem; color: #1a1a1a; line-height: 1.2; }
+    .rv-meta { font-size: .76rem; color: #888; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+    .rv-status { padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+    .rv-status.pending { background: #fff3cd; color: #856404; }
+    .rv-status.approved { background: #d4edda; color: #155724; }
+
+    .rv-stars { color: #ffc107; letter-spacing: 2px; font-size: 1rem; }
+    .rv-stars .empty { color: #e0e0e0; }
+    .rv-title { font-weight: 600; color: #1a1a1a; margin: 0; }
+    .rv-body { color: #555; font-size: .88rem; line-height: 1.5; margin: 0; max-height: 80px; overflow: hidden; position: relative; }
+    .rv-body.expanded { max-height: none; }
+    .rv-product-link { font-size: .78rem; color: #3498db; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
+    .rv-product-link:hover { text-decoration: underline; }
+
+    .rv-actions { display: flex; gap: 6px; border-top: 1px solid #f4f4f4; padding-top: 12px; margin-top: 6px; }
+    .rv-btn { flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-size: .82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .rv-btn.approve { background: #28a745; color: #fff; }
+    .rv-btn.approve:hover { background: #218838; }
+    .rv-btn.reject { background: #fff; color: #f39c12; border-color: #f39c12; }
+    .rv-btn.reject:hover { background: #f39c12; color: #fff; }
+    .rv-btn.del { background: #fff; color: #c0392b; border: 1px solid #c0392b; flex: 0 0 auto; padding: 8px 12px; }
+    .rv-btn.del:hover { background: #c0392b; color: #fff; }
+
+    .rv-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .rv-empty-icon { color: #d0d0d0; margin-bottom: 12px; }
+    .rv-empty h4 { color: #555; margin: 0 0 6px; }
+    .rv-empty p { color: #999; margin: 0; }
+</style>
+
+<div class="rv-page">
+    <div class="rv-stats">
+        <div class="rv-stat-card">
+            <div class="rv-stat-ico warn"><span class="material-icons">pending</span></div>
+            <div>
+                <div class="rv-stat-val">@pendingCount</div>
+                <div class="rv-stat-lbl">Onay Bekleyen</div>
+            </div>
+        </div>
+        <div class="rv-stat-card">
+            <div class="rv-stat-ico ok"><span class="material-icons">check_circle</span></div>
+            <div>
+                <div class="rv-stat-val">@approvedCount</div>
+                <div class="rv-stat-lbl">Onaylı Yorum</div>
+            </div>
+        </div>
+        <div class="rv-stat-card">
+            <div class="rv-stat-ico gold"><span class="material-icons">star</span></div>
+            <div>
+                <div class="rv-stat-val">@avgRating.ToString("F1")</div>
+                <div class="rv-stat-lbl">Ortalama Puan</div>
+            </div>
+        </div>
+        <div class="rv-stat-card">
+            <div class="rv-stat-ico purple"><span class="material-icons">rate_review</span></div>
+            <div>
+                <div class="rv-stat-val">@(allCount)</div>
+                <div class="rv-stat-lbl">Toplam Yorum</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rv-toolbar">
+        <h3><span class="material-icons" style="color:#c0392b;">rate_review</span> Ürün Yorumları</h3>
+        <div class="rv-tabs">
+            <button class="rv-tab @(filter == "pending" ? "active pending" : "")" @onclick='@(() => SetFilter("pending"))'>
+                <span class="material-icons" style="font-size:16px;">pending</span> Bekleyen
+                <span class="rv-tab-count">@pendingCount</span>
+            </button>
+            <button class="rv-tab @(filter == "approved" ? "active approved" : "")" @onclick='@(() => SetFilter("approved"))'>
+                <span class="material-icons" style="font-size:16px;">check_circle</span> Onaylı
+                <span class="rv-tab-count">@approvedCount</span>
+            </button>
+            <button class="rv-tab @(filter == "all" ? "active all" : "")" @onclick='@(() => SetFilter("all"))'>
+                <span class="material-icons" style="font-size:16px;">apps</span> Tümü
+                <span class="rv-tab-count">@allCount</span>
+            </button>
+        </div>
+    </div>
+
+    @if (items != null && items.Any())
+    {
+        <div class="rv-grid">
+            @foreach (var r in items)
+            {
+                var initial = string.IsNullOrEmpty(r.UserName) ? "?" : r.UserName.Substring(0, 1).ToUpper();
+                <RadzenCard class="@($"rv-card {(r.IsApproved ? "approved" : "pending")}")">
+                    <div class="rv-card-head">
+                        <div class="rv-user">
+                            <div class="rv-avatar">@initial</div>
+                            <div>
+                                <div class="rv-user-name">@(string.IsNullOrEmpty(r.UserName) ? $"Müşteri #{r.UserId}" : r.UserName)</div>
+                                <div class="rv-meta">
+                                    <span class="material-icons" style="font-size:13px;">schedule</span> @r.CreatedDate.ToString("dd.MM.yyyy HH:mm")
+                                </div>
+                            </div>
+                        </div>
+                        <span class="rv-status @(r.IsApproved ? "approved" : "pending")">@(r.IsApproved ? "✓ Onaylı" : "⏳ Bekliyor")</span>
+                    </div>
+
+                    <div class="rv-stars">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            if (i <= r.Rating) { <span>★</span> } else { <span class="empty">★</span> }
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(r.Title))
+                    {
+                        <p class="rv-title">@r.Title</p>
+                    }
+                    <p class="rv-body">@r.Body</p>
+
+                    <a href="/urun/@r.ProductId" target="_blank" class="rv-product-link">
+                        <span class="material-icons" style="font-size:14px;">shopping_bag</span> Ürün #@r.ProductId
+                    </a>
+
+                    <div class="rv-actions">
+                        @if (!r.IsApproved)
+                        {
+                            <button class="rv-btn approve" @onclick="@(() => Approve(r))"><span class="material-icons" style="font-size:16px;">check</span> Onayla</button>
+                        }
+                        else
+                        {
+                            <button class="rv-btn reject" @onclick="@(() => Reject(r))"><span class="material-icons" style="font-size:16px;">block</span> Geri Çek</button>
+                        }
+                        <button class="rv-btn del" @onclick="@(() => Delete(r))" title="Sil"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                    </div>
+                </RadzenCard>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="rv-empty">
+            <div class="rv-empty-icon"><span class="material-icons" style="font-size:4rem;">rate_review</span></div>
+            <h4>Bu filtrede yorum yok</h4>
+            <p>Müşteriler ürünleri puanladıkça yorumlar burada listelenir.</p>
+        </div>
+    }
+</div>
+<RadzenNotification />
+
+@code {
+    private List<ReviewVM> items;
+    private string filter = "pending";
+    private int pendingCount, approvedCount, allCount;
+    private double avgRating;
+
+    public class ReviewVM
+    {
+        public int ReviewId { get; set; }
+        public int ProductId { get; set; }
+        public int UserId { get; set; }
+        public string UserName { get; set; }
+        public int Rating { get; set; }
+        public string Title { get; set; }
+        public string Body { get; set; }
+        public DateTime CreatedDate { get; set; }
+        public bool IsApproved { get; set; }
+        public DateTime? ApprovedDate { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task SetFilter(string f) { filter = f; await Load(); }
+
+    private async Task Load()
+    {
+        items = await Task.Run(() =>
+        {
+            var q = Db.ProductReview.AsQueryable();
+            if (filter == "pending") q = q.Where(r => !r.IsApproved);
+            else if (filter == "approved") q = q.Where(r => r.IsApproved);
+            var list = q.OrderByDescending(r => r.CreatedDate).ToList();
+            var userIds = list.Select(x => x.UserId).Distinct().ToList();
+            var users = Db.User.Where(u => userIds.Contains(u.ID)).Select(u => new { u.ID, u.UserName }).ToList();
+            return list.Select(r => new ReviewVM
+            {
+                ReviewId = r.ReviewId, ProductId = r.ProductId, UserId = r.UserId,
+                UserName = users.FirstOrDefault(u => u.ID == r.UserId)?.UserName,
+                Rating = r.Rating, Title = r.Title, Body = r.Body,
+                CreatedDate = r.CreatedDate, IsApproved = r.IsApproved, ApprovedDate = r.ApprovedDate
+            }).ToList();
+        });
+        await Task.Run(() =>
+        {
+            allCount = Db.ProductReview.Count();
+            pendingCount = Db.ProductReview.Count(r => !r.IsApproved);
+            approvedCount = Db.ProductReview.Count(r => r.IsApproved);
+            avgRating = allCount > 0 ? Db.ProductReview.Average(r => (double)r.Rating) : 0;
+        });
+        StateHasChanged();
+    }
+
+    private async Task Approve(ReviewVM v)
+    {
+        var r = await Db.ProductReview.FindAsync(v.ReviewId);
+        if (r == null) return;
+        r.IsApproved = true; r.ApprovedDate = DateTime.Now;
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Onaylandı", Duration = 2000 });
+        await Load();
+    }
+
+    private async Task Reject(ReviewVM v)
+    {
+        var r = await Db.ProductReview.FindAsync(v.ReviewId);
+        if (r == null) return;
+        r.IsApproved = false; r.ApprovedDate = null;
+        await Db.SaveChangesAsync();
+        await Load();
+    }
+
+    private async Task Delete(ReviewVM v)
+    {
+        var r = await Db.ProductReview.FindAsync(v.ReviewId);
+        if (r == null) return;
+        Db.ProductReview.Remove(r);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Duration = 2000 });
+        await Load();
+    }
+}

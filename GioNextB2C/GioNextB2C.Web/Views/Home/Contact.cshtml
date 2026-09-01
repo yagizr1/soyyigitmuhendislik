@@ -1,0 +1,79 @@
+<div class="fx-page">
+    <div class="pub-container">
+        <nav class="fx-breadcrumb">
+            <a href="/">Anasayfa</a> <span class="sep">/</span> <span class="cur">İletişim</span>
+        </nav>
+
+        <div class="fx-page-head">
+            <h1>İletişime Geçin</h1>
+        </div>
+
+        @if (TempData["ContactOk"] != null)
+        {
+            <div class="fx-alert fx-alert--success"><i class="fa fa-circle-check"></i> <span>@TempData["ContactOk"]</span></div>
+        }
+        @if (TempData["ContactError"] != null)
+        {
+            <div class="fx-alert fx-alert--danger"><i class="fa fa-circle-exclamation"></i> <span>@TempData["ContactError"]</span></div>
+        }
+
+        <div class="fx-row-2">
+            <div class="fx-card">
+                <div class="fx-card__head"><h5><i class="fa fa-location-dot"></i> Bize Ulaşın</h5></div>
+                <div class="fx-card__body">
+                    <ul class="fx-info-list">
+                        @if (!string.IsNullOrWhiteSpace(ViewBag.Adres as string))
+                        {
+                            <li><span>Adres</span><span>@ViewBag.Adres</span></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(ViewBag.Telefon as string))
+                        {
+                            <li><span>Telefon</span><span><a href="tel:@ViewBag.Telefon">@ViewBag.Telefon</a></span></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(ViewBag.Mobil as string))
+                        {
+                            <li><span>Mobil</span><span><a href="tel:@ViewBag.Mobil">@ViewBag.Mobil</a></span></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(ViewBag.mail as string))
+                        {
+                            <li><span>E-posta</span><span><a href="mailto:@ViewBag.mail">@ViewBag.mail</a></span></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+
+            <div class="fx-card">
+                <div class="fx-card__head"><h5><i class="fa fa-paper-plane"></i> Mesaj Gönder</h5></div>
+                <div class="fx-card__body">
+                    @* Form daha önce action/method taşımıyordu; mesaj hiçbir yere gitmiyordu. *@
+                    <form action="/iletisim" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="fx-row-2">
+                            <div class="fx-field fx-field--req">
+                                <label for="form-name">Adınız</label>
+                                <input type="text" id="form-name" name="ContactName" placeholder="Adınız" required>
+                            </div>
+                            <div class="fx-field">
+                                <label for="form-email">E-posta</label>
+                                <input type="email" id="form-email" name="ContactEmail" placeholder="ornek@mail.com">
+                            </div>
+                        </div>
+                        <div class="fx-field">
+                            <label for="form-subject">Konu</label>
+                            <input type="text" id="form-subject" name="ContactSubject" placeholder="Konu">
+                        </div>
+                        <div class="fx-field fx-field--req">
+                            <label for="form-message">Mesajınız</label>
+                            <textarea id="form-message" name="ContactBody" rows="5" placeholder="Mesajınızı yazın..." required></textarea>
+                        </div>
+                        <div class="fx-form-actions">
+                            <button type="submit" class="fx-btn fx-btn--primary fx-btn--lg">
+                                <i class="fa fa-paper-plane"></i> Gönder
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

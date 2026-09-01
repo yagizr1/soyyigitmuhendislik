@@ -1,0 +1,437 @@
+@page "/"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@inject NavigationManager Nav
+@using Radzen.Blazor
+@implements IDisposable
+
+<PageTitle>Proffice — @L["AppTitle"]</PageTitle>
+
+<!-- DYNAMIC HERO SLIDER -->
+@if (_sliders.Any())
+{
+    <section class="hero-slider">
+        @foreach (var (s, index) in _sliders.Select((v, i) => (v, i)))
+        {
+            <div class="hero-slide @(currentIndex == index ? "active" : "")">
+                <div class="hero-bg" style="background-image: url('@s.ImageUrl');"></div>
+                <div class="hero-overlay"></div>
+                <div class="pub-container hero-content">
+                    <h1 class="hero-title">@L.GetLocalizedProperty(s, "Title")</h1>
+                    <p class="hero-subtitle">@L.GetLocalizedProperty(s, "Subtitle")</p>
+                    <div class="hero-actions">
+                        <button class="btn-hero primary" @onclick="@(() => Nav.NavigateTo(s.Link ?? "/urunler"))">@L["ExploreProducts"]</button>
+                        <button class="btn-hero secondary" @onclick='@(() => Nav.NavigateTo("/iletisim"))'>@L["GetQuote"]</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_sliders.Count > 1)
+        {
+            <div class="hero-nav">
+                <button class="nav-arrow prev" @onclick="PrevSlide"><i class="rz-icon-trash rzi-chevron-left"></i></button>
+                <div class="nav-indicators">
+                    @foreach (var i in Enumerable.Range(0, _sliders.Count))
+                    {
+                        <span class="indicator @(currentIndex == i ? "active" : "")" @onclick="@(() => currentIndex = i)"></span>
+                    }
+                </div>
+                <button class="nav-arrow next" @onclick="NextSlide"><i class="rz-icon-trash rzi-chevron-right"></i></button>
+            </div>
+        }
+    </section>
+}
+
+<style>
+    .hero-slider { position: relative; width: 100%; height: 700px; overflow: hidden; background: #000; }
+    .hero-slide { 
+        position: absolute; top:0; left:0; width:100%; height:100%; 
+        opacity:0; visibility: hidden; transition: opacity 1.2s ease, transform 1.2s ease;
+        transform: scale(1.1);
+    }
+    .hero-slide.active { opacity:1; visibility: visible; transform: scale(1); z-index: 1; }
+    
+    .hero-bg { position: absolute; top:0; left:0; width:100%; height:100%; background-size: cover; background-position: center; transition: transform 6s linear; }
+    .hero-slide.active .hero-bg { transform: scale(1.15); }
+    
+    /* Overlay güçlendi: her iki resim tipinde (açık/koyu) metin okunsun.
+       Radial + bottom gradient kombinasyonu: merkezde koyu glow, altta koyu son. */
+    .hero-overlay {
+        position: absolute; top:0; left:0; width:100%; height:100%; z-index: 1;
+        background:
+            radial-gradient(ellipse at center, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.35) 50%, rgba(0,0,0,0.6) 100%),
+            linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.75) 100%);
+    }
+
+    .hero-content {
+        position: relative; z-index: 2; height: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; color: white; padding: 0 20px;
+    }
+
+    /* .public-site h1 tema heading color verir — dark overlay üzerinde görünmemeli.
+       !important + text-shadow ile garantileyelim. */
+    .public-site .hero-title {
+        font-size: 4.5rem; font-weight: 800; margin-bottom: 24px; line-height: 1.1;
+        color: #ffffff !important;
+        text-shadow: 0 4px 24px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.4);
+        opacity: 0; transform: translateY(30px);
+        transition: 0.8s 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .public-site .hero-subtitle {
+        font-size: 1.5rem; max-width: 800px; margin-bottom: 40px;
+        color: rgba(255,255,255,0.95) !important;
+        text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+        opacity: 0; transform: translateY(30px);
+        transition: 0.8s 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .hero-actions { opacity: 0; transform: translateY(30px); transition: 0.8s 0.8s cubic-bezier(0.16, 1, 0.3, 1); display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+
+    .hero-slide.active .hero-title, .hero-slide.active .hero-subtitle, .hero-slide.active .hero-actions { opacity: 1; transform: translateY(0); }
+
+    .btn-hero {
+        padding: 15px 45px; border-radius: 50px;
+        font-weight: 700; font-size: 1.05rem;
+        border: none; cursor: pointer; transition: 0.3s;
+        letter-spacing: 0.3px;
+    }
+    /* Primary CTA — tema accent dolu */
+    .btn-hero.primary {
+        background: var(--primary); color: white;
+        box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+    .btn-hero.primary:hover {
+        filter: brightness(0.92);
+        transform: translateY(-3px);
+        box-shadow: 0 14px 28px rgba(0,0,0,0.35);
+    }
+    /* Secondary CTA — solid beyaz dolgu + koyu yazı (her arkaplanda net okunur) */
+    .btn-hero.secondary {
+        background: rgba(255,255,255,0.95) !important;
+        color: #111827 !important;
+        border: 2px solid rgba(255,255,255,0.95) !important;
+        backdrop-filter: none;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+    .btn-hero.secondary:hover {
+        background: #ffffff !important;
+        color: var(--primary) !important;
+        transform: translateY(-3px);
+        box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+    }
+    
+    .hero-nav { position: absolute; bottom: 40px; left: 0; width: 100%; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 30px; }
+    .nav-arrow { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; width: 50px; height: 50px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.3s; }
+    .nav-arrow:hover { background: var(--primary); border-color: var(--primary); }
+    
+    .nav-indicators { display: flex; gap: 10px; }
+    .indicator { width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.3); cursor: pointer; transition: 0.4s; }
+    .indicator.active { width: 40px; background: var(--primary); }
+
+    @@media (max-width: 768px) {
+        .hero-slider { height: 500px; }
+        .hero-title { font-size: 2.5rem; }
+        .hero-subtitle { font-size: 1.1rem; }
+        .nav-arrow { display: none; }
+    }
+    .category-card { 
+        transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1); 
+        background: #fff; 
+        border: 1px solid rgba(0,0,0,0.05) !important;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+    }
+    .category-card:hover { 
+        border-color: var(--primary) !important; 
+        box-shadow: 0 20px 50px rgba(196, 30, 30, 0.1) !important;
+        transform: translateY(-10px); 
+    }
+    .category-img-wrapper {
+        padding: 30px;
+        background: #fdfdfd;
+        height: 220px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    .category-img-wrapper img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        transition: 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+    }
+    .category-card:hover .category-img-wrapper img {
+        transform: scale(1.1) rotate(2deg);
+    }
+    .category-content {
+        padding: 25px;
+        text-align: center;
+    }
+    .category-content h3 {
+        font-weight: 900;
+        color: #0f172a;
+        font-size: 1.25rem;
+        margin-bottom: 15px;
+        letter-spacing: -0.5px;
+    }
+    .btn-explore {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 24px;
+        background: #f8fafc;
+        color: #64748b;
+        font-weight: 700;
+        font-size: 0.85rem;
+        border-radius: 50px;
+        transition: 0.3s;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    .category-card:hover .btn-explore {
+        background: var(--primary);
+        color: white;
+        box-shadow: 0 8px 20px rgba(196, 30, 30, 0.2);
+    }
+
+    /* Subcategory flyout — appears below the parent card on hover */
+    .category-card { position: relative; }
+    .category-card:hover { z-index: 200; }
+    .subcat-flyout {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        min-width: 320px;
+        max-width: 480px;
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        padding: 22px 14px 14px;  /* extra top padding bridges hover gap */
+        margin-top: 0;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
+        z-index: 250;
+    }
+    .subcat-flyout::before {
+        content: "";
+        position: absolute;
+        top: 4px;
+        left: 50%;
+        transform: translateX(-50%) rotate(45deg);
+        width: 14px;
+        height: 14px;
+        background: #fff;
+        border-left: 1px solid rgba(0, 0, 0, 0.05);
+        border-top: 1px solid rgba(0, 0, 0, 0.05);
+    }
+    .category-card:hover .subcat-flyout,
+    .subcat-flyout:hover {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(-50%) translateY(0);
+        pointer-events: auto;
+        transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0s;
+    }
+    .subcat-chip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid transparent;
+        text-decoration: none;
+        color: #0f172a;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+    .subcat-chip:hover {
+        background: #fff;
+        border-color: var(--primary);
+        box-shadow: 0 8px 20px rgba(196, 30, 30, 0.08);
+        transform: translateY(-2px);
+    }
+    .subcat-chip-img {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        background: #fff;
+        border: 1px solid #eef2f7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    .subcat-chip-img img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    .subcat-chip-name {
+        font-weight: 700;
+        font-size: 0.85rem;
+        line-height: 1.2;
+    }
+
+    @@media (max-width: 768px) {
+        .subcat-flyout { display: none !important; }
+        /* Kategori bölümünü mobilde sıkıştır */
+        section[style*="padding: 100px"] { padding: 50px 0 !important; }
+        .category-img-wrapper { padding: 16px !important; height: 160px !important; }
+        .category-content { padding: 14px !important; }
+        .category-content h3 { font-size: 1rem !important; margin-bottom: 8px !important; }
+        .btn-explore { padding: 8px 16px !important; font-size: 0.72rem !important; }
+    }
+    @@media (max-width: 575px) {
+        /* Tek sütun değil — minmax'i mobilde daralt, 2 sütun kalır */
+        .pub-container > div[style*="grid-template-columns"] { grid-template-columns: repeat(2, 1fr) !important; gap: 16px !important; }
+    }
+</style>
+
+<!-- Rest of the file: Categories, Features, CTA -->
+<section style="padding: 100px 0; background: #f8fafc;">
+    <div class="pub-container">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 40px;">
+            <div style="text-align: left;">
+                <RadzenText Text="@_homeCategoryTitle" TextStyle="TextStyle.H3" Style="font-weight: 800; color: #0f172a; margin-bottom: 10px;" />
+                <RadzenText Text="@_homeCategorySubtitle" TextStyle="TextStyle.Subtitle1" Style="color: #64748b; max-width: 600px;" />
+            </div>
+        </div>
+    </div>
+    
+    <div class="pub-container">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 40px;">
+            @foreach (var c in _categories.Take(8))
+            {
+                <div class="category-card" style="cursor:pointer; border-radius:24px;" @onclick="@(() => Nav.NavigateTo($"/urunler?cat={c.Id}"))">
+                    <div style="border-radius:24px; overflow:hidden;">
+                        <div class="category-img-wrapper">
+                            <img src="@(c.ImageUrl ?? "/images/placeholder.png")" alt="@c.NameTr" />
+                        </div>
+                        <div class="category-content">
+                            <h3>@L.GetLocalizedProperty(c, "Name")</h3>
+                            <div class="btn-explore">
+                                <span>@L["ExploreNow"]</span>
+                                <RadzenIcon Icon="arrow_forward" Style="font-size: 1rem;" />
+                            </div>
+                        </div>
+                    </div>
+                    @if (c.Children?.Any() == true)
+                    {
+                        <div class="subcat-flyout" @onclick:stopPropagation="true">
+                            @foreach (var sub in c.Children.OrderBy(s => s.SortOrder))
+                            {
+                                <a class="subcat-chip" href="/urunler?cat=@sub.Id">
+                                    <div class="subcat-chip-img">
+                                        <img src="@(sub.ImageUrl ?? "/images/placeholder.png")" alt="@sub.NameTr" />
+                                    </div>
+                                    <div class="subcat-chip-name">@L.GetLocalizedProperty(sub, "Name")</div>
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- CTA SECTION -->
+<section style="padding: 100px 0; background-image: url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=2601'); background-size: cover; background-attachment: fixed;">
+    <div style="background: rgba(15, 23, 42, 0.85); padding: 100px 20px; text-align: center; color: white;">
+        <div class="pub-container">
+            <RadzenText Text="@_homeCtaTitle" TextStyle="TextStyle.H3" Style="color: white; font-weight: 800; margin-bottom: 20px;" />
+            <RadzenText Text="@_homeCtaSubtitle" TextStyle="TextStyle.H6" Style="color: #94a3b8; max-width: 600px; margin: 0 auto 40px;" />
+            <RadzenButton Text="@_homeContactUsText" Click="@(() => Nav.NavigateTo("/iletisim"))" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Style="padding: 15px 50px; border-radius: 50px;" />
+        </div>
+    </div>
+</section>
+
+@code {
+    private List<Slider> _sliders = new();
+    private List<Category> _categories = new();
+    private int currentIndex = 0;
+    private CancellationTokenSource? _cts;
+    private string _homeCategoryTitle = "", _homeCategorySubtitle = "", _homeCtaTitle = "", _homeCtaSubtitle = "", _homeContactUsText = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += async () => await OnLanguageChanged();
+        await LoadData();
+        await LoadSettingsAsync();
+    }
+
+    private async Task OnLanguageChanged()
+    {
+        await LoadSettingsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        _homeCategoryTitle = await SS.GetLocalizedSettingAsync("home_category_title", L.CurrentLanguage, L["HomeCategoryTitle"], fallbackToTurkish: false);
+        _homeCategorySubtitle = await SS.GetLocalizedSettingAsync("home_category_subtitle", L.CurrentLanguage, L["HomeCategorySubtitle"], fallbackToTurkish: false);
+        _homeCtaTitle = await SS.GetLocalizedSettingAsync("home_cta_title", L.CurrentLanguage, L["HomeCtaTitle"], fallbackToTurkish: false);
+        _homeCtaSubtitle = await SS.GetLocalizedSettingAsync("home_cta_subtitle", L.CurrentLanguage, L["HomeCtaSubtitle"], fallbackToTurkish: false);
+        _homeContactUsText = await SS.GetLocalizedSettingAsync("home_contact_us", L.CurrentLanguage, L["ContactUs"], fallbackToTurkish: false);
+    }
+
+    private async Task LoadData()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        _sliders = await db.Sliders.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+        _categories = await db.Categories
+            .Where(c => c.IsActive && c.ParentId == null)
+            .Include(c => c.Children.Where(ch => ch.IsActive))
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _cts = new CancellationTokenSource();
+            _ = StartSliderLoop(_cts.Token);
+        }
+    }
+
+    private async Task StartSliderLoop(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(4000, ct);
+                if (_sliders.Count > 1)
+                {
+                    currentIndex = (currentIndex + 1) % _sliders.Count;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+            catch (TaskCanceledException) { break; }
+            catch { /* Log error if needed */ }
+        }
+    }
+
+    void PrevSlide() { currentIndex = (currentIndex - 1 + _sliders.Count) % _sliders.Count; }
+    void NextSlide() { currentIndex = (currentIndex + 1) % _sliders.Count; }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= async () => await OnLanguageChanged();
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

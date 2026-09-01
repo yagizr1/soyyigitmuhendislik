@@ -1,0 +1,118 @@
+@using GioNextB2C.Web.Helpers
+@model GioNextB2C.Web.ViewComponents.FruesProductCirclesModel
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.Replace(" ", "-").Replace("ç", "c").Replace("ı", "i").Replace("ş", "s")
+                   .Replace("ö", "o").Replace("ü", "u").Replace("ğ", "g")
+                   .Replace(",", "-").Replace("'", "-").Replace(".", "-").Replace("/", "-").ToLower();
+    }
+    var isCarousel = string.Equals(Model.Layout, "Carousel", StringComparison.OrdinalIgnoreCase);
+    var containerClass = isCarousel ? "frues-products-carousel" : "frues-products-grid";
+    var _pcCulture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
+}
+
+<section class="frues-products">
+    <div class="pub-container">
+        @if (Model.ShowHeader)
+        {
+            <div class="frues-products-head frues-products-head--centered">
+                <h2 class="frues-products-title">@Model.Title</h2>
+                <div class="frues-products-title-rule" aria-hidden="true"></div>
+                @if (!string.IsNullOrEmpty(Model.Subtitle))
+                {
+                    <p class="frues-products-subtitle">@Model.Subtitle</p>
+                }
+            </div>
+        }
+        @if (!Model.Products.Any())
+        {
+            <div class="frues-empty-cta">
+                <div class="frues-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="10" y="18" width="44" height="38" rx="4"/>
+                        <path d="M22 18V12a10 10 0 0120 0v6"/>
+                    </svg>
+                </div>
+                <h3 class="frues-empty-title">Koleksiyonumuzu Keşfedin</h3>
+                <p class="frues-empty-sub">Tüm ürünlerimizi kategori sayfalarında inceleyebilirsiniz.</p>
+                <a href="/kategoriler" class="frues-hero-cta">KATEGORİLERİ GÖSTER</a>
+            </div>
+        }
+        else
+        {
+            <div class="@containerClass">
+                @{
+                    string NormalizeImg(string s) { if (string.IsNullOrWhiteSpace(s)) return null; var t = s.Trim(); if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t; return "/" + t.TrimStart('/'); }
+                }
+                @foreach (var p in Model.Products)
+                {
+                    var _pcDesc = p.GetLocalizedDescription(_pcCulture);
+                    var _pcName = !string.IsNullOrEmpty(_pcDesc) ? _pcDesc : p.GetLocalizedName(_pcCulture);
+                    var name = !string.IsNullOrEmpty(_pcName) ? _pcName : (p.stokAciklamasi ?? "");
+                    var img = NormalizeImg(p.ProductImages?.FirstOrDefault()?.ImageUrl) ?? NormalizeImg(p.resim);
+                    var href = "/urun/" + ReplaceName(p.stokAciklamasi ?? name) + "/" + p.ID;
+                    var hasDiscount = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati;
+                    var discountPct = hasDiscount ? (int)Math.Round((p.satisFiyati1 - p.B2Csatisfiyati) / p.satisFiyati1 * 100) : 0;
+                    <div class="frues-product-card">
+                        <div class="frues-card-img-frame">
+                            @if (hasDiscount)
+                            {
+                                <div class="frues-card-sale-ribbon"><span>Satış</span></div>
+                            }
+                            <a href="@href" class="frues-card-img-link">
+                                @if (!string.IsNullOrEmpty(img))
+                                {
+                                    <img src="@img" alt="@name" />
+                                }
+                                else
+                                {
+                                    <img src="~/Content/assets-frontend/images/image-not-available.png" alt="@name" />
+                                }
+                            </a>
+                            <button type="button" class="frues-card-fav-left" data-product-id="@p.ID" data-tip="Favorilere Ekle" aria-label="Favorilere Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                            </button>
+                            <div class="frues-card-hover-actions" aria-hidden="true">
+                                <button type="button" class="frues-card-action" data-tip="Sepete Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;">
+                                    <span class="material-icons-outlined" style="font-size:18px;">shopping_bag</span>
+                                </button>
+                                <button type="button" class="frues-card-action" data-tip="Hızlı Bakış" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickView && window.fruesQuickView(@p.ID); return false;">
+                                    <span class="material-icons-outlined" style="font-size:18px;">search</span>
+                                </button>
+                                <button type="button" class="frues-card-action" data-tip="Favorilere Ekle" data-product-id="@p.ID" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
+                                    <span class="material-icons-outlined" style="font-size:18px;">favorite_border</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="frues-card-info">
+                            <a href="@href" class="frues-card-name-link">@name</a>
+                            <div class="frues-card-price-row">
+                                <span class="frues-card-price">@p.B2Csatisfiyati.ToString("C")</span>
+                                @if (hasDiscount)
+                                {
+                                    <span class="frues-card-old-price">@p.satisFiyati1.ToString("C")</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@if (isCarousel)
+{
+    <script>
+        (function () {
+            if (window.jQuery && jQuery.fn.owlCarousel) {
+                jQuery('.frues-products-carousel').addClass('owl-carousel').owlCarousel({
+                    items: 4, margin: 24, dots: false, nav: true,
+                    responsive: { 0: { items: 1 }, 576: { items: 2 }, 992: { items: 3 }, 1200: { items: 4 } }
+                });
+            }
+        })();
+    </script>
+}

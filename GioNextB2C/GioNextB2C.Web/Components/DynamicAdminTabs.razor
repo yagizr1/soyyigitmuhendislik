@@ -1,0 +1,52 @@
+@using Microsoft.AspNetCore.Components
+
+<RadzenTabs RenderMode="TabRenderMode.Server" SelectedIndex="0">
+    <Tabs>
+        <RadzenTabsItem Text="🎨 Tema Seçici">
+            <ThemeSelector />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="🎞 Sliderlar">
+            <SliderGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="🦸 Hero Block">
+            <HeroBlockGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="📢 Duyurular">
+            <AnnouncementGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="📝 Blog">
+            <BlogPostGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="🎟 Kuponlar">
+            <CouponGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="⭐ Yorumlar">
+            <ProductReviewGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="📦 Stok Hareketleri">
+            <StockMovementGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="❤ Favoriler">
+            <WishlistGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="📐 Varyantlar">
+            <ProductVariantGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="📚 Koleksiyonlar">
+            <CollectionGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="🎨 Renk Paleti">
+            <ColorSwatchGrid />
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="🖌 Tema Profilleri">
+            <ThemeProfileGrid />
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+<style>
+    .rz-tabview-nav { background: white !important; border-radius: 12px 12px 0 0; padding: 12px 12px 0 !important; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+    .rz-tabview-nav li a { font-weight: 600 !important; color: #495057 !important; }
+    .rz-tabview-nav li.rz-state-active a { color: #667eea !important; border-bottom: 3px solid #667eea !important; }
+    .rz-tabview-panels { background: transparent !important; padding: 24px 0 !important; }
+</style>

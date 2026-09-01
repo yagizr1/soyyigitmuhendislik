@@ -1,0 +1,146 @@
+@using GioNextB2C.Web.Sevices.Analytics
+@inject IAnalyticsService Analytics
+@inject IAiInsightService Insights
+
+<style>
+    .ov-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .ov-kpi { background: #fff; border-radius: 14px; padding: 18px 20px 18px 24px; box-shadow: 0 1px 3px rgba(0,0,0,.04); position: relative; overflow: hidden; }
+    .ov-kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .ov-kpi-grid > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .ov-kpi-grid > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .ov-kpi-grid > div:nth-child(3)::before { background: linear-gradient(180deg, #fa709a, #fee140); }
+    .ov-kpi-grid > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .ov-kpi-grid > div:nth-child(5)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .ov-kpi-grid > div:nth-child(6)::before { background: linear-gradient(180deg, #ef4444, #b91c1c); }
+    .ov-kpi-lbl { color: #64748b; font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
+    .ov-kpi-val { font-size: 1.7rem; font-weight: 800; color: #1a1d24; margin-top: 6px; }
+    .ov-kpi-sub { font-size: .76rem; color: #94a3b8; margin-top: 4px; }
+
+    .ov-nav-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .ov-nav { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.06); cursor: pointer; transition: all .25s; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 8px; border: 1.5px solid transparent; }
+    .ov-nav:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,.1); border-color: #667eea; }
+    .ov-nav-ico { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; }
+    .ov-nav-ico .material-icons { font-size: 28px; }
+    .ov-nav.insights .ov-nav-ico { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .ov-nav.map .ov-nav-ico { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .ov-nav.targets .ov-nav-ico { background: linear-gradient(135deg, #fa709a, #fee140); }
+    .ov-nav.coach .ov-nav-ico { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .ov-nav h3 { margin: 12px 0 4px; font-size: 1.15rem; font-weight: 800; }
+    .ov-nav p { margin: 0; color: #64748b; font-size: .88rem; line-height: 1.5; }
+
+    .ov-ai { background: linear-gradient(135deg, #faf5ff, #f3e8ff); border: 1.5px solid #c4b5fd; border-radius: 16px; padding: 22px 26px; display: flex; gap: 16px; align-items: flex-start; }
+    .ov-ai-ico { width: 50px; height: 50px; border-radius: 14px; background: linear-gradient(135deg, #7c3aed, #5b21b6); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .ov-ai-body { flex: 1; }
+    .ov-ai-body h4 { margin: 0 0 6px; color: #5b21b6; font-size: 1rem; }
+    .ov-ai-body p { margin: 0; color: #1a1d24; line-height: 1.6; font-size: .92rem; white-space: pre-wrap; }
+    .ov-ai-btn { padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .82rem; background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(124,58,237,.3); }
+</style>
+
+@if (loading)
+{
+    <div style="padding:60px;text-align:center;color:#94a3b8;">
+        <span class="material-icons" style="font-size:3rem;animation:spin 1s linear infinite;">sync</span>
+        <p style="margin-top:10px;">Veriler yükleniyor...</p>
+    </div>
+    <style>@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+}
+else
+{
+    <div class="ov-kpi-grid">
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Bu Ay Ciro</div>
+            <div class="ov-kpi-val">₺@kpi.MonthRevenue.ToString("N0")</div>
+            <div class="ov-kpi-sub">@kpi.OrderCount sipariş · AOV ₺@kpi.AvgOrderValue.ToString("N0")</div>
+        </div>
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Toplam Müşteri</div>
+            <div class="ov-kpi-val">@kpi.CustomerCount.ToString("N0")</div>
+            <div class="ov-kpi-sub">@kpi.NewCustomers30d yeni (30g)</div>
+        </div>
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Aktif Müşteri (90g)</div>
+            <div class="ov-kpi-val">@kpi.ActiveCustomers90d</div>
+            <div class="ov-kpi-sub">son 90 gün sipariş veren</div>
+        </div>
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Bugün Ciro</div>
+            <div class="ov-kpi-val">₺@kpi.TodayRevenue.ToString("N0")</div>
+            <div class="ov-kpi-sub">canlı</div>
+        </div>
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Bekleyen Sipariş</div>
+            <div class="ov-kpi-val">@kpi.PendingOrders</div>
+            <div class="ov-kpi-sub">@kpi.LowStockCount düşük stok</div>
+        </div>
+        <div class="ov-kpi">
+            <div class="ov-kpi-lbl">Churn Riski</div>
+            <div class="ov-kpi-val">@kpi.ChurnRiskCount</div>
+            <div class="ov-kpi-sub">kayıp riskindeki müşteri</div>
+        </div>
+    </div>
+
+    <div class="ov-nav-grid">
+        <a href="/analiz/insights" class="ov-nav insights">
+            <div class="ov-nav-ico"><span class="material-icons">insights</span></div>
+            <h3>İş Zekası</h3>
+            <p>24 aylık trend, RFM segmentasyonu, istatistiksel göstergeler (R², CV, HHI, DSO), forecast — derin analiz.</p>
+        </a>
+        <a href="/analiz/map" class="ov-nav map">
+            <div class="ov-nav-ico"><span class="material-icons">map</span></div>
+            <h3>Türkiye Haritası</h3>
+            <p>İl bazlı satış / sipariş / müşteri dağılımı — choropleth harita ve top 20 sıralama.</p>
+        </a>
+        <a href="/analiz/targets" class="ov-nav targets">
+            <div class="ov-nav-ico"><span class="material-icons">flag</span></div>
+            <h3>Hedef Analiz</h3>
+            <p>Yıl/ay hedef tanımı, gerçekleşen vs hedef sapma, AI sapma yorumu.</p>
+        </a>
+        <a href="/analiz/ai-coach" class="ov-nav coach">
+            <div class="ov-nav-ico"><span class="material-icons">psychology</span></div>
+            <h3>AI Koç</h3>
+            <p>Bağımsız denetçiniz — "Satışı arttırmak için ne yapmalı?" sorusuna anında somut aksiyon önerisi.</p>
+        </a>
+    </div>
+
+    <div class="ov-ai">
+        <div class="ov-ai-ico"><span class="material-icons">auto_awesome</span></div>
+        <div class="ov-ai-body">
+            <h4>🤖 AI Hızlı İçgörü</h4>
+            <p>@(string.IsNullOrEmpty(quickInsight) ? "AI içgörüsü henüz oluşturulmadı. Sağdaki butona basarak Groq'tan anlık analiz al." : quickInsight)</p>
+            <div style="margin-top:14px;">
+                <button class="ov-ai-btn" @onclick="GenerateInsight" disabled="@insightLoading">
+                    @if (insightLoading)
+                    {
+                        <span class="material-icons" style="font-size:16px;animation:spin 1s linear infinite;">sync</span> <text>Üretiliyor...</text>
+                    }
+                    else
+                    {
+                        <span class="material-icons" style="font-size:16px;">auto_awesome</span> <text>İçgörüyü Yenile</text>
+                    }
+                </button>
+                <a href="/analiz/ai-coach" style="margin-left:10px;color:#7c3aed;font-weight:700;text-decoration:none;font-size:.88rem;">→ Tam AI Koç</a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool loading = true;
+    private KpiSummary kpi = new();
+    private string quickInsight = "";
+    private bool insightLoading = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        kpi = await Analytics.GetKpiSummaryAsync();
+        loading = false;
+    }
+
+    private async Task GenerateInsight()
+    {
+        insightLoading = true;
+        try { quickInsight = await Insights.GenerateBusinessInsightAsync(); }
+        catch (Exception ex) { quickInsight = "Hata: " + ex.Message; }
+        insightLoading = false;
+    }
+}

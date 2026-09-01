@@ -1,0 +1,433 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.EntityFrameworkCore
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .br-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .br-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .br-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .br-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .br-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .br-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .br-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .br-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .br-stat-ico.active { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .br-stat-ico.logo { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .br-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .br-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .br-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .br-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .br-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .br-search-wrap { position: relative; min-width: 280px; }
+    .br-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .br-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .br-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .br-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .br-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .br-card { background: #fff; border-radius: 16px; padding: 0; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .br-card:hover { transform: translateY(-5px); box-shadow: 0 18px 40px rgba(0,0,0,.1); border-color: transparent; }
+    .br-card.inactive { opacity: .55; }
+    .br-card-logo {
+        aspect-ratio: 1/1;
+        background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+        display: flex; align-items: center; justify-content: center;
+        padding: 22px; position: relative; overflow: hidden;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    .br-card-logo img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .3s; }
+    .br-card:hover .br-card-logo img { transform: scale(1.08); }
+    .br-card-logo .ph { font-size: 3.2rem; color: #cbd5e1; }
+    .br-card-badge { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 999px; font-size: .65rem; font-weight: 800; backdrop-filter: blur(8px); }
+    .br-card-badge.active { background: rgba(40,167,69,.92); color: #fff; }
+    .br-card-badge.inactive { background: rgba(108,117,125,.92); color: #fff; }
+    .br-card-id { position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,.85); color: #475569; padding: 3px 9px; border-radius: 999px; font-size: .68rem; font-weight: 700; font-family: monospace; }
+
+    .br-card-body { padding: 14px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .br-card-name { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; line-height: 1.3; }
+    .br-card-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .br-meta-chip { font-size: .68rem; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; font-weight: 600; font-family: monospace; }
+
+    .br-card-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 6px; justify-content: flex-end; }
+    .br-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all .15s; }
+    .br-ic .material-icons { font-size: 15px; }
+    .br-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .br-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .br-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .br-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="br-stats">
+    <div class="br-stat">
+        <div class="br-stat-ico total"><span class="material-icons">sell</span></div>
+        <div><div class="br-stat-lbl">Toplam Marka</div><div class="br-stat-val">@allBrands.Count</div></div>
+    </div>
+    <div class="br-stat">
+        <div class="br-stat-ico active"><span class="material-icons">check_circle</span></div>
+        <div><div class="br-stat-lbl">Aktif</div><div class="br-stat-val">@(allBrands.Count(b => IsActive(b)))</div></div>
+    </div>
+    <div class="br-stat">
+        <div class="br-stat-ico logo"><span class="material-icons">image</span></div>
+        <div><div class="br-stat-lbl">Logosu Olan</div><div class="br-stat-val">@(allBrands.Count(b => !string.IsNullOrEmpty(b.MarkaLogo)))</div></div>
+    </div>
+</div>
+
+<div class="br-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">sell</span> Marka Yönetimi</h3>
+    <div class="br-toolbar-right">
+        <div class="br-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="br-search" placeholder="Marka adı, kod veya tip ara..." @bind="searchText" @bind:event="oninput" @bind:after="OnSearchInline" />
+        </div>
+        @if (allBrands.GroupBy(b => b.MarkaID).Any(g => g.Count() > 1))
+        {
+            <button type="button" class="br-btn-add" style="background:linear-gradient(135deg,#f59e0b,#d97706);" title="Aynı marka adını tek bırak" @onclick="OnDedupeBrands"><span class="material-icons">cleaning_services</span> Tekrarları Temizle (@allBrands.GroupBy(b => b.MarkaID).Where(g => g.Count() > 1).Sum(g => g.Count() - 1))</button>
+        }
+        <button class="br-btn-add" @onclick="OnAddBrand"><span class="material-icons">add</span> Yeni Marka</button>
+    </div>
+</div>
+
+@if (filteredBrands != null && filteredBrands.Any())
+{
+    <div class="br-grid">
+        @foreach (var b in filteredBrands)
+        {
+            var active = IsActive(b);
+            var cardCls = active ? "br-card" : "br-card inactive";
+            var src = !string.IsNullOrEmpty(b.MarkaLogo) ? (b.MarkaLogo.StartsWith("/") || b.MarkaLogo.StartsWith("http") ? b.MarkaLogo : "/" + b.MarkaLogo.TrimStart('/')) : null;
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="br-card-logo">
+                    @if (!string.IsNullOrEmpty(src))
+                    {
+                        <img src="@src" alt="@b.MarkaID" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">storefront</span>
+                    }
+                    <span class="br-card-id">#@b.ID</span>
+                    <span class="@($"br-card-badge {(active ? "active" : "inactive")}")">@(active ? "✓ AKTİF" : "PASİF")</span>
+                </div>
+                <div class="br-card-body">
+                    <h4 class="br-card-name" title="@b.MarkaID">@(string.IsNullOrEmpty(b.MarkaID) ? "—" : b.MarkaID)</h4>
+                    <div class="br-card-meta">
+                        @if (!string.IsNullOrEmpty(b.MarkaKodu))
+                        {
+                            <span class="br-meta-chip">@b.MarkaKodu</span>
+                        }
+                        @if (!string.IsNullOrEmpty(b.MarkaTipi))
+                        {
+                            <span class="br-meta-chip">@b.MarkaTipi</span>
+                        }
+                    </div>
+                </div>
+                <div class="br-card-foot">
+                    <button class="br-ic edit" title="Düzenle" @onclick="@(() => OnEditBrand(b))"><span class="material-icons">edit</span></button>
+                    <button class="br-ic sil" title="Sil" @onclick="@(() => OnDeleteBrand(b))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="br-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">sell</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Marka bulunamadı</h4>
+        <p style="color:#999;margin:0;">Yeni Marka ile ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">sell</span> @(editing.ID == 0 ? "Yeni Marka Ekle" : "Marka Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Marka Adı *</label><input @bind="editing.MarkaID" /></div>
+                    <div><label>Marka Kodu</label><input @bind="editing.MarkaKodu" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Marka Tipi</label><input @bind="editing.MarkaTipi" /></div>
+                    <div>
+                        <label>Durum</label>
+                        <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 0;">
+                            <input type="checkbox" checked="@(editing.Aktif == "1")"
+                                @onchange="@((ChangeEventArgs e) => editing.Aktif = (bool)e.Value ? "1" : "0")"
+                                style="appearance:none;-webkit-appearance:none;position:relative;width:44px;height:24px;border-radius:12px;background:@(editing.Aktif == "1" ? "#16a34a" : "#cbd5e1");transition:.2s;cursor:pointer;flex-shrink:0;" />
+                            <span style="font-weight:600;color:@(editing.Aktif == "1" ? "#16a34a" : "#6b7280");">
+                                @(editing.Aktif == "1" ? "✓ Aktif" : "○ Pasif")
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div><label>Marka Logosu</label><ImagePicker @bind-Value="editing.MarkaLogo" Folder="brands" Aspect="1:1" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (dedupeConfirmOpen)
+{
+    <div class="gn-modal-bd" @onclick="@(() => dedupeConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:480px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef3c7,#fde68a);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#92400e;"><span class="material-icons" style="color:#d97706;">cleaning_services</span> Tekrarları Temizle</h5>
+                <button class="gn-modal-close" @onclick="@(() => dedupeConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;">Aynı marka adından <strong>@allBrands.GroupBy(b => b.MarkaID).Where(g => g.Count() > 1).Sum(g => g.Count() - 1) tane tekrar</strong> kayıt bulundu. Hepsinden sadece 1 tane bırakılacak.</p>
+                <div style="background:#fef3c7;border-left:3px solid #d97706;padding:10px 14px;border-radius:6px;color:#78350f;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">warning</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => dedupeConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#d97706;color:#fff;" @onclick="ConfirmDedupe"><span class="material-icons">cleaning_services</span> Temizle</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:440px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Marka Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 10px;font-size:.95rem;">
+                    <strong>@(deleteTarget.MarkaID ?? $"#{deleteTarget.ID}")</strong> markasını silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDeleteBrand"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Branding> allBrands = new();
+    IEnumerable<Branding> filteredBrands;
+    string searchText = "";
+
+    bool IsActive(Branding brand) =>
+        (brand?.Aktif ?? "").Equals("Aktif", StringComparison.OrdinalIgnoreCase) ||
+        (brand?.Aktif ?? "").Equals("true", StringComparison.OrdinalIgnoreCase) ||
+        (brand?.Aktif ?? "").Equals("1");
+
+    protected override void OnInitialized() => LoadBrands();
+
+    void LoadBrands()
+    {
+        try
+        {
+            // Raw ADO.NET — Pomelo'un NULL int property patlamasını bypass et
+            allBrands = new List<Branding>();
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT `ID`, `MarkaID`, `MarkaKodu`, `MarkaTipi`, `MarkaLogo`, `Aktif` FROM `Branding` ORDER BY `MarkaID`;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                allBrands.Add(new Branding
+                {
+                    ID         = r.IsDBNull(0) ? 0 : Convert.ToInt32(r.GetValue(0)),
+                    MarkaID    = r.IsDBNull(1) ? null : r.GetString(1),
+                    MarkaKodu  = r.IsDBNull(2) ? null : r.GetString(2),
+                    MarkaTipi  = r.IsDBNull(3) ? null : r.GetString(3),
+                    MarkaLogo  = r.IsDBNull(4) ? null : r.GetString(4),
+                    Aktif      = r.IsDBNull(5) ? null : r.GetString(5),
+                });
+            }
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[BrandGrid.Load] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Yükleme hatası", inner.Message);
+            allBrands = new List<Branding>();
+            ApplyFilter();
+        }
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredBrands = allBrands; }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredBrands = allBrands.Where(b =>
+                (b.MarkaID?.ToLowerInvariant().Contains(s) ?? false) ||
+                (b.MarkaKodu?.ToLowerInvariant().Contains(s) ?? false) ||
+                (b.MarkaTipi?.ToLowerInvariant().Contains(s) ?? false) ||
+                b.ID.ToString().Contains(s));
+        }
+    }
+
+    void OnSearchInline() => ApplyFilter();
+
+    bool dialogOpen = false;
+    Branding editing = new();
+
+    // DB'de Aktif kolonu VARCHAR(1): "1"=Aktif, "0"=Pasif
+    static string NormAktif(string v) => IsActiveString(v) ? "1" : "0";
+    static bool IsActiveString(string v) =>
+        !string.IsNullOrEmpty(v) && (v.Equals("Aktif", StringComparison.OrdinalIgnoreCase) || v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1");
+
+    void OnAddBrand() { editing = new Branding { Aktif = "1" }; dialogOpen = true; StateHasChanged(); }
+    void OnEditBrand(Branding brand) { editing = new Branding { ID = brand.ID, MarkaID = brand.MarkaID, MarkaKodu = brand.MarkaKodu, MarkaTipi = brand.MarkaTipi, MarkaLogo = brand.MarkaLogo, Aktif = NormAktif(brand.Aktif) }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.MarkaID)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Marka adı zorunlu."); return; }
+        // Aktif kolonu VARCHAR(1) — sadece "1" veya "0" yaz
+        editing.Aktif = NormAktif(editing.Aktif);
+        editing.MarkaKodu ??= "";
+        editing.MarkaTipi ??= "";
+        editing.MarkaLogo ??= "";
+        try
+        {
+            // Raw SQL ile — EF Core'un entity property NULL int hatasını bypass et
+            if (editing.ID == 0)
+            {
+                // Duplicate guard — aynı marka adı VEYA aynı kod varsa INSERT etme
+                var conn = Db.Database.GetDbConnection();
+                if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+                using (var c = conn.CreateCommand())
+                {
+                    c.CommandText = "SELECT COUNT(*) FROM `Branding` WHERE `MarkaID`=@n OR (`MarkaKodu`=@k AND `MarkaKodu`<>'');";
+                    var p1 = c.CreateParameter(); p1.ParameterName = "@n"; p1.Value = editing.MarkaID; c.Parameters.Add(p1);
+                    var p2 = c.CreateParameter(); p2.ParameterName = "@k"; p2.Value = (object)editing.MarkaKodu ?? ""; c.Parameters.Add(p2);
+                    var dup = Convert.ToInt32(c.ExecuteScalar());
+                    if (dup > 0)
+                    {
+                        NotificationService.Notify(NotificationSeverity.Warning, "Tekrar", $"'{editing.MarkaID}' veya kodu zaten var. Yeni kayıt eklenmedi.");
+                        dialogOpen = false;
+                        LoadBrands();
+                        return;
+                    }
+                }
+                await Db.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO `Branding` (`MarkaID`, `MarkaKodu`, `MarkaTipi`, `MarkaLogo`, `Aktif`) VALUES ({0}, {1}, {2}, {3}, {4});",
+                    editing.MarkaID, editing.MarkaKodu, editing.MarkaTipi, editing.MarkaLogo, editing.Aktif);
+            }
+            else
+            {
+                await Db.Database.ExecuteSqlRawAsync(
+                    "UPDATE `Branding` SET `MarkaID`={0}, `MarkaKodu`={1}, `MarkaTipi`={2}, `MarkaLogo`={3}, `Aktif`={4} WHERE `ID`={5};",
+                    editing.MarkaID, editing.MarkaKodu, editing.MarkaTipi, editing.MarkaLogo, editing.Aktif, editing.ID);
+            }
+            dialogOpen = false;
+            LoadBrands();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Marka kaydedildi.");
+        }
+        catch (Exception ex)
+        {
+            var inner = ex;
+            while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[BrandGrid.Save] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    bool dedupeConfirmOpen = false;
+    void OnDedupeBrands() { dedupeConfirmOpen = true; }
+    async Task ConfirmDedupe()
+    {
+        dedupeConfirmOpen = false;
+        try
+        {
+            // Aynı MarkaID'lı kayıtlardan en eskisi (min ID) hariç hepsini sil
+            // MySQL: DELETE b1 FROM Branding b1 JOIN Branding b2 ON b1.MarkaID = b2.MarkaID AND b1.ID > b2.ID;
+            // Eğer ID'ler hepsi 0 ise, MarkaID ile group sayım: hep 1 kalsın
+            // Birinci yaklaşım — duplicate kayıtları LIMIT ile sil
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            // Aynı MarkaID için sadece 1 satır kalsın
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = @"
+DELETE b1 FROM `Branding` b1
+INNER JOIN `Branding` b2
+WHERE b1.`MarkaID` = b2.`MarkaID` AND b1.`ID` > b2.`ID`;";
+                cmd.ExecuteNonQuery();
+            }
+            // Eğer ID'ler hep aynıysa (örn. hepsi 0), tablodan distinct alıp tekrar yaz
+            using (var checkCmd = conn.CreateCommand())
+            {
+                checkCmd.CommandText = "SELECT COUNT(*) - COUNT(DISTINCT `MarkaID`) FROM `Branding`;";
+                var dup = Convert.ToInt32(checkCmd.ExecuteScalar());
+                if (dup > 0)
+                {
+                    // ID bazlı silme işe yaramadıysa — distinct snapshot al, tabloyu temizle, geri yaz
+                    using var loadCmd = conn.CreateCommand();
+                    loadCmd.CommandText = "SELECT MIN(`MarkaKodu`), MIN(`MarkaTipi`), MIN(`MarkaLogo`), MIN(`Aktif`), `MarkaID` FROM `Branding` GROUP BY `MarkaID`;";
+                    var distinct = new List<(string code, string type, string logo, string aktif, string mid)>();
+                    using (var r = loadCmd.ExecuteReader())
+                    {
+                        while (r.Read()) distinct.Add((r.IsDBNull(0) ? "" : r.GetString(0), r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(2) ? "" : r.GetString(2), r.IsDBNull(3) ? "1" : r.GetString(3), r.IsDBNull(4) ? "" : r.GetString(4)));
+                    }
+                    using (var truncCmd = conn.CreateCommand()) { truncCmd.CommandText = "DELETE FROM `Branding`;"; truncCmd.ExecuteNonQuery(); }
+                    foreach (var d in distinct)
+                    {
+                        using var insCmd = conn.CreateCommand();
+                        insCmd.CommandText = "INSERT INTO `Branding` (`MarkaID`,`MarkaKodu`,`MarkaTipi`,`MarkaLogo`,`Aktif`) VALUES (@m,@k,@t,@l,@a);";
+                        foreach (var (n, v) in new[] { ("@m", (object)d.mid), ("@k", d.code), ("@t", d.type), ("@l", d.logo), ("@a", d.aktif) })
+                        { var p = insCmd.CreateParameter(); p.ParameterName = n; p.Value = v; insCmd.Parameters.Add(p); }
+                        insCmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            LoadBrands();
+            NotificationService.Notify(NotificationSeverity.Success, "Temizlendi", "Tekrar kayıtlar silindi, tek tek bırakıldı.");
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    Branding deleteTarget;
+    bool deleteConfirmOpen = false;
+    void OnDeleteBrand(Branding brand) { deleteTarget = brand; deleteConfirmOpen = true; }
+    async Task ConfirmDeleteBrand()
+    {
+        var brand = deleteTarget;
+        deleteConfirmOpen = false;
+        if (brand == null) return;
+        var name = brand.MarkaID ?? $"#{brand.ID}";
+        try
+        {
+            await Db.Database.ExecuteSqlRawAsync("DELETE FROM `Branding` WHERE `ID`={0};", brand.ID);
+            LoadBrands();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"'{name}' silindi.");
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Marka silinirken hata oluştu: " + inner.Message);
+        }
+    }
+}

@@ -1,0 +1,54 @@
+*.swp
+*.*~
+project.lock.json
+.DS_Store
+*.pyc
+nupkg/
+
+# Visual Studio Code
+.vscode
+
+# Rider
+.idea
+
+# User-specific files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+build/
+bld/
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+msbuild.log
+msbuild.err
+msbuild.wrn
+
+# Visual Studio 2015
+.vs/
+# ============================================================
+# GioAnaWeb çatısına özgü kurallar
+# ============================================================
+
+# Kullanıcı yüklemeleri (~120 MB, 285 dosya) git'te tutulmuyor.
+# Yalnızca bu makinede, ~/Publish/* kopyalarında ve VDS'te bulunuyor.
+# Temiz bir clone sonrası iki sitede de görseller kırık çıkar — ayrıca kopyalanmalı.
+**/wwwroot/uploads/
+
+# Claude Code worktree'leri — başka projelerin node_modules'ünü taşıyor
+**/.claude/worktrees/
+
+# macOS arşiv çöpü
+__MACOSX/
+
+# Yerel SQLite dosyaları
+*.db

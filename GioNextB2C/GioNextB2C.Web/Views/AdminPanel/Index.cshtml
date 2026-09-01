@@ -1,0 +1,150 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using System.Linq
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Panel"; }
+@{
+    using var db = new NatraDbContext();
+    int productCount = db.Products.Count();
+    int orderCount = db.Order.Count();
+    int catCount = db.Categories.Count();
+    int customerCount = db.User.Count();
+    var today = DateTime.Today;
+    var weekAgo = today.AddDays(-7);
+    var monthAgo = today.AddDays(-30);
+    int ordersToday = db.OrderH.Count(o => o.RecDate >= today);
+    int ordersWeek = db.OrderH.Count(o => o.RecDate >= weekAgo);
+    decimal revenueMonth = db.OrderH.Where(o => o.RecDate >= monthAgo).Select(o => (decimal?)o.Total).Sum() ?? 0m;
+    int lowStockCount = db.Products.Count(p => p.StokBakiye < 5);
+    int pendingReviews = db.ProductReview.Count(r => !r.IsApproved);
+}
+
+<style>
+    .dash-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:20px; }
+    .dash-card { padding:18px 20px; border-radius:10px; color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.06); position:relative; overflow:hidden; }
+    .dash-card .label { opacity:.85; font-size:.78rem; text-transform:uppercase; letter-spacing:.5px; font-weight:600; }
+    .dash-card .value { font-size:2rem; font-weight:800; line-height:1.1; margin-top:6px; }
+    .dash-card .sub { font-size:.78rem; opacity:.85; margin-top:6px; }
+    .dash-card .icon { position:absolute; right:12px; top:12px; font-size:34px; opacity:.25; }
+    .c1 { background:linear-gradient(135deg,#667eea,#764ba2); }
+    .c2 { background:linear-gradient(135deg,#f093fb,#f5576c); }
+    .c3 { background:linear-gradient(135deg,#4facfe,#00f2fe); }
+    .c4 { background:linear-gradient(135deg,#43e97b,#38f9d7); }
+    .c5 { background:linear-gradient(135deg,#fa709a,#fee140); }
+    .c6 { background:linear-gradient(135deg,#30cfd0,#330867); }
+    .c7 { background:linear-gradient(135deg,#ffecd2,#fcb69f); color:#5a3a1a; }
+    .c8 { background:linear-gradient(135deg,#ff9a9e,#fecfef); color:#5a1a3a; }
+
+    .dash-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .dash-panel { background:#fff; border-radius:10px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .dash-panel h5 { margin:0 0 14px 0; font-weight:700; font-size:1rem; color:#1a1d24; display:flex; align-items:center; gap:8px; }
+    .quick-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .quick-link { display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:6px; border:1px solid #e9ecef; background:#fff; color:#495057; text-decoration:none; font-weight:500; font-size:.85rem; transition:all .15s; }
+    .quick-link:hover { background:#c0392b; color:#fff; border-color:#c0392b; }
+    .quick-link .material-icons { font-size:18px; }
+
+    .alert-row { display:flex; flex-direction:column; gap:8px; }
+    .alert-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:6px; background:#fff8e1; border-left:3px solid #f39c12; font-size:.88rem; }
+    .alert-item.danger { background:#fdecea; border-left-color:#c0392b; }
+    .alert-item.info { background:#e3f2fd; border-left-color:#2196f3; }
+    .alert-item .material-icons { font-size:20px; }
+    .alert-item a { margin-left:auto; color:#c0392b; font-weight:600; text-decoration:none; font-size:.82rem; }
+
+    @@media (max-width: 1100px) { .dash-grid { grid-template-columns:repeat(2, 1fr); } .dash-row { grid-template-columns:1fr; } .quick-grid { grid-template-columns:1fr 1fr; } }
+</style>
+
+<div class="page-header">
+    <h1><span class="material-icons" style="vertical-align:middle;color:#c0392b;">dashboard</span> Yönetim Paneli</h1>
+    <span style="color:#6c757d;font-size:.9rem;">@DateTime.Now.ToString("dd.MM.yyyy HH:mm")</span>
+</div>
+
+<div class="dash-grid">
+    <div class="dash-card c1">
+        <span class="material-icons icon">inventory_2</span>
+        <div class="label">Toplam Ürün</div>
+        <div class="value">@productCount.ToString("N0")</div>
+        <div class="sub">@lowStockCount düşük stoklu</div>
+    </div>
+    <div class="dash-card c2">
+        <span class="material-icons icon">shopping_cart</span>
+        <div class="label">Sipariş</div>
+        <div class="value">@orderCount.ToString("N0")</div>
+        <div class="sub">Bugün @ordersToday · Hafta @ordersWeek</div>
+    </div>
+    <div class="dash-card c3">
+        <span class="material-icons icon">category</span>
+        <div class="label">Kategori</div>
+        <div class="value">@catCount.ToString("N0")</div>
+        <div class="sub">Aktif kategori sayısı</div>
+    </div>
+    <div class="dash-card c4">
+        <span class="material-icons icon">people</span>
+        <div class="label">Müşteri</div>
+        <div class="value">@customerCount.ToString("N0")</div>
+        <div class="sub">Toplam kayıtlı kullanıcı</div>
+    </div>
+</div>
+
+<div class="dash-grid" style="grid-template-columns:repeat(4, 1fr);">
+    <div class="dash-card c5">
+        <span class="material-icons icon">payments</span>
+        <div class="label">30 Gün Ciro</div>
+        <div class="value">₺@revenueMonth.ToString("N2")</div>
+        <div class="sub">Son 30 gün</div>
+    </div>
+    <div class="dash-card c6">
+        <span class="material-icons icon">rate_review</span>
+        <div class="label">Onay Bekleyen Yorum</div>
+        <div class="value">@pendingReviews</div>
+        <div class="sub">İnceleme gerekiyor</div>
+    </div>
+    <div class="dash-card c7">
+        <span class="material-icons icon">warning</span>
+        <div class="label">Düşük Stok</div>
+        <div class="value">@lowStockCount</div>
+        <div class="sub">Stok &lt; 5 olan ürün</div>
+    </div>
+    <div class="dash-card c8">
+        <span class="material-icons icon">today</span>
+        <div class="label">Bugün Sipariş</div>
+        <div class="value">@ordersToday</div>
+        <div class="sub">Aktif gün</div>
+    </div>
+</div>
+
+<div class="dash-row">
+    <div class="dash-panel">
+        <h5><span class="material-icons" style="color:#c0392b;">flash_on</span> Hızlı Erişim</h5>
+        <div class="quick-grid">
+            <a href="/admin/products" class="quick-link"><span class="material-icons">inventory_2</span> Ürünler</a>
+            <a href="/admin/categories" class="quick-link"><span class="material-icons">category</span> Kategoriler</a>
+            <a href="/admin/colors" class="quick-link"><span class="material-icons">palette</span> Renk</a>
+            <a href="/admin/orders" class="quick-link"><span class="material-icons">shopping_cart</span> Siparişler</a>
+            <a href="/admin/themes" class="quick-link"><span class="material-icons">color_lens</span> Tema</a>
+            <a href="/admin/ai" class="quick-link"><span class="material-icons">smart_toy</span> AI Asistan</a>
+            <a href="/admin/sliders" class="quick-link"><span class="material-icons">view_carousel</span> Slaytlar</a>
+            <a href="/admin/blog" class="quick-link"><span class="material-icons">article</span> Blog</a>
+            <a href="/admin/sanalpos" class="quick-link"><span class="material-icons">credit_card</span> Sanal POS</a>
+        </div>
+    </div>
+    <div class="dash-panel">
+        <h5><span class="material-icons" style="color:#f39c12;">notifications_active</span> Uyarılar</h5>
+        <div class="alert-row">
+            @if (lowStockCount > 0)
+            {
+                <div class="alert-item danger"><span class="material-icons">inventory_2</span> @lowStockCount ürün düşük stoklu (5'ten az) <a href="/admin/stock">İncele →</a></div>
+            }
+            @if (pendingReviews > 0)
+            {
+                <div class="alert-item"><span class="material-icons">rate_review</span> @pendingReviews yorum onay bekliyor <a href="/admin/reviews">İncele →</a></div>
+            }
+            @if (ordersToday > 0)
+            {
+                <div class="alert-item info"><span class="material-icons">shopping_cart</span> Bugün @ordersToday yeni sipariş <a href="/admin/orders">İncele →</a></div>
+            }
+            @if (lowStockCount == 0 && pendingReviews == 0 && ordersToday == 0)
+            {
+                <div class="alert-item info"><span class="material-icons">check_circle</span> Bekleyen iş yok, her şey yolunda.</div>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,40 @@
+@model GioNextB2C.Db.Entities.Concrete.Banner
+@{
+    var title = Model?.BannerTitle ?? "20% İNDİRİM TÜM ÜRÜNLERDE";
+    var sub = Model?.ButtonText ?? "₺125 üzeri tüm siparişlerde ücretsiz kargo";
+    var url = string.IsNullOrEmpty(Model?.BannerUrl) ? "/kategoriler" : "/" + Model.BannerUrl;
+    var imgRaw = Model?.BannerPath;
+    string img = null;
+    if (!string.IsNullOrWhiteSpace(imgRaw))
+    {
+        var t = imgRaw.Trim();
+        img = (t.StartsWith("http") || t.StartsWith("/")) ? t : "/" + t.TrimStart('/');
+    }
+}
+
+<section class="frues-promo frues-promo-shopify">
+    <div class="pub-container">
+        <div class="frues-promo-card">
+            <div class="frues-promo-text">
+                <h2 class="frues-promo-title">@Html.Raw(title)</h2>
+                <p class="frues-promo-sub">@sub</p>
+                <a href="@url" class="frues-promo-cta"><span class="frues-promo-cta-text">ALIŞVERİŞ YAP</span></a>
+            </div>
+            <div class="frues-promo-image">
+                @if (!string.IsNullOrEmpty(img))
+                {
+                    <img src="@img" alt="@title" />
+                }
+                else
+                {
+                    <svg viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg">
+                        <defs><radialGradient id="fp-grad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e74c3c" stop-opacity="0.85" /><stop offset="100%" stop-color="#c0392b" stop-opacity="0.65" /></radialGradient></defs>
+                        <circle cx="350" cy="200" r="180" fill="url(#fp-grad)" />
+                        <circle cx="450" cy="120" r="40" fill="#fff" fill-opacity="0.18" />
+                        <circle cx="500" cy="280" r="30" fill="#fff" fill-opacity="0.14" />
+                    </svg>
+                }
+            </div>
+        </div>
+    </div>
+</section>

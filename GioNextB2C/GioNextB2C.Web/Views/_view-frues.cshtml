@@ -1,0 +1,521 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Helpers
+@{
+    // Context açılmıyor: Settings ve tema profili ThemeHelper'da önbellekli.
+    // (Önceden her istekte dispose edilmeyen bir NatraDbContext açılıyordu.)
+    var _fset = ThemeHelper.GetSettings();
+    var theme = (ViewData["FruesTheme"] as string) ?? _fset?.Theme ?? "frues1-classic";
+    var variant = ViewData["FruesVariant"] as int? ?? 1;
+    var tooltipStyle = string.IsNullOrWhiteSpace(_fset?.TooltipStyle) ? "classic" : _fset.TooltipStyle;
+    // Aktif profil: önizleme override → Settings.ActiveThemeProfileId → Settings.Theme==Code.
+    // Önceden yalnızca ViewBag.PreviewThemeProfile okunuyordu, bu yüzden normal
+    // trafikte hiçbir tema rengi uygulanmıyordu.
+    var _profile = ThemeHelper.ResolveActiveProfile(ViewBag.PreviewThemeProfile);
+    var _hasThemeCss = System.IO.File.Exists(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "wwwroot", "Content", "assets-frontend", "css", theme + ".css"));
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    @* Açık/koyu modu İLK BOYAMADAN ÖNCE belirle — stylesheet'lerden önce ve
+       senkron çalışır, böylece renk titremesi (FOUC) olmaz.
+       'auto' = işletim sistemi tercihi; kullanıcı düğmeye basınca seçim sabitlenir. *@
+    <script>
+        (function () {
+            try {
+                var stored = localStorage.getItem('gio-color-scheme');
+                var mode = stored || '@Html.Raw(_profile?.IsDark == true ? "dark" : "auto")';
+                var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var root = document.documentElement;
+                root.setAttribute('data-color-scheme', dark ? 'dark' : 'light');
+                root.style.colorScheme = dark ? 'dark' : 'light';
+                window.__gioColorMode = stored || 'auto';
+            } catch (e) { }
+        })();
+    </script>
+    <title>@(ViewBag.seoTitle ?? _fset?.Title)</title>
+    <meta name="description" content="@(ViewBag.seoDescription ?? _fset?.Description)">
+    <meta name="keywords" content="@(ViewBag.seoKeyword ?? _fset?.Keyword)">
+
+    @{
+        var _favicon = !string.IsNullOrWhiteSpace(_fset?.FaviconPath) ? _fset.FaviconPath : "/Content/images/favicon.png";
+        var _faviconType = _favicon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ? "image/x-icon"
+                          : _favicon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? "image/svg+xml"
+                          : "image/png";
+    }
+    <link rel="icon" type="@_faviconType" href="@_favicon">
+    <link rel="shortcut icon" type="@_faviconType" href="@_favicon">
+
+    <!-- Frues fonts (Poppins, Inter, DM Sans, Playfair Display, Manrope) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    @* Yalnızca aktif temanın fontu yüklenir. Önceden 6 aile (~28 dosya) sabit
+       iniyordu ve profilin fontu (Nunito, Oswald, Space Grotesk, Roboto) hiç
+       yüklenmediği için o temalar sistem fontuna düşüyordu. *@
+    @{
+        var _fontHref = ThemeHelper.GoogleFontHref(ThemeHelper.ResolveFontFamily(_profile, theme) ?? "Jost");
+    }
+    @if (!string.IsNullOrEmpty(_fontHref))
+    {
+        <link rel="stylesheet" href="@_fontHref">
+    }
+    @* Material Icons — admin ile aynı kütüphane, tutarlılık için frontend'de de kullanılır *@
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Vendor CSS — Wishlist/Account/Sepet/Detay view'ları için (Bootstrap class'ları kullanıyorlar) -->
+    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/owl-carousel/assets/owl.carousel.min.css">
+    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/photoswipe.css">
+    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/default-skin/default-skin.css">
+    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/select2/css/select2.min.css">
+
+    <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260831e">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260831e">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260831e">
+    @if (_hasThemeCss)
+    {
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/@(theme).css">
+    }
+    @if (_profile != null)
+    {
+        var _base = ThemeHelper.BuildBaseVariables(_profile, theme);
+        var _light = ThemeHelper.BuildLightVariables(_profile, theme);
+        <style>
+            /* Ham palet + moddan bağımsız token'lar. Koyu mod bloğu bunlardan türetir. */
+            :root {
+@foreach (var kv in _base)
+{
+@Html.Raw("                " + kv.Key + ": " + kv.Value + ";\n")
+}
+            }
+            /* Profilin AÇIK mod türevleri — koyu modu ezmemesi için :not() ile sınırlı */
+            :root:not([data-color-scheme="dark"]) {
+@foreach (var kv in _light)
+{
+@Html.Raw("                " + kv.Key + ": " + kv.Value + ";\n")
+}
+            }
+            /* Eyebrow: primary hero zeminine çok yakınsa accent'e düşer */
+            .frues-site[data-theme="@theme"] .frues-hero-eyebrow,
+            .frues-site[data-theme="@theme"] .frues-products-eyebrow { color: var(--eyebrow-color) !important; }
+            /* CTA hover'da accent çok parlak olabilir — primary'ye dön */
+            .frues-site[data-theme="@theme"] .frues-hero-cta:hover,
+            .frues-site[data-theme="@theme"] .frues-card-cta:hover { background: var(--primary); color: var(--cta-color); }
+            .frues-site[data-theme="@theme"] .frues-card-img-wrap { background: var(--card-img-bg); }
+        </style>
+    }
+    <script>
+        // Frues global helpers — header onclick handler'larından önce yüklenir (head içinde).
+        // window.fruesCartDrawer drawer script'i body sonunda set eder; bu helper guarded fallback.
+        window.fruesOpenCart = function () {
+            try {
+                if (window.fruesCartDrawer && typeof window.fruesCartDrawer.open === 'function') {
+                    window.fruesCartDrawer.open();
+                    return;
+                }
+            } catch (e) { }
+            var d = document.getElementById('fruesCartDrawer');
+            if (d) {
+                d.classList.add('open');
+                d.setAttribute('aria-hidden', 'false');
+                document.body.classList.add('frues-cart-drawer-open');
+            }
+        };
+        window.fruesCloseCart = function () {
+            try {
+                if (window.fruesCartDrawer && typeof window.fruesCartDrawer.close === 'function') {
+                    window.fruesCartDrawer.close();
+                    return;
+                }
+            } catch (e) { }
+            var d = document.getElementById('fruesCartDrawer');
+            if (d) {
+                d.classList.remove('open');
+                d.setAttribute('aria-hidden', 'true');
+                document.body.classList.remove('frues-cart-drawer-open');
+            }
+        };
+        // AJAX ile drawer içeriğini yenile (popup kapanmaz, sayfa reload edilmez)
+        window.fruesRefreshCartDrawer = function () {
+            return fetch('/frues-cart-drawer-html', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.text(); })
+                .then(function (html) {
+                    var oldDrawer = document.getElementById('fruesCartDrawer');
+                    var wasOpen = oldDrawer && oldDrawer.classList.contains('open');
+                    // Yeni drawer HTML'i parse et
+                    var tmp = document.createElement('div');
+                    tmp.innerHTML = html;
+                    var newDrawer = tmp.querySelector('#fruesCartDrawer');
+                    if (!newDrawer) return;
+                    if (oldDrawer) oldDrawer.replaceWith(newDrawer);
+                    else document.body.appendChild(newDrawer);
+                    if (wasOpen) {
+                        newDrawer.classList.add('open');
+                        newDrawer.setAttribute('aria-hidden', 'false');
+                        document.body.classList.add('frues-cart-drawer-open');
+                    }
+                    // Bag iconu badge güncelle — yoksa oluştur, varsa update, sepet boşsa kaldır
+                    var totalQty = Array.from(newDrawer.querySelectorAll('.frues-cart-qty-val'))
+                        .reduce(function(s, e) { return s + (parseInt(e.textContent, 10) || 0); }, 0);
+                    // Üst header sepet badge
+                    var bagBtn = document.querySelector('.frues-icon-btn[aria-label="Cart"]');
+                    if (bagBtn) {
+                        var badge = bagBtn.querySelector('.frues-bag-badge');
+                        if (totalQty === 0) {
+                            if (badge) badge.remove();
+                        } else {
+                            if (!badge) {
+                                badge = document.createElement('span');
+                                badge.className = 'frues-bag-badge';
+                                bagBtn.appendChild(badge);
+                            }
+                            badge.textContent = String(totalQty);
+                        }
+                    }
+                    // Mobil alt bottombar Sepet badge
+                    var mobBtn = document.querySelector('.frues-mobile-bottombar-btn[aria-label="Sepet"]');
+                    if (mobBtn) {
+                        var mobBadge = mobBtn.querySelector('.frues-mobile-bottombar-badge');
+                        if (totalQty === 0) {
+                            if (mobBadge) mobBadge.remove();
+                        } else {
+                            if (!mobBadge) {
+                                mobBadge = document.createElement('span');
+                                mobBadge.className = 'frues-mobile-bottombar-badge';
+                                mobBtn.appendChild(mobBadge);
+                            }
+                            mobBadge.textContent = String(totalQty);
+                        }
+                    }
+                });
+        };
+        window.fruesUpdateCartQty = function (productId, delta) {
+            var url = (delta > 0)
+                ? '/basketadd?productId=' + productId + '&quantity=1'
+                : '/basketazalt?productId=' + productId + '&quantity=1';
+            fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { return window.fruesRefreshCartDrawer(); })
+                .catch(function () { });
+        };
+        window.fruesRemoveCartItem = function (productId) {
+            fetch('/basketdelete?productId=' + productId, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { return window.fruesRefreshCartDrawer(); })
+                .catch(function () { });
+        };
+        // Kupon uygula — backend POST /coupon/apply, sonra drawer refresh
+        window.fruesApplyCoupon = function () {
+            var i = document.getElementById('fruesCouponInput');
+            var msg = document.getElementById('fruesCouponMsg');
+            if (!i) return;
+            var code = (i.value || '').trim();
+            if (!code) { if (msg) { msg.textContent = 'Lütfen kupon kodu girin.'; msg.style.color = '#dc2626'; msg.style.display = ''; } return; }
+            var form = new FormData();
+            form.append('code', code);
+            fetch('/coupon/apply', { method: 'POST', body: form, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer();
+                    } else {
+                        if (msg) { msg.textContent = data.message || 'Kupon geçersiz.'; msg.style.color = '#dc2626'; msg.style.display = ''; }
+                    }
+                })
+                .catch(function () { if (msg) { msg.textContent = 'Bağlantı hatası.'; msg.style.display = ''; } });
+        };
+        // Kupon kaldır — backend POST /coupon/remove, drawer refresh
+        window.fruesRemoveCoupon = function () {
+            fetch('/coupon/remove', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer(); });
+        };
+        // Cart tools accordion (Sipariş Notu / Kupon / Kargo) — global, AJAX refresh sonrası bozulmaz
+        window.fruesCartTools = {
+            toggle: function (key) {
+                var root = document.getElementById('fruesCartDrawer');
+                if (!root) return;
+                var panels = root.querySelectorAll('.frues-cart-tool-panel');
+                var buttons = root.querySelectorAll('.frues-cart-tool-btn');
+                var target = root.querySelector('.frues-cart-tool-panel[data-tool-panel="' + key + '"]');
+                if (!target) return;
+                var willOpen = !target.classList.contains('open');
+                panels.forEach(function (p) { p.classList.remove('open'); });
+                buttons.forEach(function (b) { b.classList.remove('active'); });
+                if (willOpen) {
+                    target.classList.add('open');
+                    var btn = root.querySelector('.frues-cart-tool-btn[data-tool="' + key + '"]');
+                    if (btn) btn.classList.add('active');
+                }
+            }
+        };
+        // Cross-sell carousel < > navigation — track'i smooth scroll yapar
+        window.fruesCrossellScroll = function (dir) {
+            var track = document.getElementById('fruesCrossellTrack');
+            if (!track) return;
+            var step = track.clientWidth * 0.8;
+            track.scrollBy({ left: dir * step, behavior: 'smooth' });
+        };
+    </script>
+</head>
+<body class="frues-site frues-active" data-theme="@theme" data-tooltip-style="@tooltipStyle">
+    @* Admin'den yönetilen duyuru bandı — Frues temasında hiç render edilmiyordu
+       (yalnızca legacy temaların _DynamicHomeBlocks zincirinde vardı). *@
+    @await Component.InvokeAsync("AnnouncementBar", new { displayLocation = 0 })
+    @await Component.InvokeAsync("FruesHeader", new { variant = variant })
+
+    <main class="frues-main">
+        @RenderBody()
+    </main>
+
+    @await Component.InvokeAsync("FruesFooter", new { variant = variant })
+
+    @* Sağdan slide-in cart drawer (Settings.CartBehavior=Drawer ise bag icon onclick ile açılır) *@
+    @await Component.InvokeAsync("FruesCartDrawer")
+
+    @* Quickview modal — boş çerçeve, JS AJAX ile içeriği doldurur *@
+    <div class="frues-quickview-modal" id="fruesQuickviewModal" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="frues-quickview-overlay" onclick="window.fruesQuickViewClose && window.fruesQuickViewClose()"></div>
+        <div class="frues-quickview-panel">
+            <button type="button" class="frues-quickview-close" aria-label="Kapat" onclick="window.fruesQuickViewClose && window.fruesQuickViewClose()"><i class="fa-solid fa-xmark"></i></button>
+            <div class="frues-quickview-img"><img src="" alt="" id="fruesQvImg" /></div>
+            <div class="frues-quickview-body">
+                <h2 class="frues-quickview-title" id="fruesQvTitle"></h2>
+                <div class="frues-quickview-rating-row" id="fruesQvRatingRow">
+                    <span class="frues-quickview-stars" id="fruesQvStars">★★★★★</span>
+                    <span class="frues-quickview-rating-text" id="fruesQvRatingText">Henüz yorum yok</span>
+                </div>
+                <div class="frues-quickview-price-row">
+                    <span class="frues-quickview-price" id="fruesQvPrice"></span>
+                    <span class="frues-quickview-old-price" id="fruesQvOldPrice" style="display:none;"></span>
+                    <span class="frues-quickview-save-badge" id="fruesQvSaveBadge" style="display:none;"></span>
+                </div>
+                <p class="frues-quickview-desc" id="fruesQvDesc"></p>
+                <div class="frues-quickview-qty-row">
+                    <div class="frues-quickview-qty">
+                        <button type="button" onclick="window.fruesQvQty(-1)">−</button>
+                        <span id="fruesQvQty">1</span>
+                        <button type="button" onclick="window.fruesQvQty(1)">+</button>
+                    </div>
+                    <button type="button" class="frues-quickview-add" onclick="window.fruesQvAdd()">SEPETE EKLE</button>
+                </div>
+                <a id="fruesQvDetail" class="frues-quickview-buy">ÜRÜN DETAYINA GİT</a>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var modal = document.getElementById('fruesQuickviewModal');
+        if (!modal) return;
+        var currentId = null;
+        window.fruesQuickView = function (id) {
+            currentId = id;
+            fetch('/quickview/' + id).then(function (r) { return r.json(); }).then(function (d) {
+                if (!d.success) return;
+                document.getElementById('fruesQvImg').src = d.image || '/Content/assets-frontend/images/image-not-available.png';
+                document.getElementById('fruesQvImg').alt = d.name;
+                document.getElementById('fruesQvTitle').textContent = d.name;
+                document.getElementById('fruesQvPrice').textContent = (d.price || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
+                var oldEl = document.getElementById('fruesQvOldPrice');
+                var saveEl = document.getElementById('fruesQvSaveBadge');
+                if (d.hasDiscount) {
+                    oldEl.textContent = (d.oldPrice || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
+                    oldEl.style.display = '';
+                    saveEl.textContent = '%' + d.discountPct + ' İNDİRİM';
+                    saveEl.style.display = '';
+                } else { oldEl.style.display = 'none'; saveEl.style.display = 'none'; }
+                var desc = (d.description || '').replace(/<[^>]+>/g, '');
+                document.getElementById('fruesQvDesc').textContent = desc.length > 280 ? desc.slice(0, 280) + '…' : desc;
+                document.getElementById('fruesQvDetail').href = d.detailUrl;
+                document.getElementById('fruesQvQty').textContent = '1';
+                // Yıldız rating
+                var starsEl = document.getElementById('fruesQvStars');
+                var rTextEl = document.getElementById('fruesQvRatingText');
+                if (d.reviewCount > 0) {
+                    var avg = Math.round((d.avgRating || 0) * 10) / 10;
+                    var full = Math.floor(avg);
+                    var half = (avg - full) >= 0.5;
+                    var stars = '';
+                    for (var i = 0; i < 5; i++) {
+                        if (i < full) stars += '<i class="fa-solid fa-star"></i>';
+                        else if (i === full && half) stars += '<i class="fa-solid fa-star-half-stroke"></i>';
+                        else stars += '<i class="fa-regular fa-star"></i>';
+                    }
+                    starsEl.innerHTML = stars;
+                    rTextEl.textContent = avg.toFixed(1) + ' / 5 (' + d.reviewCount + ' yorum)';
+                } else {
+                    starsEl.innerHTML = '<i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i>';
+                    rTextEl.textContent = 'Henüz yorum yok';
+                }
+                modal.classList.add('open');
+                modal.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            });
+        };
+        window.fruesQuickViewClose = function () {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        };
+        window.fruesQvQty = function (d) {
+            var el = document.getElementById('fruesQvQty');
+            var n = Math.max(1, (parseInt(el.textContent, 10) || 1) + d);
+            el.textContent = n;
+        };
+        window.fruesQvAdd = function () {
+            if (!currentId) return;
+            var qty = parseInt(document.getElementById('fruesQvQty').textContent, 10) || 1;
+            var fd = new FormData();
+            fd.append('productId', currentId);
+            fd.append('quantity', qty);
+            fetch('/basketadd', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.isSuccess === false) {
+                        if (window.fruesToast) window.fruesToast(res.message || 'Sepete eklenemedi', true);
+                        return;
+                    }
+                    window.fruesQuickViewClose();
+                    if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer();
+                    if (window.fruesUpdateBagBadge) window.fruesUpdateBagBadge(qty);
+                    if (window.fruesToast) window.fruesToast('Ürün sepetinize eklendi');
+                })
+                .catch(function () { if (window.fruesToast) window.fruesToast('Eklenirken hata oluştu', true); });
+        };
+        window.fruesQuickAddToCart = function (id) {
+            var fd = new FormData();
+            fd.append('productId', id);
+            fd.append('quantity', 1);
+            fetch('/basketadd', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.isSuccess === false) {
+                        if (window.fruesToast) window.fruesToast(res.message || 'Sepete eklenemedi', true);
+                        return;
+                    }
+                    if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer();
+                    if (window.fruesUpdateBagBadge) window.fruesUpdateBagBadge(1);
+                    if (window.fruesToast) window.fruesToast('Ürün sepetinize eklendi');
+                })
+                .catch(function () { if (window.fruesToast) window.fruesToast('Eklenirken hata oluştu', true); });
+        };
+        // Favorilere ekle/çıkar — POST /wishlist/toggle, response'a göre kalbi doldur/boşalt
+        window.fruesToggleFavorite = function (productId, btn) {
+            if (!productId) return;
+            var fd = new FormData();
+            fd.append('productId', productId);
+            fetch('/wishlist/toggle', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.requireLogin) {
+                        if (window.fruesToast) window.fruesToast('Giriş yapmalısın', true);
+                        setTimeout(function () { window.location.href = '/login'; }, 1200);
+                        return;
+                    }
+                    if (!res || !res.success) {
+                        if (window.fruesToast) window.fruesToast('Hata oluştu', true);
+                        return;
+                    }
+                    var added = res.added;
+                    // Tıklanan butonu ve aynı productId'li diğer butonları senkron et
+                    document.querySelectorAll('.frues-card-fav[data-product-id="' + productId + '"]').forEach(function (b) {
+                        b.classList.toggle('is-fav', added);
+                        var i = b.querySelector('i');
+                        if (i) { i.className = added ? 'fa-solid fa-heart' : 'fa-regular fa-heart'; }
+                        b.setAttribute('data-tip', added ? 'Favorilerden Çıkar' : 'Favorilere Ekle');
+                    });
+                    if (window.fruesToast) window.fruesToast(added ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı');
+                })
+                .catch(function () { if (window.fruesToast) window.fruesToast('Bağlantı hatası', true); });
+        };
+        // Sayfa yüklenince mevcut favori durumlarını /wishlist/check ile senkron et
+        window.fruesSyncFavorites = function () {
+            var btns = document.querySelectorAll('.frues-card-fav[data-product-id]');
+            var ids = {};
+            btns.forEach(function (b) { ids[b.dataset.productId] = true; });
+            Object.keys(ids).forEach(function (id) {
+                fetch('/wishlist/check?productId=' + id)
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (d && d.isFavorite) {
+                            document.querySelectorAll('.frues-card-fav[data-product-id="' + id + '"]').forEach(function (b) {
+                                b.classList.add('is-fav');
+                                var i = b.querySelector('i'); if (i) i.className = 'fa-solid fa-heart';
+                                b.setAttribute('data-tip', 'Favorilerden Çıkar');
+                            });
+                        }
+                    }).catch(function () {});
+            });
+        };
+        document.addEventListener('DOMContentLoaded', function () { window.fruesSyncFavorites && window.fruesSyncFavorites(); });
+
+        // Header bag badge'ini lokal olarak artır (AJAX refresh sonrası gerçek değerle eşitlenir)
+        window.fruesUpdateBagBadge = function (delta) {
+            try {
+                // Üst header sepet butonları
+                var btns = document.querySelectorAll('.frues-icons .frues-icon-btn[aria-label="Cart"]');
+                btns.forEach(function (b) {
+                    var badge = b.querySelector('.frues-bag-badge');
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'frues-bag-badge';
+                        badge.textContent = String(Math.max(0, delta));
+                        b.appendChild(badge);
+                    } else {
+                        var newVal = (parseInt(badge.textContent, 10) || 0) + delta;
+                        if (newVal <= 0) badge.remove();
+                        else badge.textContent = String(newVal);
+                    }
+                });
+                // Mobil alt bottombar sepet butonu
+                var mobBtn = document.querySelector('.frues-mobile-bottombar-btn[aria-label="Sepet"]');
+                if (mobBtn) {
+                    var mobBadge = mobBtn.querySelector('.frues-mobile-bottombar-badge');
+                    if (!mobBadge) {
+                        mobBadge = document.createElement('span');
+                        mobBadge.className = 'frues-mobile-bottombar-badge';
+                        mobBadge.textContent = String(Math.max(0, delta));
+                        mobBtn.appendChild(mobBadge);
+                    } else {
+                        var newMobVal = (parseInt(mobBadge.textContent, 10) || 0) + delta;
+                        if (newMobVal <= 0) mobBadge.remove();
+                        else mobBadge.textContent = String(newMobVal);
+                    }
+                }
+            } catch (e) { }
+        };
+        // Frues toast — sağ üstte 3 saniye görünen küçük bildirim
+        window.fruesToast = function (msg, isError) {
+            var existing = document.getElementById('fruesToastEl');
+            if (existing) existing.remove();
+            var el = document.createElement('div');
+            el.id = 'fruesToastEl';
+            el.className = 'frues-toast' + (isError ? ' is-error' : '');
+            el.innerHTML = '<i class="fa-solid ' + (isError ? 'fa-circle-exclamation' : 'fa-circle-check') + '"></i><span>' + msg + '</span>';
+            document.body.appendChild(el);
+            requestAnimationFrame(function () { el.classList.add('show'); });
+            setTimeout(function () {
+                el.classList.remove('show');
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+            }, 2800);
+        };
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('open')) window.fruesQuickViewClose(); });
+    })();
+    </script>
+
+    <!-- Vendor JS — Wishlist/Account/Sepet view'larının inline script bağımlılıkları -->
+    <script src="~/Content/assets-frontend/vendor/jquery/jquery.min.js"></script>
+    <script src="~/Content/assets-frontend/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/Content/assets-frontend/vendor/owl-carousel/owl.carousel.min.js"></script>
+    <script src="~/Content/assets-frontend/vendor/select2/js/select2.min.js"></script>
+    <script src="/js/modern-alert.js"></script>
+    <script src="/js/flag-emoji.js"></script>
+    <script src="/js/color-scheme.js?v=20260831a"></script>
+    <link rel="stylesheet" href="/css/ai-vision.css?v=20260830a" />
+    <script src="/js/ai-vision.js?v=20260830a"></script>
+
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

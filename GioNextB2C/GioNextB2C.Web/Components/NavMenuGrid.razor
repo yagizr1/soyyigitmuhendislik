@@ -1,0 +1,338 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .nm-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+    .nm-grid { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow:hidden; }
+    .nm-thead, .nm-row { display:grid; grid-template-columns:60px 1.4fr 1.6fr 90px 110px 130px; gap:10px; align-items:center; padding:14px 16px; }
+    .nm-thead { background:#f8f9fa; font-weight:600; font-size:.78rem; color:#495057; text-transform:uppercase; letter-spacing:.5px; }
+    .nm-row { border-top:1px solid #f1f3f5; font-size:.92rem; }
+    .nm-row:hover { background:#fafbfc; }
+    .nm-row.child { background:#fbfcfe; }
+    .nm-row.child:hover { background:#f3f6fa; }
+    .nm-label { font-weight:700; color:#1a1d24; display:flex; align-items:center; gap:8px; }
+    .nm-label.child-label { font-weight:500; color:#495057; padding-left:24px; position:relative; }
+    .nm-label.child-label::before { content:'└'; position:absolute; left:6px; top:50%; transform:translateY(-50%); color:#adb5bd; font-size:.95rem; }
+    .nm-url { font-family:'Menlo',monospace; font-size:.8rem; color:#6c757d; background:#f8f9fa; padding:3px 8px; border-radius:4px; display:inline-block; }
+    .nm-order-btns { display:flex; gap:4px; }
+    .nm-order-btn { width:28px; height:28px; border:1px solid #dee2e6; background:#fff; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#495057; }
+    .nm-order-btn:hover { background:#e9ecef; }
+    .nm-order-btn:disabled { opacity:.35; cursor:not-allowed; }
+    .gn-toggle { width:44px; height:24px; background:#ced4da; border-radius:999px; position:relative; cursor:pointer; transition:background .2s ease; border:none; }
+    .gn-toggle.on { background:#28a745; }
+    .gn-toggle::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s ease; }
+    .gn-toggle.on::after { transform:translateX(20px); }
+    .nm-actions { display:flex; gap:6px; }
+    .nm-btn-edit, .nm-btn-del, .nm-btn-sub { width:32px; height:32px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+    .nm-btn-edit { background:#2374ab; }
+    .nm-btn-del { background:#c0392b; }
+    .nm-btn-sub { background:#16a34a; }
+    .nm-btn-del:disabled { background:#ced4da; cursor:not-allowed; }
+    .nm-sys-pill { display:inline-block; padding:2px 8px; background:#fef3c7; color:#92400e; font-size:.68rem; font-weight:700; border-radius:999px; letter-spacing:.5px; }
+    .nm-dlg-bd { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:10000; }
+    .nm-dlg { background:#fff; border-radius:14px; width:520px; max-width:92vw; overflow:hidden; box-shadow:0 24px 48px rgba(0,0,0,.25); }
+    .nm-dlg-head { padding:18px 22px; border-bottom:1px solid #eef0f3; display:flex; align-items:center; justify-content:space-between; }
+    .nm-dlg-head h5 { margin:0; font-size:1.05rem; }
+    .nm-dlg-body { padding:22px; display:grid; gap:14px; }
+    .nm-dlg-foot { padding:14px 22px; background:#f8f9fa; display:flex; justify-content:flex-end; gap:8px; }
+    .nm-field { display:flex; flex-direction:column; gap:6px; }
+    .nm-field label { font-size:.82rem; font-weight:600; color:#495057; }
+    .nm-field input, .nm-field select { padding:9px 12px; border:1px solid #ced4da; border-radius:7px; font-size:.92rem; outline:none; background:#fff; }
+    .nm-field input:focus, .nm-field select:focus { border-color:#2374ab; box-shadow:0 0 0 2px rgba(35,116,171,.18); }
+</style>
+
+<div class="nm-toolbar">
+    <div style="color:#6c757d;font-size:.9rem;">
+        Frontend header menüsünü buradan yönetin. <strong>Yeşil + buton</strong> ile o öğenin altına dropdown öğesi eklersiniz. Aktif kapatılanlar gizlenir. Sıra okları öğenin kendi seviyesinde değiştirir.
+    </div>
+    <button class="btn-add" style="background:#c0392b;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" @onclick="OpenAddTop">
+        <span class="material-icons" style="font-size:18px;">add</span> Yeni Üst Menü
+    </button>
+</div>
+
+@if (items == null)
+{
+    <div class="nm-grid"><div style="padding:60px 20px;text-align:center;color:#adb5bd;">Yükleniyor...</div></div>
+}
+else if (!items.Any())
+{
+    <div class="nm-grid"><div style="padding:60px 20px;text-align:center;color:#adb5bd;">Menü öğesi yok.</div></div>
+}
+else
+{
+    var tops = items.Where(m => m.ParentId == null).OrderBy(m => m.SortOrder).ToList();
+    <div class="nm-grid">
+        <div class="nm-thead">
+            <div>SIRA</div><div>BAŞLIK</div><div>URL</div><div style="text-align:center;">AKTİF</div><div style="text-align:center;">SIRALA</div><div style="text-align:center;">İŞLEM</div>
+        </div>
+        @for (int i = 0; i < tops.Count; i++)
+        {
+            var idx = i; var m = tops[idx];
+            var children = items.Where(c => c.ParentId == m.NavMenuItemId).OrderBy(c => c.SortOrder).ToList();
+            <div class="nm-row">
+                <div style="color:#6c757d;font-weight:600;">@m.SortOrder</div>
+                <div class="nm-label">
+                    @m.Label
+                    @if (m.IsSystem) { <span class="nm-sys-pill">SİSTEM</span> }
+                </div>
+                <div><span class="nm-url">@m.Url</span></div>
+                <div style="text-align:center;">
+                    <button class="gn-toggle @(m.IsVisible ? "on" : "")" @onclick="() => ToggleVisible(m)" title="@(m.IsVisible ? "Pasif yap" : "Aktif yap")"></button>
+                </div>
+                <div class="nm-order-btns" style="justify-content:center;">
+                    <button class="nm-order-btn" @onclick="() => MoveUp(tops, idx)" disabled="@(idx == 0)" title="Yukarı"><span class="material-icons" style="font-size:16px;">arrow_upward</span></button>
+                    <button class="nm-order-btn" @onclick="() => MoveDown(tops, idx)" disabled="@(idx == tops.Count - 1)" title="Aşağı"><span class="material-icons" style="font-size:16px;">arrow_downward</span></button>
+                </div>
+                <div class="nm-actions" style="justify-content:center;">
+                    <button class="nm-btn-sub" title="Alt menü ekle" @onclick="() => OpenAddChild(m)"><span class="material-icons" style="font-size:16px;">subdirectory_arrow_right</span></button>
+                    <button class="nm-btn-edit" title="Düzenle" @onclick="() => OpenEdit(m)"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                    <button class="nm-btn-del" title="@(m.IsSystem ? "Sistem öğesi silinemez (gizleyebilirsin)" : "Sil")" disabled="@m.IsSystem" @onclick="() => Delete(m)"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                </div>
+            </div>
+
+            @for (int j = 0; j < children.Count; j++)
+            {
+                var cj = j; var c = children[cj];
+                <div class="nm-row child">
+                    <div style="color:#adb5bd;font-weight:600;">@c.SortOrder</div>
+                    <div class="nm-label child-label">@c.Label</div>
+                    <div><span class="nm-url">@c.Url</span></div>
+                    <div style="text-align:center;">
+                        <button class="gn-toggle @(c.IsVisible ? "on" : "")" @onclick="() => ToggleVisible(c)" title="@(c.IsVisible ? "Pasif yap" : "Aktif yap")"></button>
+                    </div>
+                    <div class="nm-order-btns" style="justify-content:center;">
+                        <button class="nm-order-btn" @onclick="() => MoveUp(children, cj)" disabled="@(cj == 0)" title="Yukarı"><span class="material-icons" style="font-size:16px;">arrow_upward</span></button>
+                        <button class="nm-order-btn" @onclick="() => MoveDown(children, cj)" disabled="@(cj == children.Count - 1)" title="Aşağı"><span class="material-icons" style="font-size:16px;">arrow_downward</span></button>
+                    </div>
+                    <div class="nm-actions" style="justify-content:center;">
+                        <button class="nm-btn-edit" title="Düzenle" @onclick="() => OpenEdit(c)"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                        <button class="nm-btn-del" title="Sil" @onclick="() => Delete(c)"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="nm-dlg-bd" @onclick="Cancel">
+        <div class="nm-dlg" @onclick:stopPropagation="true">
+            <div class="nm-dlg-head">
+                <h5>@(editing?.NavMenuItemId > 0 ? "Menü Düzenle" : (editing?.ParentId.HasValue == true ? "Yeni Alt Menü" : "Yeni Üst Menü"))</h5>
+                <button class="nm-btn-edit" style="background:transparent;color:#6c757d;width:32px;height:32px;" @onclick="Cancel"><span class="material-icons">close</span></button>
+            </div>
+            <div class="nm-dlg-body">
+                <div class="nm-field">
+                    <label>Başlık</label>
+                    <input @bind="editing.Label" placeholder="Menü başlığı" />
+                </div>
+                <div class="nm-field">
+                    <label>URL (örn: /hakkimizda — dropdown başlığı için # bırakın)</label>
+                    <input @bind="editing.Url" placeholder="/sayfa-yolu veya #" />
+                </div>
+                <div class="nm-field">
+                    <label>Üst Menü (Boş = Üst seviye)</label>
+                    <select @bind="editing.ParentId">
+                        <option value="">(Üst seviye)</option>
+                        @if (items != null)
+                        {
+                            @foreach (var p in items.Where(x => x.ParentId == null && x.NavMenuItemId != editing.NavMenuItemId).OrderBy(x => x.SortOrder))
+                            {
+                                <option value="@p.NavMenuItemId">@p.Label</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <button class="gn-toggle @(editing.IsVisible ? "on" : "")" @onclick="() => editing.IsVisible = !editing.IsVisible"></button>
+                    <span style="font-size:.9rem;color:#495057;">Aktif (Header'da görünsün)</span>
+                </div>
+            </div>
+            <div class="nm-dlg-foot">
+                <button style="padding:8px 16px;border:1px solid #ced4da;background:#fff;border-radius:7px;cursor:pointer;" @onclick="Cancel">İptal</button>
+                <button style="padding:8px 18px;background:#2374ab;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;" @onclick="Save">Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10000;" @onclick="@(() => deleteConfirmOpen = false)">
+        <div style="background:#fff;border-radius:14px;width:460px;max-width:92vw;overflow:hidden;" @onclick:stopPropagation="true">
+            <div style="padding:16px 20px;border-bottom:1px solid #eef0f3;background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="margin:0;display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Menü Silme Onayı</h5>
+            </div>
+            <div style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@deleteTarget.Label</strong> menü öğesini silmek üzeresiniz.</p>
+                @{
+                    var childCount = items?.Count(c => c.ParentId == deleteTarget.NavMenuItemId) ?? 0;
+                }
+                @if (childCount > 0)
+                {
+                    <div style="background:#fef9c3;border-left:3px solid #facc15;padding:10px 14px;border-radius:6px;color:#713f12;font-size:.85rem;margin-bottom:10px;">@childCount adet alt menüsü de silinecek.</div>
+                }
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">Bu işlem geri alınamaz.</div>
+            </div>
+            <div style="padding:14px 22px;background:#f8f9fa;display:flex;justify-content:flex-end;gap:8px;">
+                <button style="padding:8px 16px;border:1px solid #ced4da;background:#fff;border-radius:7px;cursor:pointer;" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button style="padding:8px 18px;background:#dc2626;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;" @onclick="ConfirmDelete"><span class="material-icons" style="font-size:18px;vertical-align:-4px;">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<NavMenuItem> items;
+    private NavMenuItem editing;
+    private bool dialogOpen = false;
+    private NavMenuItem deleteTarget;
+    private bool deleteConfirmOpen = false;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            items = await Db.NavMenuItem.AsNoTracking().OrderBy(m => m.SortOrder).ThenBy(m => m.NavMenuItemId).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Yükleme hatası", inner.Message);
+            items = new List<NavMenuItem>();
+        }
+        StateHasChanged();
+    }
+
+    private void OpenAddTop()
+    {
+        var nextOrder = (items?.Where(x => x.ParentId == null).Count() ?? 0) + 1;
+        editing = new NavMenuItem { Label = "", Url = "/", IsVisible = true, IsSystem = false, SortOrder = nextOrder, ParentId = null };
+        dialogOpen = true;
+    }
+
+    private void OpenAddChild(NavMenuItem parent)
+    {
+        var nextOrder = (items?.Where(x => x.ParentId == parent.NavMenuItemId).Count() ?? 0) + 1;
+        editing = new NavMenuItem { Label = "", Url = "/", IsVisible = true, IsSystem = false, SortOrder = nextOrder, ParentId = parent.NavMenuItemId };
+        dialogOpen = true;
+    }
+
+    private void OpenEdit(NavMenuItem m)
+    {
+        editing = new NavMenuItem
+        {
+            NavMenuItemId = m.NavMenuItemId,
+            Label = m.Label, Url = m.Url, IsVisible = m.IsVisible, IsSystem = m.IsSystem,
+            SortOrder = m.SortOrder, ParentId = m.ParentId
+        };
+        dialogOpen = true;
+    }
+
+    private void Cancel() { dialogOpen = false; editing = null; }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.Label) || string.IsNullOrWhiteSpace(editing.Url))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Başlık ve URL zorunlu.");
+            return;
+        }
+        try
+        {
+            if (editing.NavMenuItemId == 0)
+            {
+                var add = new NavMenuItem
+                {
+                    Label = editing.Label, Url = editing.Url, IsVisible = editing.IsVisible,
+                    IsSystem = false, SortOrder = editing.SortOrder, ParentId = editing.ParentId
+                };
+                Db.NavMenuItem.Add(add);
+            }
+            else
+            {
+                var entity = await Db.NavMenuItem.FindAsync(editing.NavMenuItemId);
+                if (entity != null)
+                {
+                    entity.Label = editing.Label; entity.Url = editing.Url;
+                    entity.IsVisible = editing.IsVisible;
+                    entity.ParentId = editing.ParentId;
+                }
+            }
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", editing.Label);
+            dialogOpen = false; editing = null;
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private async Task ToggleVisible(NavMenuItem m)
+    {
+        try
+        {
+            var entity = await Db.NavMenuItem.FindAsync(m.NavMenuItemId);
+            if (entity == null) return;
+            entity.IsVisible = !entity.IsVisible;
+            await Db.SaveChangesAsync();
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private async Task MoveUp(List<NavMenuItem> list, int idx)
+    {
+        if (idx <= 0) return;
+        await Swap(list[idx], list[idx - 1]);
+    }
+    private async Task MoveDown(List<NavMenuItem> list, int idx)
+    {
+        if (idx >= list.Count - 1) return;
+        await Swap(list[idx], list[idx + 1]);
+    }
+    private async Task Swap(NavMenuItem a, NavMenuItem b)
+    {
+        try
+        {
+            var ea = await Db.NavMenuItem.FindAsync(a.NavMenuItemId);
+            var eb = await Db.NavMenuItem.FindAsync(b.NavMenuItemId);
+            if (ea == null || eb == null) return;
+            var tmp = ea.SortOrder; ea.SortOrder = eb.SortOrder; eb.SortOrder = tmp;
+            await Db.SaveChangesAsync();
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private void Delete(NavMenuItem m)
+    {
+        if (m.IsSystem) { NotificationService.Notify(NotificationSeverity.Warning, "Engellendi", "Sistem öğesi silinemez. Pasif yapabilirsin."); return; }
+        deleteTarget = m;
+        deleteConfirmOpen = true;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        var m = deleteTarget; deleteConfirmOpen = false; if (m == null) return;
+        try
+        {
+            // Alt menüleri de sil
+            var children = await Db.NavMenuItem.Where(c => c.ParentId == m.NavMenuItemId).ToListAsync();
+            if (children.Any()) Db.NavMenuItem.RemoveRange(children);
+            var entity = await Db.NavMenuItem.FindAsync(m.NavMenuItemId);
+            if (entity != null) Db.NavMenuItem.Remove(entity);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", m.Label);
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+}

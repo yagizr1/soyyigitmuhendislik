@@ -1,0 +1,397 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Routing
+
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject SiteSettingsService SettingsSvc
+
+@if (!_isLoggedIn)
+{
+    @Body
+}
+else
+{
+<RadzenLayout>
+    <!-- SIDEBAR -->
+    <RadzenSidebar @bind-Expanded="@_sidebarExpanded" Style="overflow-y: auto; overflow-x: hidden;">
+        <div class="sidebar-brand" style="display:flex; flex-direction:column; align-items:center; padding: 20px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); text-align:center;">
+            @if (!string.IsNullOrEmpty(_logoUrl))
+            {
+                <RadzenImage Path="@_logoUrl" Style="@(_sidebarExpanded ? "width:140px;height:auto;margin-bottom:10px;" : "width:36px;height:36px;border-radius:8px;")" AlternateText="Logo" />
+            }
+            else
+            {
+                <RadzenImage Path="images/logo.png" Style="width:36px;height:36px;border-radius:8px;margin-bottom:10px;" AlternateText="GioWeb" />
+            }
+        </div>
+
+        @* ── Menü modu çubuğu: Varsayılan / Akordiyon / Ağaç ── *@
+        @if (_sidebarExpanded)
+        {
+            <div class="gn-modebar">
+                <div class="gn-mode-group">
+                    <button type="button" class="@(_menuMode == "default" ? "active" : "")" title="Varsayılan menü" @onclick='() => SetMenuModeAsync("default")'><RadzenIcon Icon="view_headline" /></button>
+                    <button type="button" class="@(_menuMode == "accordion" ? "active" : "")" title="Akordiyon menü" @onclick='() => SetMenuModeAsync("accordion")'><RadzenIcon Icon="splitscreen" /></button>
+                    <button type="button" class="@(_menuMode == "tree" ? "active" : "")" title="Ağaç menü" @onclick='() => SetMenuModeAsync("tree")'><RadzenIcon Icon="account_tree" /></button>
+                </div>
+                <button type="button" class="gn-collapse-all @(_menuMode == "default" ? "disabled" : "")" title="Tümünü daralt / genişlet" @onclick="ToggleAllSectionsAsync">
+                    <RadzenIcon Icon="@(AllSectionsOpen ? "unfold_less" : "unfold_more")" />
+                </button>
+            </div>
+        }
+
+        <nav class="gn-nav @(_sidebarExpanded ? "gn-expanded" : "gn-collapsed")" data-mode="@_menuMode">
+            <a href="admin" class="gn-nav-loose @(IsActive("admin") ? "active" : "")">
+                <RadzenIcon Icon="dashboard" /><span class="gn-nav-text">@L["Dashboard"]</span>
+            </a>
+            @foreach (var sec in _navSections)
+            {
+                var open = _openSections.Contains(sec.Key);
+                <div class="gn-nav-section @(open ? "open" : "closed")">
+                    <button type="button" class="gn-nav-group" @onclick="() => ToggleSectionAsync(sec.Key)">
+                        <span class="gn-nav-text">@L[sec.TitleKey]</span>
+                        <span class="gn-chevron"><RadzenIcon Icon="expand_more" /></span>
+                    </button>
+                    <div class="gn-nav-body">
+                        @foreach (var it in sec.Items)
+                        {
+                            <a href="@it.Path" class="@(IsActive(it.Path) ? "active" : "")">
+                                <RadzenIcon Icon="@it.Icon" /><span class="gn-nav-text">@L[it.LabelKey]</span>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </nav>
+    </RadzenSidebar>
+
+
+
+    <!-- HEADER -->
+    <RadzenHeader>
+        <div class="header-content">
+            <RadzenButton Icon="menu" Click="@(() => _sidebarExpanded = !_sidebarExpanded)"
+                          ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="me-3" />
+            
+            <div class="header-right">
+                <!-- Language Selector -->
+                <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
+                                TextProperty="Name" ValueProperty="Code"
+                                Value="@L.CurrentLanguage" Change="@OnLanguageChanged"
+                                Style="width:140px;" />
+                
+                <span class="user-name">@(_currentUser?.FullName == "Sistem Yöneticisi" ? L["SystemAdministrator"] : _currentUser?.FullName)</span>
+                
+                <RadzenButton Text="@L["Logout"]" Icon="logout" Click="@OnLogout"
+                              ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" />
+            </div>
+        </div>
+    </RadzenHeader>
+
+    <!-- BODY -->
+    <RadzenBody>
+        <div class="main-content">
+            @Body
+        </div>
+    </RadzenBody>
+</RadzenLayout>
+}
+
+<RadzenDialog />
+<RadzenNotification />
+<RadzenTooltip />
+<RadzenContextMenu />
+
+<style>
+    /* Global fixes for responsive Radzen UI (Prevents overflow across all Admin panels) */
+    .rz-textbox, .rz-textarea, .rz-password, .rz-numeric, .rz-dropdown, .rz-html-editor {
+        box-sizing: border-box !important;
+        max-width: 100% !important;
+    }
+    .rz-tabview-panels { 
+        overflow-x: hidden !important; 
+    }
+    .rz-tabview-nav {
+        flex-wrap: wrap !important;
+        gap: 5px;
+    }
+
+    /* ── Admin sol menü: Varsayılan / Akordiyon / Ağaç modları (koyu sidebar) ── */
+    .gn-modebar { display:flex; align-items:center; gap:6px; padding:8px 12px; border-bottom:1px solid rgba(255,255,255,.08); }
+    .gn-mode-group { display:flex; gap:2px; background:rgba(255,255,255,.06); border-radius:6px; padding:2px; flex:1; }
+    .gn-mode-group button { flex:1; background:transparent; border:none; color:rgba(255,255,255,.6); cursor:pointer; padding:5px 0; border-radius:4px; display:flex; align-items:center; justify-content:center; transition:background .15s,color .15s; }
+    .gn-mode-group button:hover { color:#fff; }
+    .gn-mode-group button.active { background:#c41e1e; color:#fff; }
+    .gn-collapse-all { background:rgba(255,255,255,.06); border:none; color:rgba(255,255,255,.6); cursor:pointer; width:30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:background .15s,color .15s,opacity .15s; }
+    .gn-collapse-all:hover { color:#fff; background:rgba(255,255,255,.12); }
+    .gn-collapse-all.disabled { opacity:.3; cursor:not-allowed; pointer-events:none; }
+    .gn-modebar button i { font-size:18px; }
+
+    .gn-nav { padding:8px 0; }
+    .gn-nav a { display:flex; align-items:center; gap:12px; padding:10px 20px; color:rgba(255,255,255,.82); text-decoration:none; font-size:.9rem; font-weight:500; transition:background .15s,color .15s; }
+    .gn-nav a:hover { background:rgba(255,255,255,.07); color:#fff; }
+    .gn-nav a.active { background:#c41e1e; color:#fff; }
+    .gn-nav a i { font-size:20px; }
+    .gn-nav-group { display:flex; align-items:center; justify-content:space-between; width:100%; background:transparent; border:none; text-align:left; font-family:inherit; cursor:default; color:rgba(255,255,255,.5); font-size:.7rem; font-weight:700; letter-spacing:1px; padding:14px 20px 6px; text-transform:uppercase; }
+    .gn-nav[data-mode="accordion"] .gn-nav-group, .gn-nav[data-mode="tree"] .gn-nav-group { cursor:pointer; }
+    .gn-nav[data-mode="accordion"] .gn-nav-group:hover, .gn-nav[data-mode="tree"] .gn-nav-group:hover { color:rgba(255,255,255,.9); }
+    .gn-chevron { display:inline-flex; transition:transform .2s ease; opacity:.6; }
+    .gn-chevron i { font-size:18px; }
+    .gn-nav[data-mode="default"] .gn-chevron { display:none; }
+    .gn-nav-section.closed .gn-chevron { transform:rotate(-90deg); }
+    .gn-nav-body { display:block; }
+    .gn-nav-section.closed .gn-nav-body { display:none; }
+    .gn-nav[data-mode="tree"] .gn-nav-body { margin-left:24px; border-left:1px solid rgba(255,255,255,.15); }
+    .gn-nav[data-mode="tree"] .gn-nav-body a { padding-left:16px; }
+
+    /* Kenar çubuğu daraltılmış (ikon modu) */
+    .gn-nav.gn-collapsed .gn-nav-text, .gn-nav.gn-collapsed .gn-nav-group { display:none; }
+    .gn-nav.gn-collapsed .gn-nav-body { display:block !important; }
+    .gn-nav.gn-collapsed a { justify-content:center; padding:10px 0; }
+</style>
+
+@code {
+    private bool _sidebarExpanded = true;
+    private bool _isLoggedIn;
+    private AppUser? _currentUser;
+    private string? _logoUrl;
+    private string? _companyName;
+
+    // ── Sol menü modu (Varsayılan / Akordiyon / Ağaç) ──
+    private record NavItem(string Path, string LabelKey, string Icon);
+    private record NavSection(string Key, string TitleKey, NavItem[] Items);
+
+    private static readonly NavSection[] _navSections =
+    {
+        new("catalog", "NavSecCatalog", new NavItem[]
+        {
+            new("admin/products", "Products", "inventory_2"),
+            new("admin/product-import", "ProductImport", "cloud_download"),
+            new("admin/color-swatches", "ColorSwatches", "color_lens"),
+            new("admin/categories", "Categories", "category"),
+            new("admin/brands", "Brands", "label"),
+            new("admin/collections", "Collections", "palette"),
+        }),
+        new("projects", "NavSecProjects", new NavItem[]
+        {
+            new("admin/projects", "Projects", "work"),
+            new("admin/project-sectors", "ProjectSectors", "architecture"),
+            new("admin/references", "References", "business"),
+        }),
+        new("content", "NavSecContent", new NavItem[]
+        {
+            new("admin/blog", "Blog", "article"),
+            new("admin/sliders", "Sliders", "slideshow"),
+            new("admin/pages", "Pages", "description"),
+            new("admin/about", "About", "info"),
+            new("admin/duyurular", "Announcements", "campaign"),
+        }),
+        new("comm", "NavSecComm", new NavItem[]
+        {
+            new("admin/support", "LiveSupport", "chat"),
+            new("admin/messages", "Messages", "mail"),
+            new("admin/quotes", "QuoteRequests", "request_quote"),
+        }),
+        new("system", "NavSecSystem", new NavItem[]
+        {
+            new("admin/ai-chat", "AIAssistant", "smart_toy"),
+            new("admin/themes", "ThemeManagement", "palette"),
+            new("admin/settings", "Settings", "settings"),
+        }),
+    };
+
+    private string _menuMode = "default";
+    private HashSet<string> _openSections = new(_navSections.Select(s => s.Key));
+
+    private bool AllSectionsOpen => _navSections.All(s => _openSections.Contains(s.Key));
+
+    private string CurPath()
+        => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
+
+    private bool IsActive(string path)
+    {
+        var cur = CurPath();
+        if (path == "admin")
+            return cur is "" or "admin" or "admin/dashboard" or "admin/index";
+        path = path.ToLowerInvariant();
+        return cur == path || cur.StartsWith(path + "/");
+    }
+
+    private string? ActiveSectionKey()
+        => _navSections.FirstOrDefault(s => s.Items.Any(i => IsActive(i.Path)))?.Key;
+
+    private void ApplyModeOpenState()
+    {
+        if (_menuMode == "default")
+        {
+            _openSections = new HashSet<string>(_navSections.Select(s => s.Key));
+        }
+        else if (_menuMode == "accordion")
+        {
+            var keep = ActiveSectionKey() ?? _openSections.FirstOrDefault() ?? _navSections[0].Key;
+            _openSections = new HashSet<string> { keep };
+        }
+        // tree: mevcut açık küme korunur
+    }
+
+    private async Task SetMenuModeAsync(string mode)
+    {
+        _menuMode = mode;
+        ApplyModeOpenState();
+        await PersistMenuStateAsync();
+    }
+
+    private async Task ToggleSectionAsync(string key)
+    {
+        if (_menuMode == "default") return;
+        if (_menuMode == "accordion")
+        {
+            if (_openSections.Contains(key)) _openSections.Clear();
+            else { _openSections.Clear(); _openSections.Add(key); }
+        }
+        else
+        {
+            if (!_openSections.Remove(key)) _openSections.Add(key);
+        }
+        await PersistMenuStateAsync();
+    }
+
+    private async Task ToggleAllSectionsAsync()
+    {
+        if (_menuMode == "default") return;
+        if (AllSectionsOpen) _openSections.Clear();
+        else if (_menuMode == "accordion") _openSections = new HashSet<string> { _navSections[0].Key };
+        else _openSections = new HashSet<string>(_navSections.Select(s => s.Key));
+        await PersistMenuStateAsync();
+    }
+
+    private async Task PersistMenuStateAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", "gioweb_admin_menuMode", _menuMode);
+            await JS.InvokeVoidAsync("localStorage.setItem", "gioweb_admin_navOpen", string.Join(",", _openSections));
+        }
+        catch { }
+    }
+
+    private async Task RestoreMenuStateAsync()
+    {
+        try
+        {
+            var mode = await JS.InvokeAsync<string?>("localStorage.getItem", "gioweb_admin_menuMode");
+            var open = await JS.InvokeAsync<string?>("localStorage.getItem", "gioweb_admin_navOpen");
+            if (mode is "default" or "accordion" or "tree") _menuMode = mode;
+            if (_menuMode == "tree" && open != null)
+            {
+                _openSections = new HashSet<string>(
+                    open.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Where(k => _navSections.Any(s => s.Key == k)));
+            }
+            ApplyModeOpenState();
+        }
+        catch { }
+    }
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (_menuMode == "accordion")
+        {
+            var act = ActiveSectionKey();
+            if (act != null && !_openSections.Contains(act))
+                _openSections = new HashSet<string> { act };
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await L.LoadDefaultAsync();
+            await L.RestoreFromBrowserAsync(JS);
+            await RestoreMenuStateAsync();
+            
+            _logoUrl = await SettingsSvc.GetSettingAsync("site_logo");
+            _companyName = await SettingsSvc.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
+            
+            // Check login state from session storage
+            try
+            {
+                var userId = await JS.InvokeAsync<string?>("sessionStorage.getItem", "gioweb_user_id");
+                var userName = await JS.InvokeAsync<string?>("sessionStorage.getItem", "gioweb_user_name");
+                var fullName = await JS.InvokeAsync<string?>("sessionStorage.getItem", "gioweb_full_name");
+
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    _currentUser = new AppUser
+                    {
+                        Id = int.Parse(userId),
+                        Username = userName ?? "",
+                        FullName = fullName ?? ""
+                    };
+                    _isLoggedIn = true;
+                }
+                else
+                {
+                    // Redirect to login only if accessing an admin page
+                    var uri = Nav.ToBaseRelativePath(Nav.Uri).ToLower();
+                    if (uri.StartsWith("admin") && uri != "login")
+                    {
+                        Nav.NavigateTo("/login");
+                    }
+                }
+            }
+            catch
+            {
+                Nav.NavigateTo("/login");
+            }
+
+            StateHasChanged();
+        }
+    }
+
+    public void SetUser(AppUser user)
+    {
+        _currentUser = user;
+        _isLoggedIn = true;
+        StateHasChanged();
+    }
+
+    private async Task OnLanguageChanged(object value)
+    {
+        if (value is string langCode)
+        {
+            await L.SetLanguageAsync(langCode);
+            await L.PersistToBrowserAsync(JS);
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnLogout()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("sessionStorage.removeItem", "gioweb_user_id");
+            await JS.InvokeVoidAsync("sessionStorage.removeItem", "gioweb_user_name");
+            await JS.InvokeVoidAsync("sessionStorage.removeItem", "gioweb_full_name");
+        }
+        catch { }
+
+        _isLoggedIn = false;
+        _currentUser = null;
+        Nav.NavigateTo("/login", true);
+    }
+}

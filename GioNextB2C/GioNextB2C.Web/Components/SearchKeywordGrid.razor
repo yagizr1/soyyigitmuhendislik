@@ -1,0 +1,206 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .sk-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    @@media (max-width: 1100px) { .sk-layout { grid-template-columns: 1fr; } }
+
+    .sk-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .sk-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .sk-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .sk-search { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; font-size: .9rem; min-width: 220px; }
+    .sk-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .sk-card { background: #fff; border-radius: 12px; padding: 14px 16px; border: 1px solid #f0f0f0; transition: all .2s; display: flex; flex-direction: column; gap: 8px; position: relative; }
+    .sk-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 12px 0 0 12px; background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .sk-card.inactive::before { background: linear-gradient(180deg, #cbd5e1, #94a3b8); }
+    .sk-card.inactive { opacity: .6; }
+    .sk-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.06); }
+    .sk-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .sk-keyword { font-weight: 700; font-size: .95rem; color: #1a1d24; word-break: break-word; padding-left: 6px; }
+    .sk-keyword .material-icons { color: #c0392b; font-size: 1rem; vertical-align: middle; }
+    .sk-pill { padding: 3px 8px; border-radius: 999px; font-size: .68rem; font-weight: 700; }
+    .sk-pill.active { background: #d4edda; color: #155724; }
+    .sk-pill.inactive { background: #f1f5f9; color: #475569; }
+    .sk-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #f4f4f4; font-size: .72rem; color: #94a3b8; }
+    .sk-acts { display: flex; gap: 4px; }
+    .sk-ic { width: 28px; height: 28px; border-radius: 7px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .sk-ic .material-icons { font-size: 13px; }
+    .sk-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .sk-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .sk-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .sk-side { background: linear-gradient(135deg, #1a1d24, #2d3748); color: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,.1); }
+    .sk-side h4 { margin: 0 0 14px; display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+    .sk-side h4 .material-icons { color: #ff9800; }
+    .sk-top { display: flex; flex-direction: column; gap: 6px; }
+    .sk-top-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: rgba(255,255,255,.05); border-radius: 8px; transition: background .15s; }
+    .sk-top-item:hover { background: rgba(255,255,255,.1); }
+    .sk-top-rank { width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .75rem; color: #fff; background: #475569; flex-shrink: 0; }
+    .sk-top-rank.gold { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .sk-top-rank.silver { background: linear-gradient(135deg, #cbd5e1, #94a3b8); }
+    .sk-top-rank.bronze { background: linear-gradient(135deg, #d4a574, #a87e4f); }
+    .sk-top-key { flex: 1; font-weight: 600; font-size: .88rem; word-break: break-word; }
+    .sk-side-empty { padding: 30px 14px; text-align: center; color: rgba(255,255,255,.5); font-size: .85rem; }
+
+    .sk-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="sk-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">search</span> Arama Kelimeleri (@allKeywords.Count)</h3>
+    <div class="sk-toolbar-right">
+        <input type="text" class="sk-search" placeholder="🔍 Kelime ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        <button class="sk-btn-add" @onclick="OnAddKeyword"><span class="material-icons">add</span> Yeni Kelime</button>
+    </div>
+</div>
+
+<div class="sk-layout">
+    <div>
+        @if (filteredKeywords != null && filteredKeywords.Any())
+        {
+            <div class="sk-grid">
+                @foreach (var k in filteredKeywords)
+                {
+                    var cardCls = k.IsActive ? "sk-card" : "sk-card inactive";
+                    <RadzenCard class="@cardCls" Style="padding:14px 16px;">
+                        <div class="sk-card-head">
+                            <div class="sk-keyword"><span class="material-icons">search</span> @k.SearchKeywordKey</div>
+                            <span class="@($"sk-pill {(k.IsActive ? "active" : "inactive")}")">@(k.IsActive ? "Aktif" : "Pasif")</span>
+                        </div>
+                        <div class="sk-foot">
+                            <span>@(k.RecDate.ToString("dd.MM.yyyy"))</span>
+                            <div class="sk-acts">
+                                <button class="sk-ic edit" title="Düzenle" @onclick="@(() => OnEditKeyword(k))"><span class="material-icons">edit</span></button>
+                                <button class="sk-ic sil" title="Sil" @onclick="@(() => OnDeleteKeyword(k))"><span class="material-icons">delete</span></button>
+                            </div>
+                        </div>
+                    </RadzenCard>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="sk-empty">
+                <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">search</span>
+                <h4 style="color:#555;margin:10px 0 6px;">Anahtar kelime yok</h4>
+                <p style="color:#999;margin:0;">Yeni Kelime ile ekle.</p>
+            </div>
+        }
+    </div>
+
+    <aside class="sk-side">
+        <h4><span class="material-icons">local_fire_department</span> En Çok Eklenen</h4>
+        @if (allKeywords.Any())
+        {
+            <div class="sk-top">
+                @{ var rank = 0; }
+                @foreach (var k in allKeywords.Where(k => k.IsActive).OrderByDescending(k => k.RecDate).Take(12))
+                {
+                    rank++;
+                    var rankCls = rank == 1 ? "gold" : rank == 2 ? "silver" : rank == 3 ? "bronze" : "";
+                    <div class="sk-top-item">
+                        <div class="@($"sk-top-rank {rankCls}")">@rank</div>
+                        <div class="sk-top-key">@k.SearchKeywordKey</div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="sk-side-empty">Henüz kelime yok</div>
+        }
+    </aside>
+</div>
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">search</span> @(isNew ? "Yeni Anahtar Kelime" : "Kelime Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Anahtar Kelime *</label><input @bind="editing.SearchKeywordKey" disabled="@(!isNew)" /></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" id="skActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" />
+                    <label for="skActive" style="margin:0;">Aktif</label>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<SearchKeyword> allKeywords = new();
+    IEnumerable<SearchKeyword> filteredKeywords;
+    string searchText = "";
+
+    protected override void OnInitialized() => LoadKeywords();
+
+    void LoadKeywords()
+    {
+        allKeywords = Db.SearchKeyword.OrderByDescending(k => k.RecDate).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredKeywords = allKeywords; }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredKeywords = allKeywords.Where(k => (k.SearchKeywordKey?.ToLowerInvariant().Contains(s) ?? false));
+        }
+    }
+
+    bool dialogOpen = false;
+    bool isNew = true;
+    SearchKeyword editing = new();
+    void OnAddKeyword() { editing = new SearchKeyword { IsActive = true, RecDate = DateTime.Now }; isNew = true; dialogOpen = true; StateHasChanged(); }
+    void OnEditKeyword(SearchKeyword k) { editing = new SearchKeyword { SearchKeywordKey = k.SearchKeywordKey, IsActive = k.IsActive, RecDate = k.RecDate, MRecDate = k.MRecDate }; isNew = false; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.SearchKeywordKey)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Anahtar kelime zorunlu."); return; }
+        try
+        {
+            if (isNew) { editing.RecDate = DateTime.Now; Db.SearchKeyword.Add(editing); }
+            else
+            {
+                var entity = await Db.SearchKeyword.FindAsync(editing.SearchKeywordKey);
+                if (entity != null) { entity.IsActive = editing.IsActive; entity.MRecDate = DateTime.Now; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadKeywords();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Anahtar kelime kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task OnDeleteKeyword(SearchKeyword k)
+    {
+        try
+        {
+            Db.SearchKeyword.Remove(k);
+            await Db.SaveChangesAsync();
+            LoadKeywords();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", "Anahtar kelime silindi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Anahtar kelime silinirken hata oluştu: " + ex.Message); }
+    }
+}

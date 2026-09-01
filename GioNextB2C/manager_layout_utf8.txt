@@ -1,0 +1,363 @@
+﻿@using Microsoft.AspNetCore.Http
+<!doctype html>
+<html lang="tr" dir="ltr">
+<head>
+    <base href="/" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="msapplication-TileColor" content="#0061da">
+    <meta name="theme-color" content="#1643a3">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="MobileOptimized" content="320">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
+
+    <!-- Title -->
+    <title>GioNextB2C Admin</title>
+    <link rel="stylesheet" href="~/Content/assets-backend/fonts/fonts/font-awesome.min.css">
+
+    <!-- Font family -->
+    <link href="https://fonts.googleapis.com/css?family=Lato:300,400,700,900" rel="stylesheet">
+
+    <!-- Sidemenu Css -->
+    <link href="~/Content/assets-backend/plugins/fullside-menu/css/style.css" rel="stylesheet">
+    <link href="~/Content/assets-backend/plugins/fullside-menu/waves.min.css" rel="stylesheet">
+    <link href="~/Content/assets-backend/plugins/select2/select2.min.css" rel="stylesheet">
+
+    <!-- Dashboard Css -->
+    <link href="~/Content/assets-backend/css/dashboard.css" rel="stylesheet">
+
+    <!-- c3.js Charts Plugin -->
+    <link href="~/Content/assets-backend/plugins/charts-c3/c3-chart.css" rel="stylesheet">
+    <link href="~/Content/assets-backend/plugins/morris/morris.css" rel="stylesheet">
+    <!-- Custom scroll bar css-->
+    <link href="~/Content/assets-backend/plugins/scroll-bar/jquery.mCustomScrollbar.css" rel="stylesheet">
+
+    <!---Font icons-->
+    <link href="~/Content/assets-backend/css/icons.css" rel="stylesheet">
+    <link href="~/Content/assets-backend/plugins/summernote/summernote.min.css" rel="stylesheet">
+    <link href="~/Content/toast/toastr.css" rel="stylesheet" type="text/css" />
+
+    <!-- Radzen Blazor -->
+    <link rel="stylesheet" href="/_content/Radzen.Blazor/css/material-base.css">
+</head>
+<body class="">
+    <div id="global-loader"></div>
+    <div class="page">
+        <div class="page-main">
+            <div class="app-header1 header py-1 d-flex">
+                <div class="container-fluid">
+                    <div class="d-flex">
+                        <a class="header-brand" href="/manager/index">
+                            <img src="~/Content/assets-backend/images/brand/logo.png" class="header-brand-img" alt="">
+                        </a>
+                        <div class="menu-toggle-button">
+                            <a class="nav-link wave-effect" href="#" id="sidebarCollapse">
+                                <span class="fa fa-bars"></span>
+                            </a>
+                        </div>
+                        <div class="d-flex order-lg-2 ml-auto header-right-icons header-search-icon">
+
+                            <div class="dropdown d-none d-md-flex">
+                                <a class="nav-link icon full-screen-link nav-link-bg">
+                                    <i class="fa fa-expand" id="fullscreen-button"></i>
+                                </a>
+                            </div>
+
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="wrapper">
+                <!-- Sidebar Holder -->
+                <nav id="sidebar" class="nav-sidebar">
+                    <ul class="list-unstyled components" id="accordion">
+
+
+
+                        <div class="user-profile">
+                            <div class="dropdown user-pro-body">
+                                <div><img src="~/Content/assets-backend/images/faces/male/26.jpeg" alt="user-img" class="img-circle"></div>
+                                <div class="mb-2">
+                                    <a href="#" class="" data-toggle="" aria-haspopup="true" aria-expanded="false"> <span class="font-weight-semibold">@Context.Session.GetString("username")</span>  </a>
+                                    <br><span class="text-gray">Admin</span>
+                                    <br><br><a href="/adminlogout" class="btn btn-sm btn-primary"><i class="fa fa-power-off mr-2"></i>Çıkış</a>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <li><a href="/manager/index">Dashboard</a></li>
+
+
+                        <li class="">
+                            <a href="#Apps" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="fa fa-snowflake-o mr-2"></i>Ürünler
+                            </a>
+                            <ul class="collapse list-unstyled" id="Apps" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/urunler?page=1">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/resimDosyasiOlmayanUrunler?page=1">Resim Dosyası Olmayan Ürünler</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li>
+                            <a href="#pageSubmenu" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false"><i class="fa fa-area-chart mr-2"></i>Seçenekler</a>
+                            <ul class="collapse list-unstyled" id="pageSubmenu" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/markalar">Markalar</a>
+                                </li>
+
+                                <li>
+                                    <a href="/manager/modeller">Model</a>
+                                </li>
+
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Submenu1" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="fa fa-calendar mr-2"></i> Siparişler
+                            </a>
+                            <ul class="collapse list-unstyled" id="Submenu1" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/siparisler">Listele</a>
+                                </li>
+
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Uielements2" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-buffer mr-2"></i>Banner & Slider
+                            </a>
+                            <ul class="collapse list-unstyled" id="Uielements2" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/bannerlist">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/bannerekle">Ekle</a>
+                                </li>
+
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Uielements2322" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-buffer mr-2"></i>Kullanıcılar
+                            </a>
+                            <ul class="collapse list-unstyled" id="Uielements2322" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/kullanicilar">Listele</a>
+                                </li>
+
+
+                            </ul>
+                        </li>
+
+                        <li class="">
+                            <a href="#Uielements" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-buffer mr-2"></i>Kategoriler
+                            </a>
+                            <ul class="collapse list-unstyled" id="Uielements" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/kategoriler">Listele</a>
+                                </li>
+
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Uidesign" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="fa fa-tachometer mr-2"></i> Banka
+                            </a>
+                            <ul class="collapse list-unstyled" id="Uidesign" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/banklist">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/bankadd">Ekle</a>
+                                </li>
+
+
+                            </ul>
+                        </li>
+
+                        <li class="">
+                            <a href="#pages222" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-file mr-2"></i> Kargo
+                            </a>
+                            <ul class="collapse list-unstyled" id="pages222" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/kargolist">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/kargoadd">Ekle</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#orderMailAddress" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-file mr-2"></i> Mail Adresleri
+                            </a>
+                            <ul class="collapse list-unstyled" id="orderMailAddress" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/orderMailAddressList">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/orderMailAddressAdd">Ekle</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#searchKeywordMapping" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-file mr-2"></i> Arama Kelimeleri Eşleştirme
+                            </a>
+                            <ul class="collapse list-unstyled" id="searchKeywordMapping" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/searchKeywordMappingList">Listele</a>
+                                </li>
+                                <li>
+                                    <a href="/manager/searchKeywordMappingAdd">Ekle</a>
+                                </li>
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Forms2" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-arrange-send-backward mr-2"></i>Sayfalar
+                            </a>
+                            <ul class="collapse list-unstyled" id="Forms2" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/sayfalar">Listele</a>
+                                </li>
+
+                            </ul>
+                        </li>
+                        <li class="">
+                            <a href="#Forms" class="accordion-toggle wave-effect" data-toggle="collapse" aria-expanded="false">
+                                <i class="mdi mdi-arrange-send-backward mr-2"></i> Ayarlar
+                            </a>
+                            <ul class="collapse list-unstyled" id="Forms" data-parent="#accordion">
+                                <li>
+                                    <a href="/manager/settings">Site Ayarları</a>
+                                </li>
+
+                            </ul>
+                        </li>
+
+
+                    </ul>
+                </nav>
+                <div class=" content-area">
+                    <div class="page-header">
+                        <h4 class="page-title"></h4>
+
+                    </div>
+
+                    <div class="row bodys">
+                        @RenderBody()
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!--footer-->
+        <footer class="footer">
+            <div class="container">
+                <div class="row align-items-center flex-row-reverse">
+                    <div class="col-md-12 col-sm-12 mt-3 mt-lg-0 text-center">
+                        Copyright Â© @DateTime.Now.Year  Designed by <a href="#">NatraSoft</a> All rights reserved.
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <!-- End Footer-->
+    </div>
+
+    <!-- Back to top -->
+    <a href="#top" id="back-to-top" style="display: inline;"><i class="fa fa-angle-up"></i></a>
+
+    <!-- Dashboard Core -->
+    <script src="~/Content/assets-backend/js/vendors/jquery-3.2.1.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/bootstrap.bundle.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/jquery.sparkline.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/selectize.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/jquery.tablesorter.min.js"></script>
+    <script src="~/Content/assets-backend/js/vendors/circle-progress.min.js"></script>
+    <script src="~/Content/assets-backend/plugins/rating/jquery.rating-stars.js"></script>
+
+
+    <!-- Input Mask Plugin -->
+    <script src="~/Content/assets-backend/plugins/input-mask/jquery.mask.min.js"></script>
+
+
+
+    <!-- Fullside-menu Js-->
+    <script src="~/Content/assets-backend/plugins/fullside-menu/jquery.slimscroll.min.js"></script>
+    <script src="~/Content/assets-backend/plugins/fullside-menu/waves.min.js"></script>
+
+
+
+    <!-- Input Mask Plugin -->
+    <script src="~/Content/assets-backend/plugins/input-mask/jquery.mask.min.js"></script>
+
+    <!-- Index Scripts -->
+
+    <script src="~/Content/assets-backend/plugins/select2/select2.full.min.js"></script>
+    <script src="~/Content/assets-backend/js/morris.js"></script>
+    <!-- Custom scroll bar Js-->
+    <script src="~/Content/assets-backend/plugins/scroll-bar/jquery.mCustomScrollbar.concat.min.js"></script>
+    <!-- Custom Js-->
+    <script src="~/Content/assets-backend/js/select2.js"></script>
+    <script src="~/Content/assets-backend/js/custom.js"></script>
+
+    <script src="~/Content/assets-backend/plugins/summernote/summernote.min.js"></script>
+    <script src="~/Content/toast/toastr.min.js"></script>
+    <script src="~/Content/assets-frontend/js/custom/rest.js"></script>
+    <script src="~/Content/assets-frontend/js/custom/constants.js"></script>
+    <script src="~/Content/assets-frontend/js/custom/toastr_alert.js"></script>
+    <script src="~/Content/assets-frontend/js/custom/settings_page.js"></script>
+    <script>
+        $(document).ready(function () {
+            $('#summernote').summernote();
+
+            $("#attiributeid").change(function () {
+                var id = $("#attiributeid").val();
+        $.ajax({
+            url: '@Url.Action("n11getcategoryattribute", "Manager")',
+            data: { gettID2:id},
+            dataType: "JSON",
+            success: function (result) {
+                var kasa = $("#attbas");
+                kasa.empty();
+                kasa.append($("<option>Zorunlu Alanlar</option>").attr("value", ""));
+                $.each(result, function (i, item2,value) {
+
+
+                    kasa.append($("<option>" + item2[0].name+" - " + item2[0].mandatory +"</option>").attr("value", item2[0].id));
+                });
+            },
+            error: function () {
+                // bu kısımda eğer ajax işlemi başarısız ise
+                // hata mesajı verebiliriz.
+                alert("Hata");
+            },
+            beforeSend: function () {
+                $('#wait').show();
+            },
+            complete: function () {
+                $('#wait').hide();
+            }
+        });
+            });
+        });
+    </script>
+    <!-- Blazor Server -->
+    <script src="/_framework/blazor.server.js"></script>
+<script src="/_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+</body>
+</html>
+

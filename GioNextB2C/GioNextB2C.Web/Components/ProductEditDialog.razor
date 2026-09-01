@@ -1,0 +1,287 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IProductImagesService ProductImagesService
+
+<div class="product-edit-form" style="padding: 20px;">
+    <RadzenTemplateForm TItem="Products" Data="@Product" Submit="@OnSubmit">
+        <div class="row" style="margin-bottom: 16px;">
+            <div class="col-md-4 d-flex align-items-center justify-content-center">
+                <div class="product-image-box" style="width:100%; max-width:280px; min-height:240px; background:#f8f9fa; border:1px solid #e9ecef; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                    @if (!string.IsNullOrEmpty(ImageUrl))
+                    {
+                        <img src="@ImageUrl" alt="@Product.StokAciklamaB2C"
+                             style="width:100%; height:240px; object-fit:contain;" />
+                    }
+                    else
+                    {
+                        <div style="padding:24px; text-align:center; color:#6c757d;">
+                            <span style="font-size:2.5rem;">&#128247;</span>
+                            <div style="margin-top:8px; font-size:0.9rem; font-weight:500;">Ürün Görseli</div>
+                            <div style="font-size:0.8rem; color:#adb5bd;">Hazırlanıyor</div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="row" style="margin-bottom: 16px;">
+                    <div class="col-md-4">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Stok Kodu" />
+                        <RadzenTextBox Name="StokKodu" @bind-Value="@Product.stokKodu" Style="width: 100%" />
+                    </div>
+                    <div class="col-md-8">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Kategori" />
+                        <RadzenDropDown @bind-Value="Product.KategoriID"
+                                Data="@categoryOptions"
+                                TextProperty="Text"
+                                ValueProperty="Value"
+                                TValue="int?"
+                                Style="width:100%"
+                                AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Placeholder="Kategori seçiniz..."
+                                Change="@OnCategoryChanged" />
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom: 16px;">
+                    <div class="col-md-12">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Ürün Adı" />
+                        <RadzenTextBox Name="ProductName" @bind-Value="@Product.StokAciklamaB2C" Style="width: 100%" />
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom: 16px;">
+                    <div class="col-md-6">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Marka" />
+                        <RadzenDropDown @bind-Value="@Product.marka"
+                                        Data="@brandOptions"
+                                        TextProperty="Text"
+                                        ValueProperty="Value"
+                                        TValue="string"
+                                        Style="width:100%"
+                                        AllowFiltering="true"
+                                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                        Placeholder="Marka kodu seçiniz veya ara..." />
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom: 16px;">
+                    <div class="col-md-6">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Fiyat" />
+                        <RadzenNumeric Name="Price" @bind-Value="@Product.B2Csatisfiyati" Style="width: 100%" />
+                    </div>
+                    <div class="col-md-6">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="Stok" />
+                        <RadzenNumeric Name="Stok" @bind-Value="@Product.StokBakiye" Style="width: 100%" />
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom: 16px;">
+                    <div class="col-md-6">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3" Text="🎁 Puan Oranı (%)" />
+                        <RadzenNumeric Name="PuanOrani" @bind-Value="@Product.PuanOrani" Style="width: 100%" Placeholder="Boş = Kategori/Genel oran" />
+                        <small style="color:#888;font-size:.78rem;">Boş bırakılırsa kategori ya da genel ayar uygulanır.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row dialog-footer-sticky">
+            <div class="col-md-12 text-right">
+                <button type="submit" style="padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;background:#c0392b;color:#fff;"><span class="material-icons" style="font-size:18px;">save</span> Kaydet</button>
+                <RadzenButton Text="İptal" Click="@(() => DialogService.Close(false))" ButtonStyle="ButtonStyle.Light" class="ml-2" />
+            </div>
+        </div>
+    </RadzenTemplateForm>
+</div>
+
+@code {
+    class CategoryOption
+    {
+        public int? Value { get; set; }
+        public string Text { get; set; }
+    }
+
+    class BrandOption
+    {
+        public string Value { get; set; }
+        public string Text { get; set; }
+    }
+
+    [Parameter] public Products Product { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; } = false;
+
+    string ImageUrl;
+    List<CategoryOption> categoryOptions = new();
+    List<BrandOption> brandOptions = new();
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            categoryOptions = Db.Categories
+                .AsNoTracking()
+                .OrderBy(c => c.Pr_name)
+                .Select(c => new CategoryOption { Value = c.ID, Text = c.Pr_name })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            // NULL int / bozuk kolon güvencesi: Raw ADO.NET fallback
+            Console.WriteLine($"[ProductEditDialog.Categories] {ex.Message}");
+            categoryOptions = LoadCategoriesRaw();
+        }
+
+        try
+        {
+            brandOptions = Db.Branding
+                .AsNoTracking()
+                .Where(b => b.MarkaKodu != null && b.MarkaKodu != "")
+                .OrderBy(b => b.MarkaKodu)
+                .Select(b => new BrandOption { Value = b.MarkaKodu, Text = b.MarkaKodu })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ProductEditDialog.Brands] {ex.Message}");
+            brandOptions = LoadBrandsRaw();
+        }
+    }
+
+    List<CategoryOption> LoadCategoriesRaw()
+    {
+        var list = new List<CategoryOption>();
+        try
+        {
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT `ID`,`Pr_name` FROM `Categories` ORDER BY `Pr_name`;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                list.Add(new CategoryOption
+                {
+                    Value = r.IsDBNull(0) ? 0 : Convert.ToInt32(r.GetValue(0)),
+                    Text = r.IsDBNull(1) ? "" : r.GetString(1)
+                });
+            }
+        }
+        catch (Exception ex) { Console.WriteLine($"[LoadCategoriesRaw] {ex.Message}"); }
+        return list;
+    }
+
+    List<BrandOption> LoadBrandsRaw()
+    {
+        var list = new List<BrandOption>();
+        try
+        {
+            var conn = Db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT DISTINCT `MarkaKodu` FROM `Branding` WHERE `MarkaKodu` IS NOT NULL AND `MarkaKodu`<>'' ORDER BY `MarkaKodu`;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var code = r.IsDBNull(0) ? null : r.GetString(0);
+                if (!string.IsNullOrEmpty(code)) list.Add(new BrandOption { Value = code, Text = code });
+            }
+        }
+        catch (Exception ex) { Console.WriteLine($"[LoadBrandsRaw] {ex.Message}"); }
+        return list;
+    }
+
+    protected override void OnParametersSet()
+    {
+        ImageUrl = GetProductImageUrl(Product?.stokKodu);
+
+        // KategoriAdi öncelikli: grid'de doğru kategori adı varsa, ona göre KategoriID'yi ayarla (YAKIT her zaman gelme sorunu için)
+        if (!string.IsNullOrWhiteSpace(Product?.KategoriAdi) && categoryOptions.Any())
+        {
+            var byName = categoryOptions.FirstOrDefault(o =>
+                string.Equals((o.Text ?? "").Trim(), (Product.KategoriAdi ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+            if (byName != null)
+            {
+                Product.KategoriID = byName.Value;
+                return;
+            }
+        }
+        // KategoriAdi eşleşmediyse, KategoriID'den KategoriAdi'ni doldur
+        if (Product?.KategoriID.HasValue == true && categoryOptions.Any())
+        {
+            var selected = categoryOptions.FirstOrDefault(o => o.Value == Product.KategoriID.Value);
+            if (selected != null)
+            {
+                Product.KategoriAdi = selected.Text;
+            }
+        }
+    }
+
+    string GetProductImageUrl(string stockCode)
+    {
+        if (string.IsNullOrWhiteSpace(stockCode)) return null;
+        try
+        {
+            var images = ProductImagesService.GetByStockCode(stockCode);
+            var url = images?.FirstOrDefault()?.ImageUrl;
+            if (string.IsNullOrWhiteSpace(url)) return null;
+            // Kök yol ile başlamıyorsa / ekle (popup içinde doğru çözünsün)
+            if (!url.StartsWith("/", StringComparison.Ordinal) && !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return "/" + url.TrimStart('/');
+            return url;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    void OnCategoryChanged(object value)
+    {
+        int? id = null;
+
+        if (value is int i)
+        {
+            id = i;
+        }
+        else if (value is int?)
+        {
+            id = (int?)value;
+        }
+
+        if (id.HasValue)
+        {
+            var selected = categoryOptions.FirstOrDefault(o => o.Value == id.Value);
+            Product.KategoriAdi = selected?.Text;
+        }
+        else
+        {
+            Product.KategoriAdi = null;
+        }
+    }
+
+    async Task OnSubmit(Products p)
+    {
+        try
+        {
+            if (IsNew)
+            {
+                Db.Products.Add(p);
+            }
+            else
+            {
+                Db.Entry(p).State = Microsoft.EntityFrameworkCore.EntityState.Modified;
+            }
+            
+            await Db.SaveChangesAsync();
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kaydedilirken bir hata oluştu: " + ex.Message);
+        }
+    }
+}

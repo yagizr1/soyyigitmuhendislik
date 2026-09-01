@@ -1,0 +1,465 @@
+@page "/admin/color-swatches"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<PageTitle>GioWeb - @L["ColorSwatches"]</PageTitle>
+<h3 class="page-title">🎨 @L["ColorSwatches"]</h3>
+
+<style>
+    .responsive-grid .rz-column-title {
+        white-space: normal !important;
+        text-overflow: clip !important;
+        line-height: 1.2 !important;
+        overflow: visible !important;
+        display: block !important;
+    }
+    .material-badge { display:inline-block; padding:4px 12px; border-radius:50px; font-weight:700; font-size:0.75rem; text-transform:uppercase; }
+    .material-badge.metal { background:#e0e7ff; color:#3730a3; }
+    .material-badge.ahsap { background:#fef3c7; color:#92400e; }
+    .material-badge.doseme { background:#fce7f3; color:#9d174d; }
+    .swatch-card { border: 2px solid transparent; border-radius: 12px; overflow: hidden; transition: all 0.3s; cursor: pointer; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .swatch-card:hover { border-color: var(--rz-primary); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+    .swatch-card.selected { border-color: var(--rz-primary); box-shadow: 0 0 0 3px rgba(196,30,30,0.2); }
+    .swatch-img { width:100%; height:100px; object-fit:cover; background:#f8fafc; }
+    .group-card { border-radius:16px; padding:15px; background:white; border:2px solid transparent; cursor:pointer; transition:0.3s; box-shadow:0 2px 8px rgba(0,0,0,0.04); width: 100%; box-sizing: border-box; position: relative; }
+    .group-card:hover { border-color:var(--rz-primary); transform:translateY(-3px); z-index: 10; }
+    .group-card.active { border-color:var(--rz-primary); background:#fef2f2; z-index: 5; }
+    .scrollable-group-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-height: 70vh;
+        overflow-y: auto;
+        overflow-x: hidden !important;
+        padding: 12px 10px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+</style>
+
+<!-- TOP BAR -->
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <RadzenButton Text="@L["NewGroup"]" Icon="create_new_folder" Click="@OnAddGroup" ButtonStyle="ButtonStyle.Primary" />
+        @if (_selectedGroup != null)
+        {
+            <RadzenButton Text="@L["NewColorAdd"]" Icon="add" Click="@OnAddSwatch" ButtonStyle="ButtonStyle.Success" />
+        }
+    </div>
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <RadzenDropDown @bind-Value="_filterMaterial" Data="@_materialTypes" TextProperty="Text" ValueProperty="Value"
+                        Placeholder="@L["AllTypes"]" AllowClear="true" Style="min-width:160px;" Change="@(_ => LoadData())" />
+        <div style="position:relative; width:100%; max-width:300px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchEllipsis"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+    </div>
+</div>
+
+<!-- MATERIAL TYPE FILTER BADGES -->
+<div style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;">
+    <RadzenButton Text="@L["All"]" Size="ButtonSize.Small" ButtonStyle="@(string.IsNullOrEmpty(_filterMaterial) ? ButtonStyle.Primary : ButtonStyle.Light)"
+                  Click="@(() => { _filterMaterial = null; LoadData(); })" />
+    <RadzenButton Text="@L["SwatchMetal"]" Size="ButtonSize.Small" ButtonStyle="@(_filterMaterial == "Metal" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                  Click="@(() => { _filterMaterial = "Metal"; LoadData(); })" />
+    <RadzenButton Text="@L["SwatchWood"]" Size="ButtonSize.Small" ButtonStyle="@(_filterMaterial == "Ahsap" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                  Click="@(() => { _filterMaterial = "Ahsap"; LoadData(); })" />
+    <RadzenButton Text="@L["SwatchUpholstery"]" Size="ButtonSize.Small" ButtonStyle="@(_filterMaterial == "Doseme" ? ButtonStyle.Primary : ButtonStyle.Light)"
+                  Click="@(() => { _filterMaterial = "Doseme"; LoadData(); })" />
+</div>
+
+<RadzenRow Gap="1.5rem">
+    <!-- LEFT: GROUP LIST -->
+    <RadzenColumn Size="12" SizeMD="4">
+        <RadzenCard Style="padding:0; border-radius:16px; overflow:hidden;">
+            <h5 style="margin:15px 15px 10px; font-weight:800; color:#1e293b;">@L["Groups"] (@FilteredGroups.Count())</h5>
+            <div class="scrollable-group-list" style="padding: 0 10px 15px;">
+                @foreach (var g in FilteredGroups)
+                {
+                    var isActive = _selectedGroup?.Id == g.Id;
+                    <div class="group-card @(isActive ? "active" : "")" @onclick="@(() => SelectGroup(g))">
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            @if (!string.IsNullOrEmpty(g.ImageUrl))
+                            {
+                                <img src="@g.ImageUrl" style="width:50px; height:50px; border-radius:10px; object-fit:cover; border:1px solid #eee;" />
+                            }
+                            else
+                            {
+                                <div style="width:50px; height:50px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center;">
+                                    <RadzenIcon Icon="palette" Style="color:#94a3b8;" />
+                                </div>
+                            }
+                            <div style="flex:1; min-width:0;">
+                                <div style="font-weight:700; color:#1e293b; font-size:0.95rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@g.Name</div>
+                                <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
+                                    <span class="material-badge @g.MaterialType.ToLower()">@GetMaterialLabel(g.MaterialType)</span>
+                                    @if (!string.IsNullOrEmpty(g.SubType))
+                                    {
+                                        <span style="font-size:0.7rem; color:#64748b;">@(L[g.SubType ?? ""])</span>
+                                    }
+                                </div>
+                                <div style="font-size:0.75rem; color:#94a3b8; margin-top:2px;">@g.Swatches.Count @L["TotalSwatches"]</div>
+                            </div>
+                                <div style="display:flex; flex-direction:column; gap:6px;">
+                                    <div data-tooltip="@L["Edit"]" style="display:inline-block;">
+                                        <RadzenButton Icon="edit" Size="ButtonSize.ExtraSmall" Click="@(() => OnEditGroup(g))" ButtonStyle="ButtonStyle.Info" @onclick:stopPropagation="true" />
+                                    </div>
+                                    <div data-tooltip="@L["Delete"]" style="display:inline-block;">
+                                        <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" Click="@(() => OnDeleteGroup(g))" ButtonStyle="ButtonStyle.Danger" @onclick:stopPropagation="true" />
+                                    </div>
+                                </div>
+                        </div>
+                    </div>
+                }
+                @if (!FilteredGroups.Any())
+                {
+                    <div style="text-align:center; padding:30px; color:#94a3b8;">
+                        <RadzenIcon Icon="folder_off" Style="font-size:2rem; opacity:0.4;" />
+                        <p style="margin:8px 0 0;">@L["GroupNotFound"]</p>
+                    </div>
+                }
+            </div>
+        </RadzenCard>
+    </RadzenColumn>
+
+    <!-- RIGHT: SWATCH GRID -->
+    <RadzenColumn Size="12" SizeMD="8">
+        @if (_selectedGroup != null)
+        {
+            <RadzenCard Style="padding:20px; border-radius:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <div>
+                        <h5 style="margin:0; font-weight:800; color:#1e293b;">@_selectedGroup.Name</h5>
+                        <span style="font-size:0.85rem; color:#64748b;">@_selectedGroup.Swatches.Count(s => s.IsActive) @L["Active"] / @_selectedGroup.Swatches.Count @L["TotalSwatches"]</span>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:12px;">
+                    @foreach (var s in _selectedGroup.Swatches.OrderBy(x => x.SortOrder))
+                    {
+                        <div class="swatch-card" style="opacity:@(s.IsActive ? "1" : "0.5");">
+                            @if (!string.IsNullOrEmpty(s.ImageUrl))
+                            {
+                                <img src="@s.ImageUrl" class="swatch-img" alt="@s.Code" referrerpolicy="no-referrer" />
+                            }
+                            else
+                            {
+                                <div class="swatch-img" style="display:flex; align-items:center; justify-content:center; background:#f1f5f9;">
+                                    <RadzenIcon Icon="image" Style="color:#cbd5e1; font-size:2rem;" />
+                                </div>
+                            }
+                            <div style="padding:8px 10px;">
+                                <div style="font-weight:700; font-size:0.8rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@s.Code</div>
+                                @if (!string.IsNullOrEmpty(s.Description))
+                                {
+                                    <div style="font-size:0.7rem; color:#64748b; margin-top:2px;">@s.Description</div>
+                                }
+                                <div style="display:flex; gap:4px; margin-top:6px;">
+                                    <div data-tooltip="@L["Edit"]"><RadzenButton Icon="edit" Size="ButtonSize.ExtraSmall" Click="@(() => OnEditSwatch(s))" ButtonStyle="ButtonStyle.Info" /></div>
+                                    <div data-tooltip="@(s.IsActive ? L["Deactivate"] : L["Activate"])"><RadzenButton Icon="@(s.IsActive ? "visibility" : "visibility_off")" Size="ButtonSize.ExtraSmall" Click="@(() => ToggleSwatchActive(s))" ButtonStyle="@(s.IsActive ? ButtonStyle.Success : ButtonStyle.Light)" /></div>
+                                    <div data-tooltip="@L["Delete"]"><RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" Click="@(() => OnDeleteSwatch(s))" ButtonStyle="ButtonStyle.Danger" /></div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </RadzenCard>
+        }
+        else
+        {
+            <RadzenCard Style="padding:60px 20px; border-radius:16px; text-align:center;">
+                <RadzenIcon Icon="palette" Style="font-size:4rem; color:#cbd5e1; opacity:0.5;" />
+                <h5 style="margin:15px 0 8px; color:#64748b;">@L["SelectGroupFromLeft"]</h5>
+                <p style="color:#94a3b8;">@L["OrCreateNew"]</p>
+            </RadzenCard>
+        }
+    </RadzenColumn>
+</RadzenRow>
+
+
+<ImageEditor @ref="_imgEditor" Folder="colorswatches" OnSaved="OnImgEditorSaved" />
+
+@code {
+    private ImageEditor? _imgEditor;
+    private Action<string>? _imgApply;
+
+    private async Task OpenSwatchEditor(string current, Action<string> apply)
+    {
+        _imgApply = apply;
+        await _imgEditor!.OpenAsync(current);
+    }
+
+    private async Task OpenSwatchPaste(Action<string> apply)
+    {
+        _imgApply = apply;
+        await _imgEditor!.OpenAndPasteAsync();
+    }
+
+    private void OnImgEditorSaved(string url)
+    {
+        _imgApply?.Invoke(url);
+        _imgApply = null;
+        Dialog.Refresh();
+        StateHasChanged();
+    }
+
+    private List<ColorSwatchGroup> _groups = new();
+    private ColorSwatchGroup? _selectedGroup;
+    private string? _filterMaterial;
+    private string _searchQuery = "";
+
+    private List<object> _materialTypes => new()
+    {
+        new { Text = L["SwatchMetal"], Value = "Metal" },
+        new { Text = L["SwatchWood"], Value = "Ahsap" },
+        new { Text = L["SwatchUpholstery"], Value = "Doseme" }
+    };
+
+    private IEnumerable<ColorSwatchGroup> FilteredGroups => _groups
+        .Where(g => string.IsNullOrEmpty(_filterMaterial) || g.MaterialType == _filterMaterial)
+        .Where(g => string.IsNullOrEmpty(_searchQuery) || g.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(g => g.SortOrder);
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        _groups = await db.ColorSwatchGroups.Include(g => g.Swatches).OrderBy(g => g.MaterialType).ThenBy(g => g.SortOrder).ToListAsync();
+        if (_selectedGroup != null)
+            _selectedGroup = _groups.FirstOrDefault(g => g.Id == _selectedGroup.Id);
+    }
+
+    private void SelectGroup(ColorSwatchGroup g) => _selectedGroup = g;
+
+    private string GetMaterialLabel(string type) => type switch
+    {
+        "Metal" => L["Metal"],
+        "Ahsap" => L["Wood"],
+        "Doseme" => L["Upholstery"],
+        _ => type
+    };
+
+    // ─── GROUP CRUD ─────────────────────────────────────
+    private async Task OnAddGroup()
+    {
+        var name = ""; var materialType = "Doseme"; var subType = ""; var imageUrl = ""; var sortOrder = 0;
+        var result = await Dialog.OpenAsync(L["AddGroup"], ds => @<div style="min-width:400px;">
+            <RadzenStack Gap="1rem">
+                <div><RadzenLabel Text="@L["GroupName"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@name" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["MaterialType"]" Style="font-weight:600;" />
+                    <RadzenDropDown @bind-Value="@materialType" Data="@_materialTypes" TextProperty="Text" ValueProperty="Value" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["SubType"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@subType" Style="width:100%;" Placeholder="@L["MaterialSubTypePlaceholder"]" /></div>
+                <div>
+                    <RadzenLabel Text="@L["CoverImage"]" Style="font-weight:600;" />
+                    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                        @if (!string.IsNullOrEmpty(imageUrl))
+                        {
+                            <img src="@imageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff; object-fit:cover;" />
+                        }
+                        <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectImageAction"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchEditor(imageUrl, v => imageUrl = v))" />
+                        <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchPaste(v => imageUrl = v))" />
+                    </div>
+                    <RadzenTextBox @bind-Value="@imageUrl" Style="width:100%;" Placeholder="@L["OrEnterUrl"]" />
+                </div>
+                <div><RadzenLabel Text="@L["SortNo"]" Style="font-weight:600;" /><RadzenNumeric @bind-Value="@sortOrder" Style="width:100%;" /></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close(false))" />
+                    <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@(() => ds.Close(true))" />
+                </div>
+            </RadzenStack>
+        </div>);
+
+        if (result == true && !string.IsNullOrWhiteSpace(name))
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            db.ColorSwatchGroups.Add(new ColorSwatchGroup { Name = name, MaterialType = materialType, SubType = string.IsNullOrEmpty(subType) ? null : subType, ImageUrl = string.IsNullOrEmpty(imageUrl) ? null : imageUrl, SortOrder = sortOrder });
+            await db.SaveChangesAsync();
+            Notification.Notify(NotificationSeverity.Success, L["Add"], "✅");
+            await LoadData();
+        }
+    }
+
+    private async Task OnEditGroup(ColorSwatchGroup g)
+    {
+        var name = g.Name; var materialType = g.MaterialType; var subType = g.SubType ?? ""; var imageUrl = g.ImageUrl ?? ""; var sortOrder = g.SortOrder; var isActive = g.IsActive;
+        var result = await Dialog.OpenAsync($"{L["Edit"]}: {g.Name}", ds => @<div style="min-width:400px;">
+            <RadzenStack Gap="1rem">
+                <div><RadzenLabel Text="@L["GroupName"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@name" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["MaterialType"]" Style="font-weight:600;" />
+                    <RadzenDropDown @bind-Value="@materialType" Data="@_materialTypes" TextProperty="Text" ValueProperty="Value" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["SubType"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@subType" Style="width:100%;" /></div>
+                <div>
+                    <RadzenLabel Text="@L["CoverImage"]" Style="font-weight:600;" />
+                    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                        @if (!string.IsNullOrEmpty(imageUrl))
+                        {
+                            <img src="@imageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff; object-fit:cover;" />
+                        }
+                        <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectImageAction"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchEditor(imageUrl, v => imageUrl = v))" />
+                        <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchPaste(v => imageUrl = v))" />
+                    </div>
+                    <RadzenTextBox @bind-Value="@imageUrl" Style="width:100%;" Placeholder="@L["OrEnterUrl"]" />
+                </div>
+                <div><RadzenLabel Text="@L["SortNo"]" Style="font-weight:600;" /><RadzenNumeric @bind-Value="@sortOrder" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["Active"]" Style="font-weight:600;" /><RadzenSwitch @bind-Value="@isActive" /></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close(false))" />
+                    <RadzenButton Text="@L["Update"]" ButtonStyle="ButtonStyle.Primary" Click="@(() => ds.Close(true))" />
+                </div>
+            </RadzenStack>
+        </div>);
+
+        if (result == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var entity = await db.ColorSwatchGroups.FindAsync(g.Id);
+            if (entity != null) { entity.Name = name; entity.MaterialType = materialType; entity.SubType = string.IsNullOrEmpty(subType) ? null : subType; entity.ImageUrl = string.IsNullOrEmpty(imageUrl) ? null : imageUrl; entity.SortOrder = sortOrder; entity.IsActive = isActive; await db.SaveChangesAsync(); }
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+            await LoadData();
+        }
+    }
+
+    private async Task OnDeleteGroup(ColorSwatchGroup g)
+    {
+        var ok = await Dialog.Confirm($"\"{g.Name}\" {L["DeleteGroupConfirm"]}", L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["Cancel"] });
+        if (ok == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var entity = await db.ColorSwatchGroups.Include(x => x.Swatches).FirstOrDefaultAsync(x => x.Id == g.Id);
+            if (entity != null) { db.ColorSwatches.RemoveRange(entity.Swatches); db.ColorSwatchGroups.Remove(entity); await db.SaveChangesAsync(); }
+            _selectedGroup = null;
+            Notification.Notify(NotificationSeverity.Warning, L["Delete"], "✅");
+            await LoadData();
+        }
+    }
+
+    // ─── SWATCH CRUD ────────────────────────────────────
+    private async Task OnAddSwatch()
+    {
+        if (_selectedGroup == null) return;
+        var swatchCode = ""; var description = ""; var imageUrl = ""; var sortOrder = _selectedGroup.Swatches.Count + 1;
+        var result = await Dialog.OpenAsync(L["NewColorAdd"], ds => @<div style="min-width:400px;">
+            <RadzenStack Gap="1rem">
+                <div><RadzenLabel Text="@L["SwatchCode"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@swatchCode" Style="width:100%;" Placeholder="@L["SwatchCodePlaceholder"]" /></div>
+                <div><RadzenLabel Text="@L["Description"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@description" Style="width:100%;" /></div>
+                <div>
+                    <RadzenLabel Text="@L["SwatchImage"]" Style="font-weight:600;" />
+                    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                        @if (!string.IsNullOrEmpty(imageUrl))
+                        {
+                            <img src="@imageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff; object-fit:cover;" />
+                        }
+                        <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectImageAction"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchEditor(imageUrl, v => imageUrl = v))" />
+                        <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchPaste(v => imageUrl = v))" />
+                    </div>
+                    <RadzenTextBox @bind-Value="@imageUrl" Style="width:100%;" Placeholder="@L["OrEnterUrl"]" />
+                </div>
+                <div><RadzenLabel Text="@L["SortNo"]" Style="font-weight:600;" /><RadzenNumeric @bind-Value="@sortOrder" Style="width:100%;" /></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close(false))" />
+                    <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@(() => ds.Close(true))" />
+                </div>
+            </RadzenStack>
+        </div>);
+
+        if (result == true && !string.IsNullOrWhiteSpace(swatchCode))
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            db.ColorSwatches.Add(new ColorSwatch { GroupId = _selectedGroup.Id, Code = swatchCode, Description = string.IsNullOrEmpty(description) ? null : description, ImageUrl = string.IsNullOrEmpty(imageUrl) ? null : imageUrl, SortOrder = sortOrder });
+            await db.SaveChangesAsync();
+            Notification.Notify(NotificationSeverity.Success, L["Add"], "✅");
+            await LoadData();
+        }
+    }
+
+    private async Task OnEditSwatch(ColorSwatch s)
+    {
+        var swatchCode = s.Code; var description = s.Description ?? ""; var imageUrl = s.ImageUrl ?? ""; var sortOrder = s.SortOrder;
+        var result = await Dialog.OpenAsync($"{L["Edit"]}: {s.Code}", ds => @<div style="min-width:400px;">
+            <RadzenStack Gap="1rem">
+                <div><RadzenLabel Text="@L["SwatchCode"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@swatchCode" Style="width:100%;" /></div>
+                <div><RadzenLabel Text="@L["Description"]" Style="font-weight:600;" /><RadzenTextBox @bind-Value="@description" Style="width:100%;" /></div>
+                <div>
+                    <RadzenLabel Text="@L["SwatchImage"]" Style="font-weight:600;" />
+                    <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                        @if (!string.IsNullOrEmpty(imageUrl))
+                        {
+                            <img src="@imageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff; object-fit:cover;" />
+                        }
+                        <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectImageAction"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchEditor(imageUrl, v => imageUrl = v))" />
+                        <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small" Click="@(() => OpenSwatchPaste(v => imageUrl = v))" />
+                    </div>
+                    <RadzenTextBox @bind-Value="@imageUrl" Style="width:100%;" Placeholder="@L["OrEnterUrl"]" />
+                </div>
+                <div><RadzenLabel Text="@L["SortNo"]" Style="font-weight:600;" /><RadzenNumeric @bind-Value="@sortOrder" Style="width:100%;" /></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+                    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close(false))" />
+                    <RadzenButton Text="@L["Update"]" ButtonStyle="ButtonStyle.Primary" Click="@(() => ds.Close(true))" />
+                </div>
+            </RadzenStack>
+        </div>);
+
+        if (result == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var entity = await db.ColorSwatches.FindAsync(s.Id);
+            if (entity != null) { entity.Code = swatchCode; entity.Description = string.IsNullOrEmpty(description) ? null : description; entity.ImageUrl = string.IsNullOrEmpty(imageUrl) ? null : imageUrl; entity.SortOrder = sortOrder; await db.SaveChangesAsync(); }
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+            await LoadData();
+        }
+    }
+
+    private async Task<string> OnImageUpload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var maxFileSize = 5L * 1024 * 1024;
+            var file = e.File;
+            if (file == null) return "";
+            var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+            var fileName = $"{Guid.NewGuid():N}{ext}";
+            using var stream = file.OpenReadStream(maxFileSize);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var uploadPath = Path.Combine(Env.WebRootPath, "uploads", "colorswatches");
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+            await File.WriteAllBytesAsync(Path.Combine(uploadPath, fileName), bytes);
+            return $"/uploads/colorswatches/{fileName}";
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], L["ConnectionError"] + ": " + ex.Message);
+            return "";
+        }
+    }
+
+    private async Task ToggleSwatchActive(ColorSwatch s)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var entity = await db.ColorSwatches.FindAsync(s.Id);
+        if (entity != null) { entity.IsActive = !entity.IsActive; await db.SaveChangesAsync(); }
+        await LoadData();
+    }
+
+    private async Task OnDeleteSwatch(ColorSwatch s)
+    {
+        var ok = await Dialog.Confirm($"\"{s.Code}\" {L["DeleteConfirm"]}", L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["Cancel"] });
+        if (ok == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var entity = await db.ColorSwatches.FindAsync(s.Id);
+            if (entity != null) { db.ColorSwatches.Remove(entity); await db.SaveChangesAsync(); }
+            Notification.Notify(NotificationSeverity.Warning, L["Delete"], "✅");
+            await LoadData();
+        }
+    }
+}

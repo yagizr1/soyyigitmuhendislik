@@ -1,0 +1,71 @@
+/* Bento Modern — Apple bento asimetrik kart düzeni, modern tipografi */
+:root {
+  --primary: #1d1d1f;
+  --secondary: #86868b;
+  --accent: #0066cc;
+  --text: #1d1d1f;
+  --bg: #ffffff;
+  --bg-alt: #f5f5f7;
+  --muted: #86868b;
+  --border: #d2d2d7;
+  --radius: 20px;
+  --container: 1440px;
+  --font-sans: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, .section-title { font-weight: 600; letter-spacing: -0.02em; }
+h1 { font-size: clamp(2.5rem, 5vw, 4.5rem); }
+
+a, .text-primary { color: var(--accent) !important; font-weight: 500; }
+
+.btn-primary, .btn--primary {
+  background: var(--accent) !important;
+  border: none !important;
+  color: #fff !important;
+  border-radius: var(--radius) !important;
+  padding: 14px 28px !important;
+  font-weight: 500;
+  font-size: 14px;
+}
+.btn-primary:hover { background: #004499 !important; }
+
+.product-card {
+  background: var(--bg-alt) !important;
+  border: none !important;
+  border-radius: var(--radius) !important;
+  overflow: hidden;
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+.product-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,.08); }
+.product-card .card-img-top { border-radius: 0; padding: 16px; background: var(--bg); }
+.product-name { font-weight: 600; font-size: 1rem; }
+.product-price { font-weight: 700; color: var(--text) !important; font-size: 1.25rem; }
+
+/* Bento grid layout for category/featured sections */
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, minmax(180px, auto));
+  gap: 12px;
+  max-width: var(--container);
+  margin: 0 auto;
+}
+.bento-item { border-radius: var(--radius); overflow: hidden; background: var(--bg-alt); }
+.bento-item--large { grid-column: span 2; grid-row: span 2; }
+.bento-item--wide { grid-column: span 2; }
+.bento-item--tall { grid-row: span 2; }
+@media (max-width: 768px) {
+  .bento-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; }
+  .bento-item--large, .bento-item--wide, .bento-item--tall { grid-column: span 2; grid-row: span 1; }
+}
+
+.site-header, .header { background: rgba(255,255,255,.8) !important; backdrop-filter: blur(20px); border-bottom: 1px solid var(--border) !important; position: sticky; top: 0; z-index: 1000; }
+
+footer { background: var(--bg-alt) !important; color: var(--muted) !important; padding: 40px 0; }

@@ -1,0 +1,6 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Sayfalar"; }
+<div class="page-header">
+    <h1><span class="material-icons" style="vertical-align:middle;">description</span> Sayfalar</h1>
+</div>
+<component type="typeof(GioNextB2C.Web.Components.AdminPageGrid)" render-mode="Server" />

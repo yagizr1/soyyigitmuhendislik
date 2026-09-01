@@ -1,0 +1,53 @@
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject WishlistService Wishlist
+
+@*
+   Frues Home-4 header — sol hamburger (slide-out menu trigger), logo CENTER, sağ ikon.
+   Minimal & dramatic; nav linkleri ana sayfada gizli, sadece drawer üzerinden erişilir.
+*@
+
+<header class="frues4-header">
+    <div class="pub-container frues4-row">
+        <button class="frues4-burger" @onclick="OnBurgerClick" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+
+        <a href="/" class="frues4-logo-center">
+            @if (!string.IsNullOrEmpty(LogoUrl)) { <img src="@LogoUrl" alt="@(CompanyName ?? "GioWeb")" /> }
+            else { <span class="frues4-logo-text">@(CompanyName ?? "GioWeb")</span> }
+        </a>
+
+        <div class="frues4-right">
+            <button class="frues4-icon-btn" @onclick="OnSearchToggle" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <a href="/urunler?fav=1" class="frues4-icon-btn" aria-label="Favorites">
+                <i class="fa-regular fa-heart"></i>
+                @if (Wishlist.Items.Any()) { <span class="frues4-badge">@Wishlist.Items.Count</span> }
+            </a>
+        </div>
+    </div>
+</header>
+
+<style>
+    .frues4-header { position: sticky; top: 0; z-index: 1001; background: #fff; border-bottom: 1px solid rgba(0,0,0,0.06); }
+    .frues4-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; height: 80px; gap: 16px; }
+    .frues4-burger { width: 44px; height: 44px; border-radius: 50%; background: transparent; border: 1.5px solid #efefe9; cursor: pointer; color: #1a1a1a; font-size: 1.1rem; transition: 0.18s; display: flex; align-items: center; justify-content: center; }
+    .frues4-burger:hover { background: var(--primary, #6b8e5a); color: #fff; border-color: transparent; }
+    .frues4-logo-center { display: flex; align-items: center; justify-content: center; text-decoration: none; justify-self: center; }
+    .frues4-logo-center img { height: 50px; }
+    .frues4-logo-text { font-size: 1.7rem; font-weight: 900; letter-spacing: -0.5px; color: var(--primary, #6b8e5a); font-family: var(--font); }
+    .frues4-right { display: flex; gap: 8px; align-items: center; }
+    .frues4-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: #1a1a1a; font-size: 1.1rem; text-decoration: none; transition: background 0.18s; }
+    .frues4-icon-btn:hover { background: #f4f4ef; }
+    .frues4-badge { position: absolute; top: 4px; right: 4px; background: var(--primary, #6b8e5a); color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; justify-content: center; }
+
+    @@media (max-width: 1024px) { .frues4-header { display: none; } }
+</style>
+
+@code {
+    [Parameter] public string? LogoUrl { get; set; }
+    [Parameter] public string? CompanyName { get; set; }
+    [Parameter] public EventCallback OnSearchClicked { get; set; }
+    [Parameter] public EventCallback OnMenuClicked { get; set; }
+    private async Task OnSearchToggle() { if (OnSearchClicked.HasDelegate) await OnSearchClicked.InvokeAsync(); }
+    private async Task OnBurgerClick()  { if (OnMenuClicked.HasDelegate)   await OnMenuClicked.InvokeAsync(); }
+}

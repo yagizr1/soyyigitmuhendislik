@@ -1,0 +1,298 @@
+@using Microsoft.AspNetCore.Http;
+@using GioNextB2C.Web.Models
+@model CartSummaryViewModel
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "")
+              .Replace("/", "%2F");
+    }
+    decimal limitkontrol = Convert.ToDecimal(ViewBag.AltLimit);
+    decimal kargoFiyat = Convert.ToDecimal(ViewBag.KargoFiyat);
+    decimal ucretsizKargo = Convert.ToDecimal(ViewBag.UcretsizKargo);
+    bool kargoUcretsiz = ucretsizKargo <= Model.Basket.Total;
+    decimal kargoSay = kargoUcretsiz ? 0m : kargoFiyat;
+    decimal puanIndirim = Model.Basket.PuanIndirimTL;
+    decimal kullanilanPuan = Model.Basket.KullanilanPuan;
+    bool puanAktif = ViewBag.PuanAktif != null && (bool)ViewBag.PuanAktif;
+    decimal puanBakiye = ViewBag.PuanBakiye != null ? (decimal)ViewBag.PuanBakiye : 0m;
+    decimal puanTlDegeri = ViewBag.PuanTlDegeri != null ? (decimal)ViewBag.PuanTlDegeri : 1m;
+    decimal grandTotal = Model.Basket.Total + kargoSay - puanIndirim;
+    if (grandTotal < 0) grandTotal = 0;
+    bool sepetBos = Model.Basket.Basketlines.Count == 0;
+    bool minTutarYetersiz = limitkontrol > Model.Basket.Total;
+}
+
+<div class="pub-container fx-page">
+    <nav class="fx-breadcrumb">
+        <a href="/">Anasayfa</a> <span class="sep">/</span> <span class="cur">Sepet</span>
+    </nav>
+
+    @if (TempData["mesaj"] != null)
+    {
+        <div class="fx-alert fx-alert--danger"><i class="fa fa-circle-exclamation"></i> <span>@TempData["mesaj"]</span></div>
+    }
+
+    <div class="fx-page-head">
+        <h1>Sepetim</h1>
+        <div class="fx-page-meta">
+            <span class="fx-pill">@Model.Basket.Basketlines.Count Ürün</span>
+            @if (!sepetBos && minTutarYetersiz)
+            {
+                <span>Min. <strong>@limitkontrol ₺</strong> tutarında alışveriş yapabilirsiniz.</span>
+            }
+        </div>
+    </div>
+
+    @if (sepetBos)
+    {
+        <div class="fx-card">
+            <div class="fx-empty">
+                <div class="fx-empty__icon"><i class="fa fa-shopping-bag"></i></div>
+                <h2>Sepetiniz Boş</h2>
+                <p>Henüz sepetinize ürün eklemediniz. Hemen alışverişe başlayın, beğendiğiniz ürünleri sepete ekleyin.</p>
+                <a href="/" class="fx-btn fx-btn--primary fx-btn--lg"><i class="fa fa-arrow-left"></i> Alışverişe Başla</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="fx-steps">
+            <div class="fx-steps__item is-active"><span class="fx-steps__num">1</span> Sepet</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item"><span class="fx-steps__num">2</span> Adres</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item"><span class="fx-steps__num">3</span> Ödeme</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item"><span class="fx-steps__num">4</span> Onay</div>
+        </div>
+
+        <div class="fx-grid--checkout">
+            <div>
+                <div class="fx-card fx-card--flush">
+                    <div class="fx-card__head"><h5><i class="fa fa-basket-shopping"></i> Ürünler</h5></div>
+                    @foreach (var item in Model.Basket.Basketlines)
+                    {
+                        var _pid = item.ProductsBasket.ID;
+                        var _img = item.ProductsBasket.ProductImages?.FirstOrDefault()?.ImageUrl;
+                        var _hasImg = !string.IsNullOrEmpty(_img) && _img.Contains(item.ProductsBasket.stokKodu);
+                        var _ad = !string.IsNullOrEmpty(item.ProductsBasket.StokAciklamaB2C) && item.ProductsBasket.StokAciklamaB2C.Length >= 2
+                                  ? item.ProductsBasket.StokAciklamaB2C : item.ProductsBasket.stokAciklamasi;
+                        var _url = "/urun/" + ReplaceName(item.ProductsBasket.stokAciklamasi) + "/" + _pid;
+                        decimal _satirToplam = item.ProductsBasket.B2Csatisfiyati * item.Quantity;
+                        bool _kesirli = item.ProductsBasket.olcuBirimi1 == "KG" || item.ProductsBasket.olcuBirimi1 == "LT";
+                        <div class="fx-line">
+                            <a class="fx-line__media" href="@_url">
+                                @if (_hasImg)
+                                {
+                                    <img src="@_img" alt="@_ad">
+                                }
+                                else
+                                {
+                                    <img src="~/Content/assets-frontend/images/image-not-available.png" alt="" />
+                                }
+                            </a>
+                            <div>
+                                <a class="fx-line__name" href="@_url">@_ad</a>
+                                @if (!string.IsNullOrEmpty(item.VariantSummary))
+                                {
+                                    <div class="fx-variant-pill"><i class="fa fa-tag" style="font-size:9px;"></i>@item.VariantSummary</div>
+                                }
+                                <div class="fx-line__meta">Birim: @GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.ProductsBasket.B2Csatisfiyati)</div>
+                            </div>
+                            <div class="fx-line__end">
+                                <div class="fx-qty">
+                                    <button type="button" id="@_pid" onclick="sepetazalt(this.id)" aria-label="Azalt">−</button>
+                                    <input type="number" min="1" max="2000"
+                                           @if (_kesirli) { <text>step="0.5"</text> }
+                                           value="@(_kesirli ? item.Quantity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : ((int)item.Quantity).ToString())" readonly>
+                                    <input type="hidden" name="Quantity" id="quantity2-@_pid" value="1" />
+                                    <button type="button" id="@_pid" onclick="sepetarttir(this.id)" aria-label="Artır">+</button>
+                                </div>
+                                <span class="fx-line__price">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(_satirToplam)</span>
+                                <button type="button" class="fx-icon-btn" id="@_pid" onclick="sepetsil(this.id)" aria-label="Ürünü kaldır"><i class="fas fa-trash-alt"></i></button>
+                            </div>
+                        </div>
+                    }
+                    <div class="fx-card__head" style="border-bottom:none;border-top:1px solid var(--divider);">
+                        <a href="/" class="fx-btn fx-btn--ghost"><i class="fa fa-arrow-left"></i> Alışverişe Devam Et</a>
+                        <a href="/sepetbosalt" class="fx-btn fx-btn--danger"><i class="fa fa-trash-alt"></i> Sepeti Boşalt</a>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                @if (minTutarYetersiz)
+                {
+                    decimal eksik = limitkontrol - Model.Basket.Total;
+                    int oran = limitkontrol > 0 ? (int)((double)Model.Basket.Total / (double)limitkontrol * 100) : 0;
+                    <div class="fx-alert fx-alert--warn" style="flex-direction:column;align-items:stretch;">
+                        <div><i class="fa fa-shopping-basket"></i> Min. tutara ulaşmanıza <strong>@eksik ₺</strong> kaldı.</div>
+                        <div class="fx-progress"><div class="fx-progress__bar" style="width:@(oran)%"></div></div>
+                    </div>
+                }
+
+                @if (puanAktif && puanBakiye > 0 && !sepetBos)
+                {
+                    <div class="fx-card" style="margin-bottom:16px;">
+                        <div class="fx-card__head"><h5><span class="material-icons-outlined" style="font-size:18px;">card_giftcard</span> Puanlarımı Kullan</h5></div>
+                        <div class="fx-card__body">
+                            <p style="margin:0 0 12px;font-size:.85rem;color:var(--text-secondary);">
+                                Bakiyeniz: <strong style="color:var(--primary);">@puanBakiye.ToString("N2") puan</strong>
+                                (≈ @GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(puanBakiye * puanTlDegeri))
+                            </p>
+                            @if (kullanilanPuan > 0)
+                            {
+                                <div class="fx-alert fx-alert--success" style="margin:0;">
+                                    <span style="flex:1;">✓ <strong>@kullanilanPuan.ToString("N2") puan</strong> kullanıldı (-@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(puanIndirim))</span>
+                                    <button type="button" class="fx-btn fx-btn--danger" style="padding:5px 12px;font-size:.75rem;" onclick="fruesPuanIptal()">Kaldır</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div style="display:flex;gap:8px;align-items:stretch;">
+                                    <input type="number" class="fx-input" id="puanKullanInput" min="0" step="1" placeholder="Kullanmak istediğin puan" />
+                                    <button type="button" class="fx-btn fx-btn--primary" onclick="fruesPuanKullan()">Uygula</button>
+                                </div>
+                                <div id="puanKullanMsg" class="fx-hint"></div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div class="fx-card fx-summary fx-summary--sticky">
+                    <div class="fx-card__head"><h5>Sepet Toplamı</h5></div>
+                    <div class="fx-card__body">
+                        <div class="fx-summary__row"><span>Alt Toplam</span><strong>@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.Basket.Total)</strong></div>
+                        <div class="fx-summary__row">
+                            <span>Kargo Ücreti</span>
+                            @if (kargoUcretsiz)
+                            {
+                                <span class="fx-pill fx-pill--free">Ücretsiz</span>
+                            }
+                            else
+                            {
+                                <strong>@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(kargoFiyat)</strong>
+                            }
+                        </div>
+                        @if (puanIndirim > 0)
+                        {
+                            <div class="fx-summary__row" style="color:var(--success);"><span>Puan İndirimi</span><strong style="color:var(--success);">-@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(puanIndirim)</strong></div>
+                        }
+                        <div class="fx-summary__total"><span>Toplam</span><span class="fx-amount sepettoplam">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(grandTotal)</span></div>
+
+                        @if (limitkontrol <= Model.Basket.Total)
+                        {
+                            @if (Context.Session.GetString("userid") != null && ViewBag.Teslimat != null && (int)ViewBag.Teslimat == 1)
+                            {
+                                string baslangictarih = DateTime.Now.ToString("yyyy-MM-dd");
+                                string bitistarih = DateTime.Now.AddDays(5).ToString("yyyy-MM-dd");
+                                DateTime systemDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day, 17, 0, 0);
+                                if (DateTime.Now > systemDate)
+                                {
+                                    baslangictarih = DateTime.Now.AddDays(1).ToString("yyyy-MM-dd");
+                                    bitistarih = DateTime.Now.AddDays(6).ToString("yyyy-MM-dd");
+                                }
+                                <input type="hidden" id="teslimaturl" value="/Account/teslimat/@Context.Session.GetString("userid")">
+                                <div class="fx-field" style="margin-top:16px;">
+                                    <label for="teslimattarihi">Teslimat Günü</label>
+                                    <input class="fx-input" type="date" id="teslimattarihi" name="TeslimatTarihi" min="@baslangictarih" max="@bitistarih">
+                                </div>
+                                <div class="fx-field">
+                                    <label for="teslimatsaati">Teslimat Saati</label>
+                                    <select class="fx-select" name="TeslimatSaati" id="teslimatsaati">
+                                        <option value="Farketmez">Farketmez</option>
+                                        <option value="10:00 - 12:00">10:00 - 12:00</option>
+                                        <option value="12:00 - 14:00">12:00 - 14:00</option>
+                                        <option value="14:00 - 16:00">14:00 - 16:00</option>
+                                        <option value="16:00 - 18:00">16:00 - 18:00</option>
+                                        <option value="18:00 - 20:00">18:00 - 20:00</option>
+                                        <option value="20:00 - 22:00">20:00 - 22:00</option>
+                                    </select>
+                                </div>
+                            }
+
+                            @if (Context.Session.GetString("userid") != null)
+                            {
+                                <a class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg" style="margin-top:16px;" href="/Adres?id=@Context.Session.GetString("userid")">Alışverişi Tamamla <i class="fa fa-arrow-right"></i></a>
+                            }
+                            else
+                            {
+                                <a class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg" style="margin-top:16px;" href="/Adress">Alışverişi Tamamla <i class="fa fa-arrow-right"></i></a>
+                            }
+                        }
+                        else
+                        {
+                            <button class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg is-disabled" style="margin-top:16px;" disabled title="Min. sepet tutarına ulaşmadınız.">Min. tutara ulaşılmadı</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@* Sepet satır işlemleri. sepetarttir/sepetazalt/sepetsil yalnızca legacy
+   _view.cshtml'de tanımlıydı; Frues layout'ta tanımsız oldukları için bu
+   sayfadaki +/- ve sil butonları hiç çalışmıyordu. Frues'in kendi
+   uçlarına bağlanıp guard ile korunuyorlar. *@
+<script>
+    (function () {
+        function refreshAndReload() {
+            if (window.fruesRefreshCartDrawer) { try { window.fruesRefreshCartDrawer(); } catch (e) { } }
+            location.reload();
+        }
+        function post(url) {
+            return fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        }
+        if (typeof window.sepetarttir !== 'function') {
+            window.sepetarttir = function (id) { post('/basketadd?productId=' + id + '&quantity=1').then(refreshAndReload).catch(refreshAndReload); };
+        }
+        if (typeof window.sepetazalt !== 'function') {
+            window.sepetazalt = function (id) { post('/basketazalt?productId=' + id + '&quantity=1').then(refreshAndReload).catch(refreshAndReload); };
+        }
+        if (typeof window.sepetsil !== 'function') {
+            window.sepetsil = function (id) { post('/basketdelete?productId=' + id).then(refreshAndReload).catch(refreshAndReload); };
+        }
+    })();
+
+    function fruesPuanKullan() {
+        var v = document.getElementById('puanKullanInput').value;
+        var msg = document.getElementById('puanKullanMsg');
+        if (!v || +v <= 0) { msg.textContent = 'Geçerli bir puan girin'; msg.style.color = 'var(--danger)'; return; }
+        var fd = new FormData(); fd.append('puan', v);
+        fetch('/basket/puan-kullan', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.success) { location.reload(); }
+                else { msg.textContent = d.message || 'Hata'; msg.style.color = 'var(--danger)'; }
+            });
+    }
+    function fruesPuanIptal() {
+        fetch('/basket/puan-iptal', { method: 'POST', credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function () { location.reload(); });
+    }
+</script>

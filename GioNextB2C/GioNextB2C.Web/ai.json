@@ -1,0 +1,47 @@
+{
+  "DefaultProvider": "groq",
+  "Providers": {
+    "groq": {
+      "Active": true,
+      "ApiKey": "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",
+      "Model": "llama-3.1-8b-instant",
+      "AutoFallback": false
+    },
+    "cloudflare": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    },
+    "huggingface": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    },
+    "aihorde": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    },
+    "leonardo": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    },
+    "openai": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    },
+    "replicate": {
+      "Active": false,
+      "ApiKey": "",
+      "Model": "",
+      "AutoFallback": false
+    }
+  }
+}

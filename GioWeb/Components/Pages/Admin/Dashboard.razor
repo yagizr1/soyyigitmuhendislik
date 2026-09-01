@@ -1,0 +1,199 @@
+@page "/admin/dashboard"
+@page "/admin"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject NavigationManager Nav
+@inject LocalizationService L
+
+<PageTitle>@L["AppTitle"] - @L["Dashboard"]</PageTitle>
+
+<div style="padding: 8px;">
+    <!-- TOP STAT CARDS -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 28px;">
+        <!-- Toplam Ziyaretçi -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; padding: 24px; color: #fff; position: relative; overflow: hidden;">
+            <div style="position: absolute; right: -10px; top: -10px; font-size: 5rem; opacity: 0.35;">👥</div>
+            <div style="font-size: 0.85rem; opacity: 0.9; margin-bottom: 8px;">@L["TotalVisitors"]</div>
+            <div style="font-size: 2rem; font-weight: 800;">@_totalVisitors</div>
+        </div>
+        <!-- Bugünkü Ziyaret -->
+        <div style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); border-radius: 16px; padding: 24px; color: #fff; position: relative; overflow: hidden;">
+            <div style="position: absolute; right: -10px; top: -10px; font-size: 5rem; opacity: 0.35;">📈</div>
+            <div style="font-size: 0.85rem; opacity: 0.9; margin-bottom: 8px;">@L["TodayVisits"]</div>
+            <div style="font-size: 2rem; font-weight: 800;">@_todayVisits</div>
+        </div>
+        <!-- Haftalık Ziyaret -->
+        <div style="background: linear-gradient(135deg, #fc5c7d 0%, #6a82fb 100%); border-radius: 16px; padding: 24px; color: #fff; position: relative; overflow: hidden;">
+            <div style="position: absolute; right: -10px; top: -10px; font-size: 5rem; opacity: 0.35;">📊</div>
+            <div style="font-size: 0.85rem; opacity: 0.9; margin-bottom: 8px;">@L["WeeklyVisits"]</div>
+            <div style="font-size: 2rem; font-weight: 800;">@_weeklyVisits</div>
+        </div>
+        <!-- Ort. Kalma Süresi -->
+        <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); border-radius: 16px; padding: 24px; color: #fff; position: relative; overflow: hidden;">
+            <div style="position: absolute; right: -10px; top: -10px; font-size: 5rem; opacity: 0.35;">⏱️</div>
+            <div style="font-size: 0.85rem; opacity: 0.9; margin-bottom: 8px;">@L["AvgStayDuration"]</div>
+            <div style="font-size: 2rem; font-weight: 800;">@_avgStaySeconds @L["Seconds"]</div>
+        </div>
+    </div>
+
+    <!-- SECONDARY STAT CARDS -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 28px;">
+        <div style="background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px;">
+            <div style="width: 50px; height: 50px; border-radius: 12px; background: rgba(59,130,246,0.1); display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">📦</div>
+            <div><div style="font-size: 1.5rem; font-weight: 700; color: #1e293b;">@_productCount</div><div style="font-size: 0.8rem; color: #64748b;">@L["Products"]</div></div>
+        </div>
+        <div style="background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px;">
+            <div style="width: 50px; height: 50px; border-radius: 12px; background: rgba(16,185,129,0.1); display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">🏗️</div>
+            <div><div style="font-size: 1.5rem; font-weight: 700; color: #1e293b;">@_projectCount</div><div style="font-size: 0.8rem; color: #64748b;">@L["Projects"]</div></div>
+        </div>
+        <div style="background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px;">
+            <div style="width: 50px; height: 50px; border-radius: 12px; background: rgba(245,158,11,0.1); display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">✉️</div>
+            <div><div style="font-size: 1.5rem; font-weight: 700; color: #1e293b;">@_messageCount</div><div style="font-size: 0.8rem; color: #64748b;">@L["Messages"]</div></div>
+        </div>
+        <div style="background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px;">
+            <div style="width: 50px; height: 50px; border-radius: 12px; background: rgba(239,68,68,0.1); display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">📋</div>
+            <div><div style="font-size: 1.5rem; font-weight: 700; color: #1e293b;">@_quoteCount</div><div style="font-size: 0.8rem; color: #64748b;">@L["QuoteRequests"]</div></div>
+        </div>
+    </div>
+
+    <!-- CHARTS ROW -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+        <div style="background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.06);">
+            <h4 style="margin: 0 0 16px; font-weight: 700; font-size: 1rem; color: #1e293b;">🌍 @L["MostPopularCity"]</h4>
+            @if (_locationStats.Any())
+            {
+                <RadzenChart Style="height: 250px;">
+                    <RadzenPieSeries Data="@_locationStats" Title="@L["Visits"]" CategoryProperty="CategoryName" ValueProperty="Count" />
+                </RadzenChart>
+            }
+            else
+            {
+                <div style="height: 250px; display: flex; align-items: center; justify-content: center; color: #94a3b8;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5rem; margin-bottom: 8px;">🌐</div>
+                        <div>@L["NoDataAvailable"]</div>
+                    </div>
+                </div>
+            }
+        </div>
+        <div style="background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.06);">
+            <h4 style="margin: 0 0 16px; font-weight: 700; font-size: 1rem; color: #1e293b;">🔥 @L["MostPopularPages"]</h4>
+            @if (_pageStats.Any())
+            {
+                <RadzenChart Style="height: 250px;">
+                    <RadzenBarSeries Data="@_pageStats" CategoryProperty="CategoryName" ValueProperty="Count" Title="@L["Views"]" />
+                </RadzenChart>
+            }
+            else
+            {
+                <div style="height: 250px; display: flex; align-items: center; justify-content: center; color: #94a3b8;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 2.5rem; margin-bottom: 8px;">📄</div>
+                        <div>@L["NoDataAvailable"]</div>
+                    </div>
+                </div>
+            }
+        </div>
+        <div style="background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.06);">
+            <h4 style="margin: 0 0 16px; font-weight: 700; font-size: 1rem; color: #1e293b;">📈 @L["VisitorTrend"] (@L["Last7Days"])</h4>
+            <RadzenChart Style="height: 250px;">
+                <RadzenLineSeries Data="@_dailyTrend" CategoryProperty="Day" ValueProperty="Count" Title="@L["Visits"]" Smooth="true" />
+            </RadzenChart>
+        </div>
+    </div>
+
+    <!-- Popüler Şehir -->
+    @if (!string.IsNullOrEmpty(_locationStats.FirstOrDefault()?.CategoryName))
+    {
+        <div style="margin-top: 20px; background: linear-gradient(135deg, #1e293b, #334155); border-radius: 14px; padding: 20px 28px; color: #fff; display: flex; align-items: center; gap: 16px;">
+            📍
+            <div>
+                <div style="font-size: 0.8rem; opacity: 0.7;">@L["MostPopularCity"]</div>
+                <div style="font-size: 1.25rem; font-weight: 700;">@_locationStats.First().CategoryName</div>
+            </div>
+        </div>
+    }
+</div>
+
+@implements IDisposable
+@code {
+    private int _productCount;
+    private int _messageCount;
+    private int _quoteCount;
+    private int _projectCount;
+    private int _totalVisitors;
+    private int _todayVisits;
+    private int _weeklyVisits;
+    private int _avgStaySeconds;
+
+    private List<StatItem> _locationStats = new();
+    private List<StatItem> _pageStats = new();
+    private List<StatItem> _dailyTrend = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        try { await LoadStats(); } catch { }
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+
+
+    private async Task LoadStats()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        _productCount = await db.Products.IgnoreQueryFilters().CountAsync();
+        _messageCount = await db.ContactMessages.CountAsync();
+        _quoteCount = await db.QuoteRequests.CountAsync();
+        _projectCount = await db.Projects.CountAsync();
+
+        // Visitor Stats
+        try
+        {
+            _totalVisitors = await db.VisitorLogs.Select(x => x.SessionId).Distinct().CountAsync();
+            _todayVisits = await db.VisitorLogs.Where(x => x.Timestamp >= DateTime.Today).CountAsync();
+            _weeklyVisits = await db.VisitorLogs.Where(x => x.Timestamp >= DateTime.Today.AddDays(-7)).CountAsync();
+            
+            var avgDuration = await db.VisitorLogs.AverageAsync(x => (double?)x.StayDurationSeconds) ?? 0;
+            _avgStaySeconds = (int)Math.Round(avgDuration);
+
+            _locationStats = await db.VisitorLogs
+                .Where(x => !string.IsNullOrEmpty(x.City))
+                .GroupBy(x => x.City)
+                .Select(g => new StatItem { CategoryName = g.Key ?? L["Unknown"], Count = g.Count() })
+                .OrderByDescending(x => x.Count)
+                .Take(5)
+                .ToListAsync();
+
+            _pageStats = await db.VisitorLogs
+                .GroupBy(x => x.PageUrl)
+                .Select(g => new StatItem { CategoryName = g.Key.Replace(Nav.BaseUri, "/"), Count = g.Count() })
+                .OrderByDescending(x => x.Count)
+                .Take(5)
+                .ToListAsync();
+
+            var startDate = DateTime.Today.AddDays(-6);
+            var trend = new List<StatItem>();
+            for (int i = 0; i < 7; i++)
+            {
+                var date = startDate.AddDays(i);
+                var count = await db.VisitorLogs.CountAsync(x => x.Timestamp.Date == date.Date);
+                trend.Add(new StatItem { Day = date.ToString("dd/MM"), Count = count });
+            }
+            _dailyTrend = trend;
+        }
+        catch
+        {
+            // VisitorLogs table might not exist yet
+            _dailyTrend = Enumerable.Range(0, 7).Select(i => new StatItem { Day = DateTime.Today.AddDays(i - 6).ToString("dd/MM"), Count = 0 }).ToList();
+        }
+    }
+
+    public class StatItem { 
+        public string CategoryName { get; set; } = ""; 
+        public string Day { get; set; } = "";
+        public int Count { get; set; } 
+    }
+}

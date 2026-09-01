@@ -1,0 +1,90 @@
+@model GioNextB2C.Web.Models.BrandingViewModel
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Helpers
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "");
+    }
+}
+
+<div class="fx-page">
+    <div class="pub-container">
+        <nav class="fx-breadcrumb">
+            <a href="/">Anasayfa</a> <span class="sep">/</span> <span class="cur">Markalar</span>
+        </nav>
+
+        <div class="fx-page-head">
+            <h1>Markalar</h1>
+            @if (ViewBag.saydi != null)
+            {
+                <div class="fx-page-meta"><span class="fx-pill">@ViewBag.saydi marka</span></div>
+            }
+        </div>
+
+        @if (Model.BrandingList != null && Model.BrandingList.Any())
+        {
+            <div class="fx-brand-grid">
+                @foreach (var cat in Model.BrandingList)
+                {
+                    var logoUrl = BrandLogoHelper.GetBrandLogoUrl(cat.MarkaKodu);
+                    var imagePath = logoUrl.Replace("~/", "/");
+                    <a class="fx-brand-card" href="/marka/@ReplaceName(@cat.MarkaKodu)/@cat.ID">
+                        <div class="fx-brand-card__media">
+                            <img src="@imagePath" alt="@cat.MarkaKodu"
+                                 onerror="this.src='/Content/assets-frontend/images/image-not-available.png';">
+                        </div>
+                        <div class="fx-brand-card__name">@cat.MarkaKodu</div>
+                    </a>
+                }
+            </div>
+
+            @if (ViewBag.pagecount != null && Convert.ToInt32(ViewBag.pagecount) > 1)
+            {
+                <div class="fx-pager">
+                    @if (ViewBag.page != null && Convert.ToInt32(ViewBag.page) > 1)
+                    {
+                        <a href="/markalar?page=@(Convert.ToInt32(ViewBag.page) - 1)" class="fx-btn fx-btn--ghost">← Önceki</a>
+                    }
+                    <span class="fx-pager__info">Sayfa @ViewBag.page / @ViewBag.pagecount</span>
+                    @if (ViewBag.page != null && ViewBag.pagecount != null && Convert.ToInt32(ViewBag.page) < Convert.ToInt32(ViewBag.pagecount))
+                    {
+                        <a href="/markalar?page=@(Convert.ToInt32(ViewBag.page) + 1)" class="fx-btn fx-btn--ghost">Sonraki →</a>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="fx-card">
+                <div class="fx-empty">
+                    <div class="fx-empty__icon"><i class="fa fa-tag"></i></div>
+                    <h2>Marka bulunamadı</h2>
+                    <p>Henüz marka kaydı eklenmemiş.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>

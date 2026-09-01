@@ -1,0 +1,865 @@
+@page "/urunler/{Slug}"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject WishlistService Wishlist
+@inject SiteSettingsService SS
+@inject GroqAiService AI
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject LiveSupportService LiveSupport
+@inject TooltipService TooltipService
+@inject DialogService DialogService
+@implements IDisposable
+
+<PageTitle>@(_product != null ? L.GetLocalizedTitle(_product) : L["ProductDetails"]) — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+
+@if (_product == null)
+{
+    <div style="padding:150px 0; text-align:center;">
+        <RadzenProgressBar Circular="true" Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <RadzenText Text="@L["ProductLoading"]" TextStyle="TextStyle.Body1" class="mt-4" />
+    </div>
+}
+else
+{
+    <section style="background: #f8fafc; padding: 40px 0;">
+        <div class="pub-container">
+            <RadzenRow Gap="3rem">
+                <!-- LEFT: GALLERY -->
+                <RadzenColumn Size="12" SizeMD="7">
+                    <RadzenCard Style="padding: 10px; border-radius: 20px; overflow: hidden; background: white; position:relative;">
+                        <div style="position:absolute; top:20px; right:20px; z-index:100;">
+                             <RadzenButton Icon="@(Wishlist.IsLiked(_product.Id) ? "favorite" : "favorite_border")" 
+                                           ButtonStyle="ButtonStyle.Light" 
+                                           Click="@(() => Wishlist.Toggle(_product.Id))" 
+                                           Style="@($"border-radius:50%; width:50px; height:50px; box-shadow: 0 8px 15px rgba(0,0,0,0.1); color: {(Wishlist.IsLiked(_product.Id) ? "#ef4444" : "#94a3b8")}; font-size:1.6rem;")" />
+                        </div>
+
+                        @{
+                            var allImages = new List<string>();
+                            if (!string.IsNullOrEmpty(_product.ImageUrl)) allImages.Add(_product.ImageUrl);
+                            allImages.AddRange(_product.Images.Select(x => x.ImageUrl));
+                        }
+
+                        @if (allImages.Any())
+                        {
+                            <div style="height: 360px; border-radius: 12px; overflow: hidden; background: white; display:flex; align-items:center; justify-content:center; cursor: zoom-in; position:relative; border: 1.5px solid #f1f5f9; padding: 10px;"
+                                 @onclick="@(() => _isLightboxOpen = true)" class="p-main-img-container shadow-sm">
+                                <img src="@allImages[_carouselIndex]" style="max-width:100%; max-height:100%; object-fit:contain; transition: 0.5s ease-in-out;" referrerpolicy="no-referrer" />
+
+                                @if (allImages.Count > 1)
+                                {
+                                    <button type="button" class="p-img-nav p-img-nav-left"
+                                            @onclick="PrevImage" @onclick:stopPropagation="true"
+                                            aria-label="Önceki">
+                                        <RadzenIcon Icon="chevron_left" Style="font-size:1.8rem;" />
+                                    </button>
+                                    <button type="button" class="p-img-nav p-img-nav-right"
+                                            @onclick="NextImage" @onclick:stopPropagation="true"
+                                            aria-label="@L["Next"]">
+                                        <RadzenIcon Icon="chevron_right" Style="font-size:1.8rem;" />
+                                    </button>
+                                }
+
+                                <div class="btn-hover-zoom" style="position:absolute; bottom:20px; right:20px; width:46px; height:46px; border-radius:50%; background:white; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(0,0,0,0.1); border: 1px solid #eee; transition:0.3s; z-index:10;">
+                                    <RadzenIcon Icon="zoom_in" Style="color:var(--rz-primary); font-size:1.5rem;" />
+                                </div>
+                            </div>
+
+                            <div style="position:relative; margin-top:10px;">
+                                @if (allImages.Count > 5)
+                                {
+                                    <button type="button" class="p-thumb-nav p-thumb-nav-left"
+                                            @onclick="ScrollThumbsLeft" aria-label="Önceki">
+                                        <RadzenIcon Icon="chevron_left" Style="font-size:1.4rem;" />
+                                    </button>
+                                    <button type="button" class="p-thumb-nav p-thumb-nav-right"
+                                            @onclick="ScrollThumbsRight" aria-label="@L["Next"]">
+                                        <RadzenIcon Icon="chevron_right" Style="font-size:1.4rem;" />
+                                    </button>
+                                }
+                                <div @ref="_thumbScrollContainer" style="display:flex; gap:12px; overflow-x:auto; padding: 8px 10px 8px; -ms-overflow-style: none; scrollbar-width: none; scroll-behavior:smooth;" class="custom-scroll">
+                                    @for (int i = 0; i < allImages.Count; i++)
+                                    {
+                                        var idx = i;
+                                        var imgUrl = allImages[i];
+                                        <div style="min-width:100px; width:100px; height:100px; border-radius:15px; overflow:hidden; border: 3px solid @(idx == _carouselIndex ? "var(--primary)" : "transparent"); cursor:pointer; transition:0.3s; background:white; padding:8px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); box-sizing:border-box;"
+                                             @onclick="@(() => _carouselIndex = idx)" class="p-thumb-item">
+                                            <img src="@imgUrl" style="width:100%; height:100%; object-fit:contain; transition:0.3s;" referrerpolicy="no-referrer" />
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </RadzenCard>
+
+                    @{
+                        var groupList = new List<Product> { _product };
+                        groupList.AddRange(_familyProducts);
+                        groupList = groupList.GroupBy(x => x.Id).Select(g => g.First()).OrderBy(x => x.NameTr).ToList();
+                    }
+
+                    @if (groupList.Count > 1)
+                    {
+                        <div style="margin-top:30px; padding: 0 15px 15px 15px; background: white; border-radius: 20px; border: 1.5px solid #f1f5f9; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+                            <h5 style="font-weight: 800; margin: 0; padding: 8px 0 10px 15px; color: #1e293b; font-size: 1.1rem;">@L["OptionsAndModels"]</h5>
+                            
+                            <div style="position:relative; display:flex; align-items:center;">
+                                @if (groupList.Count > 4)
+                                {
+                                    <RadzenButton Icon="chevron_left" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" 
+                                                  Style="border-radius:50%; position:absolute; left:-10px; z-index:10; box-shadow:0 2px 10px rgba(0,0,0,0.15); width:36px; height:36px; padding:0;" 
+                                                  Click="@ScrollAltLeft" />
+                                }
+                                
+                                <div @ref="_altScrollContainer" style="display:flex; gap:12px; overflow-x:auto; padding:5px 15px 15px 15px; width:100%; -ms-overflow-style:none; scrollbar-width:none; scroll-behavior:smooth;" class="custom-scroll">
+                                    @foreach (var alt in groupList)
+                                    {
+                                        var isActive = alt.Id == _product.Id;
+                                        var borderStyle = isActive ? "2px solid var(--primary)" : "1px solid #e2e8f0";
+                                        
+                                        <div style="min-width:110px; width:110px; display:flex; flex-direction:column; align-items:center; cursor:pointer; transition:0.3s; background:#f8fafc; padding:7px; border-radius:12px; border: @borderStyle; text-decoration:none;" 
+                                             @onclick="@(() => NavigateToProduct(alt.Slug))" class="p-thumb-item">
+                                            <div style="width:100%; height:75px; background:white; border-radius:8px; display:flex; justify-content:center; align-items:center; margin-bottom:8px; overflow:hidden;">
+                                                <img src="@(alt.ImageUrl ?? (alt.Images?.Any() == true ? alt.Images.OrderBy(x => x.SortOrder).First().ImageUrl : "/images/placeholder.png"))" style="max-height:100%; max-width:100%; object-fit:contain;" referrerpolicy="no-referrer" />
+                                            </div>
+                                            <span style="font-size:0.7rem; font-weight:700; color:#334155; text-align:center; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">@L.GetLocalizedTitle(alt)</span>
+                                        </div>
+                                    }
+                                </div>
+
+                                @if (groupList.Count > 4)
+                                {
+                                    <RadzenButton Icon="chevron_right" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" 
+                                                  Style="border-radius:50%; position:absolute; right:-10px; z-index:10; box-shadow:0 2px 10px rgba(0,0,0,0.15); width:36px; height:36px; padding:0;" 
+                                                  Click="@ScrollAltRight" />
+                                }
+                            </div>
+                        </div>
+                    }
+                </RadzenColumn>
+
+                <!-- RIGHT: BRIEF INFO -->
+                <RadzenColumn Size="12" SizeMD="5">
+                    <div style="position: sticky; top: 120px;">
+                        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="mb-3">
+                            <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@(_product.Category != null ? L.GetLocalizedTitle(_product.Category) : L["Categories"])" Style="padding: 6px 14px; border-radius: 50px; text-transform: uppercase; font-weight:700;" />
+                            @if (_product.Brand != null && !_hideBrand && !_product.Brand.IsHidden)
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@(_product.Brand.Name)" Style="padding: 6px 14px; border-radius: 50px; text-transform: uppercase; font-weight:700; background:#64748b; color:white;" />
+                            }
+                            @if (_product.Collection != null && !((_hideBrand || (_product.Brand?.IsHidden ?? false)) && _product.Brand != null && string.Equals(_product.Collection.NameTr, _product.Brand.Name, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="@(_product.Collection.NameTr)" Style="padding: 6px 14px; border-radius: 50px; text-transform: uppercase; font-weight:700; background:var(--rz-primary); color:white;" />
+                            }
+                        </RadzenStack>
+                        
+                        <RadzenText Text="@L.GetLocalizedTitle(_product)" 
+                                    TextStyle="TextStyle.DisplayH4" Style="font-weight: 800; color: var(--primary); margin-bottom: 15px; line-height: 1.2;" />
+                        
+                        <RadzenText Text="@L["DefaultProductDescription"]" 
+                                    TextStyle="TextStyle.Body1" Style="color: #475569; line-height: 1.7; margin-bottom: 40px;" />
+
+                        @if (_product.HasWood || _product.HasMetal || _product.HasUpholstery)
+                        {
+                            <div style="margin-bottom:20px; display:flex; gap:10px; flex-wrap:wrap; width: 100%;">
+                                @if (_product.HasWood) { <RadzenButton Text="@L["WoodColors"]" Icon="palette" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Click="@(() => OpenColorPopup("Ahsap"))" Style="flex: 1; min-width: 140px; font-weight: 700; border-radius: 8px; text-transform: uppercase; font-size: 0.8rem;" /> }
+                                @if (_product.HasMetal) { <RadzenButton Text="@L["MetalColors"]" Icon="palette" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Click="@(() => OpenColorPopup("Metal"))" Style="flex: 1; min-width: 140px; font-weight: 700; border-radius: 8px; text-transform: uppercase; font-size: 0.8rem;" /> }
+                                @if (_product.HasUpholstery) { <RadzenButton Text="@L["UpholsteryColors"]" Icon="palette" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" Click="@(() => OpenColorPopup("Doseme"))" Style="flex: 1; min-width: 140px; font-weight: 700; border-radius: 8px; text-transform: uppercase; font-size: 0.8rem;" /> }
+                            </div>
+                        }
+
+                        @if (_product.Variants?.Any(v => v.IsActive) == true)
+                        {
+                            var activeVariants = _product.Variants.Where(v => v.IsActive).OrderBy(v => v.SortOrder).ToList();
+                            <div style="margin-bottom:20px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                    <span style="font-weight:800; color:#1e293b; font-size:0.95rem;">📐 @L["SelectDimension"]</span>
+                                    <RadzenButton Text="@L["ViewAllDimensions"]" Icon="grid_view" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" 
+                                                  Click="@(() => _showVariantGallery = true)" Style="font-weight:700;" />
+                                </div>
+                                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                    @foreach (var v in activeVariants)
+                                    {
+                                        var variant = v;
+                                        var isSelected = _selectedVariant?.Id == variant.Id;
+                                        <div @onclick="@(() => _selectedVariant = isSelected ? null : variant)" 
+                                             style="padding:8px 16px; border-radius:10px; cursor:pointer; transition:0.3s; font-size:0.8rem; font-weight:700;
+                                                    border:2px solid @(isSelected ? "var(--primary)" : "#e2e8f0");
+                                                    background:@(isSelected ? "color-mix(in srgb, var(--primary) 10%, white)" : "white");
+                                                    color:@(isSelected ? "var(--primary)" : "#475569");">
+                                            @($"{variant.Width ?? "-"}×{variant.Depth ?? "-"}×{variant.Height ?? "-"}")
+                                        </div>
+                                    }
+                                </div>
+                                @if (_selectedVariant != null)
+                                {
+                                    <div style="margin-top:12px; padding:14px; background:#f0fdf4; border-radius:12px; border:1px solid #bbf7d0;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                            <div>
+                                                <span style="font-size:0.75rem; color:#64748b;">@L["SubProductCode"]:</span>
+                                                <span style="font-weight:800; color:#1e293b; margin-left:4px;">@(_selectedVariant.VariantCode ?? "-")</span>
+                                            </div>
+                                            <div>
+                                                <span style="font-size:0.75rem; color:#64748b;">@L["Dimensions"]:</span>
+                                                <span style="font-weight:800; color:#1e293b; margin-left:4px;">@($"{_selectedVariant.Width} × {_selectedVariant.Depth} × {_selectedVariant.Height} cm")</span>
+                                            </div>
+@* @if (_selectedVariant.SalePrice > 0)
+                                            {
+                                                <div>
+                                                    <span style="font-size:0.75rem; color:#64748b;">Fiyat:</span>
+                                                    <span style="font-weight:900; color:var(--primary); margin-left:4px; font-size:1.1rem;">@_selectedVariant.SalePrice.ToString("C2")</span>
+                                                </div>
+                                            } *@
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <RadzenStack Orientation="Orientation.Vertical" Gap="1rem">
+                            <RadzenButton Text="@L["GetQuote"].ToUpper()" Icon="description" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" 
+                                          Style="height: 60px; font-weight: 700; border-radius: 12px; font-size: 1.1rem;" class="btn-premium-hover"
+                                          Click="@OpenQuoteDialog" />
+                            
+                            <div style="display:flex; gap:10px;">
+                                @if (!string.IsNullOrWhiteSpace(_whatsappPhone))
+                                {
+                                    <a href="https://wa.me/@(_whatsappPhone)?text=@(string.Format(L["WA_Inquiry"], L.GetLocalizedTitle(_product)))"
+                                       target="_blank" style="flex:1; text-decoration:none;" class="btn-premium-hover">
+                                        <RadzenButton Text="WhatsApp" Icon="chat" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Large"
+                                                      Style="height: 60px; font-weight: 700; border-radius: 12px; width:100%;" />
+                                    </a>
+                                }
+                                <RadzenButton Text="@L["LiveSupport"]" Icon="support_agent" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Large"
+                                              Style="height: 60px; font-weight: 700; border-radius: 12px; flex:1;" class="btn-premium-hover"
+                                              Click="@(() => LiveSupport.RequestToggle(string.Format(L["WA_Inquiry"], L.GetLocalizedTitle(_product))))" />
+                            </div>
+                        </RadzenStack>
+
+                        <div style="margin-top: 30px; background: rgba(255,255,255,0.5); padding: 15px; border-radius: 15px; border: 1px dashed #cbd5e1;">
+                              <RadzenRow>
+                                  @{
+                                      bool showDelivery = !string.IsNullOrWhiteSpace(_product.DeliveryTime) && _product.DeliveryTime != "0";
+                                      int colSize = showDelivery ? 4 : 6;
+                                  }
+                                  <RadzenColumn Size="@colSize">
+                                      <RadzenText Text="@L["ProductCode"]" TextStyle="TextStyle.Caption" Style="margin-bottom:0;" />
+                                      <RadzenText Text="@(string.IsNullOrWhiteSpace(_product.ProductCode) ? $"PRO-{_product.Id:0000}" : _product.ProductCode)" TextStyle="TextStyle.Subtitle2" Style="font-weight: 700; margin-bottom:0;" />
+                                  </RadzenColumn>
+                                  <RadzenColumn Size="@colSize">
+                                      <RadzenText Text="@L["Dimensions"]" TextStyle="TextStyle.Caption" Style="margin-bottom:0;" />
+                                      <RadzenText Text="@($"{_product.Width ?? "-"} x {_product.Depth ?? "-"} x {_product.Height ?? "-"} cm")" TextStyle="TextStyle.Subtitle2" Style="font-weight: 700; margin-bottom:0;" />
+                                  </RadzenColumn>
+                                  @if (showDelivery)
+                                  {
+                                      <RadzenColumn Size="4">
+                                          <RadzenText Text="@L["Delivery"]" TextStyle="TextStyle.Caption" Style="margin-bottom:0;" />
+                                          <RadzenText Text="@_product.DeliveryTime" TextStyle="TextStyle.Subtitle2" Style="font-weight: 700; margin-bottom:0;" />
+                                      </RadzenColumn>
+                                  }
+                              </RadzenRow>
+                        </div>
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+        </div>
+    </section>
+
+    <!-- DESCRIPTION & AI TABS -->
+    <section style="padding: 100px 0;">
+        <div class="pub-container">
+            <RadzenTabs TabPosition="TabPosition.Top" RenderMode="TabRenderMode.Client">
+                <Tabs>
+                    <RadzenTabsItem Text="@L["ProductDetails"]">
+                        <div style="padding: 40px; background: #fff; border-radius: 15px; line-height: 1.8; color: #334155;">
+                            @((MarkupString)L.GetLocalizedDescription(_product))
+                        </div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"AI {L["Assistant"]}")" >
+                         <div style="max-width: 800px; margin: 0 auto; padding: 40px;">
+                             <div style="background: #f1f5f9; padding: 30px; border-radius: 20px; border: 1px solid #e2e8f0;">
+                                 <div style="display:flex; align-items:center; gap:15px; margin-bottom:25px;">
+                                     <div style="width:50px; height:50px; background:var(--rz-primary); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white;">
+                                         <RadzenIcon Icon="smart_toy" />
+                                     </div>
+                                     <div>
+                                         <RadzenText Text="@($"AI {L["Assistant"]}"  )" TextStyle="TextStyle.Subtitle1" Style="font-weight: 800; margin: 0;" />
+                                         <RadzenText Text="@L["MessageWrite"]" TextStyle="TextStyle.Caption" />
+                                     </div>
+                                 </div>
+                                 <div id="ai-chat-box" style="height: 300px; overflow-y: auto; background: white; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+                                     @foreach (var m in _messages)
+                                     {
+                                         <div style="display:flex; justify-content:@(m.IsUser ? "flex-end" : "flex-start"); margin-bottom: 15px;">
+                                             <div style="max-width: 85%; padding: 12px 18px; border-radius: 15px; font-size: 0.95rem; line-height: 1.5; 
+                                                         background: @(m.IsUser ? "var(--rz-primary)" : "#f8fafc"); 
+                                                         color: @(m.IsUser ? "white" : "var(--primary)");
+                                                         border-bottom-@(m.IsUser ? "right" : "left")-radius: 2px;">
+                                                 @m.Text
+                                             </div>
+                                         </div>
+                                     }
+                                     @if (_aiTyping)
+                                     {
+                                         <RadzenProgressBar Mode="ProgressBarMode.Indeterminate" Style="width: 100px; margin-bottom: 20px;" />
+                                     }
+                                 </div>
+                                 <div style="display:flex; gap:10px;">
+                                     <RadzenTextBox @bind-Value="_userInput" Placeholder="@L["MessageWrite"]" Style="flex:1; height: 50px; border-radius: 12px;" @onkeydown="@(async e => { if (e.Key == "Enter") await SendMessage(); })" />
+                                     <RadzenButton Icon="send" ButtonStyle="ButtonStyle.Primary" Click="@SendMessage" IsBusy="_aiTyping" Style="width: 60px; height: 50px; border-radius: 12px;" />
+                                 </div>
+                             </div>
+                         </div>
+                    </RadzenTabsItem>
+                </Tabs>
+            </RadzenTabs>
+        </div>
+    </section>
+
+    <!-- RELATED SECTION -->
+    <section style="padding: 100px 0; background: #f8fafc;">
+        <div class="pub-container">
+            <RadzenText Text="@(_isFromCollection ? L["OtherProductsYouMayLike"] : L["SimilarProducts"])" TextStyle="TextStyle.H5" Style="font-weight: 950; margin-bottom: 40px; text-align: center; color:#1e293b; letter-spacing:-1px;" />
+            
+            @if (!_relatedProducts.Any())
+            {
+                <div style="text-align:center; color:#cbd5e1; padding:40px;">
+                    <RadzenIcon Icon="layers_clear" Style="font-size:3rem; opacity:0.3;" />
+                    <p>@L["NoResults"]</p>
+                </div>
+            }
+            else
+            {
+                <RadzenRow Gap="2rem">
+                    @foreach (var rp in _relatedProducts)
+                    {
+                        var prodId = rp.Id;
+                        var prodSlug = rp.Slug;
+                        <RadzenColumn Size="12" SizeSM="6" SizeMD="3">
+                            <div class="product-modern-card" @onclick="@(() => NavigateToProduct(prodSlug))">
+                                <div class="card-fav-overlay @(Wishlist.IsLiked(prodId) ? "is-liked" : "")">
+                                    <RadzenButton Icon="@(Wishlist.IsLiked(prodId) ? "favorite" : "favorite_border")" 
+                                                  ButtonStyle="ButtonStyle.Light" 
+                                                  Click="@(() => ToggleFav(prodId))" 
+                                                  @onclick:stopPropagation="true"
+                                                  title="@(Wishlist.IsLiked(prodId) ? L["RemoveFavorite"] : L["AddFavorite"])"
+                                                  Style="@($"border-radius:50%; width:40px; height:40px; background:white; color:{(Wishlist.IsLiked(prodId) ? "var(--primary)" : "#cbd5e1")}; box-shadow:0 8px 15px rgba(0,0,0,0.1); border:none;")" />
+                                </div>
+                                <div class="card-image-box">
+                                    <img src="@(rp.ImageUrl ?? (rp.Images.Any() ? rp.Images.OrderBy(x => x.SortOrder).First().ImageUrl : "/images/placeholder.png"))" 
+                                         alt="@rp.NameTr" loading="lazy" referrerpolicy="no-referrer" />
+                                </div>
+                                <div class="card-body-box">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                        <span class="card-type-label" style="font-size:0.65rem;">@(rp.Category != null ? L.GetLocalizedTitle(rp.Category) : "")</span>
+                                        <span class="card-serial-label" style="font-size:0.65rem;">#@prodId.ToString("0000")</span>
+                                    </div>
+                                    <h4 class="card-item-title" style="font-size:1.05rem; margin-bottom:15px;">@L.GetLocalizedTitle(rp)</h4>
+                                    <div class="card-footer-flex">
+                                        @if (!string.IsNullOrWhiteSpace(_whatsappPhone))
+                                        {
+                                            <a href="https://wa.me/@(_whatsappPhone)?text=@(string.Format(L["WA_Inquiry"], L.GetLocalizedTitle(rp)))"
+                                               target="_blank" @onclick:stopPropagation="true" class="p-action-glow wa-btn-glow"
+                                               title="WhatsApp"
+                                               style="width:40px; height:40px;">
+                                                <RadzenIcon Icon="chat" Style="font-size:1.3rem;" />
+                                            </a>
+                                        }
+                                        <RadzenButton Icon="visibility" ButtonStyle="ButtonStyle.Primary" 
+                                                      Click="@(() => NavigateToProduct(prodSlug))"
+                                                      @onclick:stopPropagation="true"
+                                                      title="@L["ProductDetails"]"
+                                                      class="p-action-glow detail-btn-glow" 
+                                                      Style="width:40px; height:40px;" />
+                                    </div>
+                                </div>
+                            </div>
+                        </RadzenColumn>
+                    }
+                </RadzenRow>
+            }
+
+            @if (_collectionBackupProducts.Any())
+            {
+                <div style="margin-top: 80px; padding-top: 40px; border-top: 1px solid #e2e8f0;">
+                    <RadzenText Text="@L["OtherProductsYouMayLike"]" TextStyle="TextStyle.H6" Style="font-weight: 800; margin-bottom: 30px; text-align: center; color:#64748b;" />
+                    <RadzenRow Gap="1.5rem">
+                         @foreach (var bp in _collectionBackupProducts)
+                         {
+                             <RadzenColumn Size="12" SizeSM="6" SizeMD="2">
+                                 <div class="product-modern-card" @onclick="@(() => NavigateToProduct(bp.Slug))" style="transform: scale(0.95);">
+                                     <div class="card-image-box" style="height:120px;">
+                                         <img src="@(bp.ImageUrl ?? "/images/placeholder.png")" style="max-height:100%;" />
+                                     </div>
+                                     <div class="card-body-box" style="padding:10px;">
+                                         <h5 style="font-size:0.85rem; margin:0; font-weight:700;">@bp.NameTr</h5>
+                                     </div>
+                                 </div>
+                             </RadzenColumn>
+                         }
+                    </RadzenRow>
+                </div>
+            }
+
+            @if (_product.Collection != null)
+            {
+                <div style="margin-top: 100px; position:relative; border-radius:30px; overflow:hidden; min-height:400px; display:flex; align-items:center; background:#000;">
+                    <img src="@(_product.Collection.ImageUrl)" alt="@_product.Collection.NameTr" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0.6;" />
+                    <div style="position:relative; z-index:10; padding:60px; max-width:600px;">
+                        <RadzenBadge Text="@L["AboutThisCollection"].ToUpper()" Style="background:rgba(255,255,255,0.2); backdrop-filter:blur(10px); color:white; margin-bottom:20px; border-radius:50px; padding:8px 20px; font-weight:800;" />
+                        <h2 style="font-size:3rem; font-weight:900; color:white; margin-bottom:20px; letter-spacing:-2px;">@L.GetLocalizedTitle(_product.Collection)</h2>
+                        <p style="color:rgba(255,255,255,0.8); font-size:1.2rem; line-height:1.7; margin:0;">@L.GetLocalizedDescription(_product.Collection)</p>
+                        <RadzenButton Text="@L["SeeEntireCollection"]" ButtonStyle="ButtonStyle.Light" class="mt-4" 
+                                      Click="@(() => Nav.NavigateTo($"/urunler?collection={_product.Collection.Slug}"))"
+                                      Style="background:white; color:black; font-weight:800; border-radius:12px; height:50px; padding:0 30px;" />
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <style>
+    .p-thumb-item:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important; }
+    .p-thumb-item:hover img { transform: scale(1.1); }
+
+    /* Ana resim üzerindeki ileri/geri butonları */
+    .p-img-nav {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        width: 44px; height: 44px; border-radius: 50%;
+        background: rgba(255,255,255,0.92); color: #1e293b;
+        border: 1px solid #e2e8f0; cursor: pointer; z-index: 20;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+        transition: background .15s, color .15s, transform .15s, box-shadow .15s;
+        opacity: 0;
+    }
+    .p-main-img-container:hover .p-img-nav { opacity: 1; }
+    .p-img-nav-left { left: 14px; }
+    .p-img-nav-right { right: 14px; }
+    .p-img-nav:hover { background: var(--rz-primary); color: #fff; box-shadow: 0 10px 24px rgba(0,0,0,0.2); }
+
+    /* Thumbnail strip yan kaydırma butonları */
+    .p-thumb-nav {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #fff; color: #475569;
+        border: 1px solid #e2e8f0; cursor: pointer; z-index: 5;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .p-thumb-nav-left { left: -4px; }
+    .p-thumb-nav-right { right: -4px; }
+    .p-thumb-nav:hover { background: var(--rz-primary); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,0.18); }
+    .btn-hover-zoom:hover { transform: scale(1.15); box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important; }
+    .btn-premium-hover:hover { box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important; filter: brightness(1.05); }
+
+    .product-modern-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 2px solid transparent; border-radius: 20px; overflow: hidden; transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1); height: 100%; cursor: pointer; box-shadow: 0 8px 25px rgba(0,0,0,0.03); }
+    .product-modern-card:hover { border-color: var(--primary) !important; box-shadow: 0 20px 50px rgba(196, 30, 30, 0.1) !important; transform: translateY(-8px); }
+    .card-fav-overlay { position: absolute; top: 12px; right: 12px; z-index: 100; opacity: 0; transform: translateY(-5px) scale(0.8); transition: 0.3s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-fav-overlay, .card-fav-overlay.is-liked { opacity: 1; transform: translateY(0) scale(1); }
+    .card-image-box { position: relative; height: 180px; padding: 15px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .card-image-box img { max-width: 100%; max-height: 100%; object-fit: contain; transition: 0.8s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-image-box img { transform: scale(1.1); }
+    .card-body-box { padding: 15px 20px; border-top: 1.5px solid #f8fafc; flex: 1; display: flex; flex-direction: column; }
+    .card-type-label { font-size: 0.7rem; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1.5px; }
+    .card-serial-label { font-size: 0.7rem; color: #94a3b8; font-weight: 800; background: #f8fafc; padding: 3px 8px; border-radius: 6px; border: 1.5px solid #f1f5f9; }
+    .card-item-title { margin: 10px 0 20px; font-weight: 900; color: #0f172a; line-height: 1.3; transition: 0.3s; flex: 1; letter-spacing: -0.3px; }
+    .product-modern-card:hover .card-item-title { color: var(--primary); }
+    .card-footer-flex { display: flex; justify-content: space-between; align-items: center; margin-top: auto; opacity: 0; visibility: hidden; transform: translateY(15px); transition: 0.4s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-footer-flex { opacity: 1 !important; visibility: visible !important; transform: translateY(0) !important; }
+    .p-action-glow { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; transition: 0.3s; cursor: pointer; text-decoration: none; border: none; }
+    .detail-btn-glow { background: var(--primary); color: white !important; box-shadow: 0 8px 15px rgba(196, 30, 30, 0.2); }
+    .wa-btn-glow { background: #25D366; color: white !important; box-shadow: 0 8px 15px rgba(37, 211, 102, 0.2); }
+    .p-action-glow:hover { transform: scale(1.1) rotate(5deg); filter: brightness(1.1); }
+    </style>
+
+    @if (_isColorPopupOpen)
+    {
+        <div style="position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9998; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(10px); transition:0.3s;" 
+             @onclick="@(() => _isColorPopupOpen = false)">
+             
+             <!-- CLOSE BUTTON -->
+             <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Click="@(() => _isColorPopupOpen = false)" 
+                           Style="position:absolute; top:25px; right:25px; border-radius:50%; width:55px; height:55px; z-index:10001; box-shadow:0 5px 15px rgba(0,0,0,0.3); background:white; color:black;" />
+
+             <!-- CONTENT BOX -->
+             <div style="background:white; border-radius:20px; width:100%; max-width:900px; max-height:85vh; overflow-y:auto; padding:30px; box-shadow:0 20px 50px rgba(0,0,0,0.5);" @onclick:stopPropagation="true">
+                 <h3 style="font-weight:900; color:#1e293b; margin-bottom:20px;">@L["ColorPalette"] - @GetMaterialLabel(_activeColorPopupType)</h3>
+                 @foreach (var grp in _allColorGroups.Where(g => g.MaterialType == _activeColorPopupType).OrderBy(g => g.SortOrder))
+                 {
+                     <div style="margin-bottom:25px; padding:15px; border:1px solid #e2e8f0; border-radius:15px; background:#f8fafc;">
+                         <h5 style="font-weight:800; color:#334155; margin-bottom:15px;">@grp.Name @(!string.IsNullOrEmpty(grp.SubType) ? $" ({grp.SubType})" : "")</h5>
+                         <div style="display:flex; flex-wrap:wrap; gap:15px;">
+                             @foreach (var swatch in grp.Swatches.Where(s => s.IsActive).OrderBy(s => s.SortOrder))
+                             {
+                                 <div style="width:100px; cursor:pointer;" @onclick="@(() => OpenSwatchGallery(grp.Swatches.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToList(), swatch))">
+                                     <div style="width:100px; height:100px; border-radius:10px; overflow:hidden; border:2px solid transparent; transition:0.3s;" class="p-thumb-item">
+                                         @if (!string.IsNullOrEmpty(swatch.ImageUrl)) {
+                                             <img src="@swatch.ImageUrl" style="width:100%; height:100%; object-fit:cover;" />
+                                         }
+                                         else {
+                                             <div style="width:100%; height:100%; background:#e2e8f0; display:flex; align-items:center; justify-content:center;"><RadzenIcon Icon="palette" /></div>
+                                         }
+                                     </div>
+                                     <div style="text-align:center; font-size:0.75rem; font-weight:700; margin-top:8px; color:#475569;">@swatch.Code</div>
+                                 </div>
+                             }
+                         </div>
+                     </div>
+                 }
+             </div>
+        </div>
+    }
+
+    @if (_isSwatchGalleryOpen && _swatchGalleryItems.Any())
+    {
+        <div style="position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(15px); transition:0.3s;" 
+             @onclick="@(() => _isSwatchGalleryOpen = false)">
+             
+             <!-- CLOSE BUTTON -->
+             <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Click="@(() => _isSwatchGalleryOpen = false)" 
+                           Style="position:absolute; top:25px; right:25px; border-radius:50%; width:55px; height:55px; z-index:10001; box-shadow:0 5px 15px rgba(0,0,0,0.3); background:white; color:black;" />
+
+             <!-- NAVIGATION BUTTONS -->
+             @if (_swatchGalleryItems.Count > 1)
+             {
+                 <RadzenButton Icon="chevron_left" ButtonStyle="ButtonStyle.Light" Click="@(() => _swatchGalleryIndex = _swatchGalleryIndex == 0 ? _swatchGalleryItems.Count - 1 : _swatchGalleryIndex - 1)" @onclick:stopPropagation="true"
+                               Style="position:absolute; left:25px; top:50%; transform:translateY(-50%); border-radius:50%; width:60px; height:60px; z-index:10001; background:rgba(255,255,255,0.15); color:white; border:none; backdrop-filter:blur(5px);" class="gallery-nav-btn" />
+                 
+                 <RadzenButton Icon="chevron_right" ButtonStyle="ButtonStyle.Light" Click="@(() => _swatchGalleryIndex = _swatchGalleryIndex == _swatchGalleryItems.Count - 1 ? 0 : _swatchGalleryIndex + 1)" @onclick:stopPropagation="true"
+                               Style="position:absolute; right:25px; top:50%; transform:translateY(-50%); border-radius:50%; width:60px; height:60px; z-index:10001; background:rgba(255,255,255,0.15); color:white; border:none; backdrop-filter:blur(5px);" class="gallery-nav-btn" />
+             }
+
+             <!-- MAIN IMAGE & TEXT -->
+             <div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px; padding-bottom:140px;" @onclick:stopPropagation="true">
+                 @{ var currentSwatch = _swatchGalleryItems[_swatchGalleryIndex]; }
+                 
+                 <!-- TOP TEXT -->
+                 <div style="margin-bottom:25px; color:white; text-align:center; animation: fadeInGallery 0.4s ease-out; z-index:10002;">
+                     <h3 style="font-weight:900; margin:0 0 5px 0; font-size:2rem; text-shadow: 0 2px 15px rgba(0,0,0,0.8);">@currentSwatch.Code</h3>
+                     @if(!string.IsNullOrEmpty(currentSwatch.Description)) { <p style="color:rgba(255,255,255,0.8); margin:0; font-size:1.1rem; font-weight:600; text-shadow: 0 1px 5px rgba(0,0,0,0.5);">@currentSwatch.Description</p> }
+                 </div>
+
+                 <img src="@(currentSwatch.ImageUrl ?? "/images/placeholder.png")" style="max-width:100%; max-height:60vh; border-radius:12px; box-shadow:0 40px 100px rgba(0,0,0,0.6); object-fit:contain; animation: fadeInGallery 0.4s ease-out;" alt="@currentSwatch.Code" />
+
+                 <!-- THUMBNAILS CAROUSEL WITH BUTTONS -->
+                 <div style="position:absolute; bottom:35px; left:50%; transform:translateX(-50%); width:95%; max-width:900px; display:flex; align-items:center; gap:15px; z-index:10002;">
+                     
+                     <RadzenButton Icon="chevron_left" ButtonStyle="ButtonStyle.Light" Click="@(() => _swatchGalleryIndex = _swatchGalleryIndex == 0 ? _swatchGalleryItems.Count - 1 : _swatchGalleryIndex - 1)" @onclick:stopPropagation="true"
+                                   Style="border-radius:50%; width:50px; height:50px; background:rgba(255,255,255,0.1); color:white; border:1px solid rgba(255,255,255,0.2); backdrop-filter:blur(10px);" class="gallery-nav-btn" />
+
+                     <div style="flex:1; background:white; padding:10px; border-radius:20px; border:1px solid #ddd; box-shadow: 0 10px 40px rgba(0,0,0,0.3); overflow:hidden;">
+                         <div style="display:flex; gap:12px; overflow-x:auto; padding:5px; justify-content:flex-start;" class="custom-scroll">
+                             @foreach (var (sw, idx) in _swatchGalleryItems.Select((v, i) => (v, i)))
+                             {
+                                 <div style="min-width:70px; width:70px; height:70px; border-radius:10px; overflow:hidden; cursor:pointer; border:3px solid @(idx == _swatchGalleryIndex ? "var(--rz-primary)" : "transparent"); transition:0.3s; opacity:1; flex-shrink:0; background: white; box-shadow:0 4px 8px rgba(0,0,0,0.1);"
+                                      @onclick="@(() => _swatchGalleryIndex = idx)" @onclick:stopPropagation="true">
+                                     <img src="@(sw.ImageUrl ?? "/images/placeholder.png")" style="width:100%; height:100%; object-fit:cover; filter:@(idx == _swatchGalleryIndex ? "none" : "brightness(0.95)")" />
+                                 </div>
+                             }
+                         </div>
+                     </div>
+
+                     <RadzenButton Icon="chevron_right" ButtonStyle="ButtonStyle.Light" Click="@(() => _swatchGalleryIndex = _swatchGalleryIndex == _swatchGalleryItems.Count - 1 ? 0 : _swatchGalleryIndex + 1)" @onclick:stopPropagation="true"
+                                   Style="border-radius:50%; width:50px; height:50px; background:rgba(255,255,255,0.1); color:white; border:1px solid rgba(255,255,255,0.2); backdrop-filter:blur(10px);" class="gallery-nav-btn" />
+                 </div>
+                 
+                 <div style="position:absolute; bottom:15px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,0.5); font-size:0.8rem; font-weight:800; letter-spacing:3px; z-index:10003;">
+                     @(_swatchGalleryIndex + 1) / @_swatchGalleryItems.Count
+                 </div>
+             </div>
+        </div>
+    }
+
+    @if (_isLightboxOpen && allImages.Any())
+    {
+        <div style="position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(15px); transition:0.3s;" 
+             @onclick="@(() => _isLightboxOpen = false)">
+            
+            <!-- CLOSE BUTTON -->
+            <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Click="@(() => _isLightboxOpen = false)" 
+                           Style="position:absolute; top:25px; right:25px; border-radius:50%; width:55px; height:55px; z-index:10001; box-shadow:0 5px 15px rgba(0,0,0,0.3); background:white; color:black;" />
+
+            <!-- NAVIGATION BUTTONS -->
+            @if (allImages.Count > 1)
+            {
+                <RadzenButton Icon="chevron_left" ButtonStyle="ButtonStyle.Light" Click="@PrevImage" @onclick:stopPropagation="true"
+                               Style="position:absolute; left:25px; top:50%; transform:translateY(-50%); border-radius:50%; width:60px; height:60px; z-index:10001; background:rgba(255,255,255,0.15); color:white; border:none; backdrop-filter:blur(5px);" class="gallery-nav-btn" />
+                
+                <RadzenButton Icon="chevron_right" ButtonStyle="ButtonStyle.Light" Click="@NextImage" @onclick:stopPropagation="true"
+                               Style="position:absolute; right:25px; top:50%; transform:translateY(-50%); border-radius:50%; width:60px; height:60px; z-index:10001; background:rgba(255,255,255,0.15); color:white; border:none; backdrop-filter:blur(5px);" class="gallery-nav-btn" />
+                
+                <!-- COUNTER INDICATOR -->
+                <div style="position:absolute; bottom:30px; left:50%; transform:translateX(-50%); color:white; background:rgba(0,0,0,0.72); padding:8px 20px; border-radius:50px; font-weight:700; z-index:10001; backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.18); box-shadow:0 4px 16px rgba(0,0,0,0.35); text-shadow:0 1px 2px rgba(0,0,0,0.5);">
+                    @(_carouselIndex + 1) / @allImages.Count
+                </div>
+            }
+
+            <!-- MAIN IMAGE -->
+            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; padding:40px;" @onclick:stopPropagation="true">
+                <img src="@allImages[_carouselIndex]" style="max-width:100%; max-height:100%; border-radius:12px; box-shadow:0 40px 100px rgba(0,0,0,0.6); object-fit:contain; animation: fadeInGallery 0.4s ease-out;" alt="Gallery Image" />
+            </div>
+        </div>
+
+        <style>
+            @("@")keyframes fadeInGallery { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+            .gallery-nav-btn:hover { background: rgba(255,255,255,0.3) !important; transform: translateY(-50%) scale(1.1) !important; }
+        </style>
+    }
+
+    @if (_showVariantGallery && _product?.Variants?.Any(v => v.IsActive) == true)
+    {
+        var galleryVariants = _product.Variants.Where(v => v.IsActive).OrderBy(v => v.SortOrder).ToList();
+        <div style="position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(10px);" 
+             @onclick="@(() => _showVariantGallery = false)">
+            <div style="position:absolute; top:20px; right:20px; z-index:10001;">
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Click="@(() => _showVariantGallery = false)" @onclick:stopPropagation="true"
+                              Style="border-radius:50%; width:50px; height:50px; background:rgba(255,255,255,0.1); color:white; border:1px solid rgba(255,255,255,0.2);" />
+            </div>
+            <div style="max-width:900px; width:100%; max-height:90vh; overflow-y:auto; padding:20px;" @onclick:stopPropagation="true">
+                <h3 style="color:white; font-weight:900; text-align:center; margin-bottom:30px;">📐 @L.GetLocalizedTitle(_product) - @L["ViewAllDimensions"]</h3>
+                <div style="display:flex; flex-wrap:wrap; gap:20px; justify-content:center;">
+                    @foreach (var v in galleryVariants)
+                    {
+                        <div style="width:260px; background:white; border-radius:16px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.3);">
+                            @if (!string.IsNullOrEmpty(v.VectorImageUrl))
+                            {
+                                <div style="height:180px; background:#f8fafc; display:flex; align-items:center; justify-content:center; padding:15px; border-bottom:1px solid #f1f5f9;">
+                                    <img src="@v.VectorImageUrl" style="max-height:100%; max-width:100%; object-fit:contain;" referrerpolicy="no-referrer" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div style="height:120px; background:#f8fafc; display:flex; align-items:center; justify-content:center; border-bottom:1px solid #f1f5f9;">
+                                    <RadzenIcon Icon="straighten" Style="font-size:3rem; color:#cbd5e1;" />
+                                </div>
+                            }
+                            <div style="padding:16px;">
+                                <div style="font-weight:800; color:#1e293b; font-size:0.85rem; margin-bottom:6px;">@(v.VariantCode ?? "-")</div>
+                                <div style="font-size:0.8rem; color:#64748b; margin-bottom:8px;">
+                                    <span style="font-weight:700;">@($"{v.Width ?? "-"} × {v.Depth ?? "-"} × {v.Height ?? "-"} cm")</span>
+                                </div>
+@* @if (v.SalePrice > 0)
+                                {
+                                    <div style="font-weight:900; color:var(--primary); font-size:1.1rem;">@v.SalePrice.ToString("C2")</div>
+                                } *@
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    private Product? _product;
+    private List<Product> _familyProducts = new();
+    private bool _hideBrand;
+    private string _whatsappPhone = "";
+    private List<Product> _relatedProducts = new();
+    private List<Product> _collectionBackupProducts = new();
+    private List<ChatMessage> _messages = new();
+    private string _userInput = "";
+    private bool _aiTyping, _isFromCollection, _shouldScroll, _isLightboxOpen;
+    private int _carouselIndex;
+    private ElementReference _altScrollContainer;
+    private ElementReference _thumbScrollContainer;
+    private List<string> allImages = new();
+    private List<ColorSwatchGroup> _allColorGroups = new();
+    private bool _isColorPopupOpen, _isSwatchGalleryOpen;
+    private string _activeColorPopupType = "";
+    private int _swatchGalleryIndex;
+    private List<ColorSwatch> _swatchGalleryItems = new();
+    private bool _showVariantGallery;
+    private ProductVariant? _selectedVariant;
+
+    protected override void OnInitialized()
+    {
+        Wishlist.OnChange += StateHasChanged;
+        L.OnLanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { TooltipService.Close(); } catch { }
+        _carouselIndex = 0;
+        _hideBrand = (await SS.GetSettingAsync("hide_brand")) == "true";
+        _whatsappPhone = (await SS.GetSettingAsync("whatsapp_phone") ?? "").Trim();
+        using var db = await DbFactory.CreateDbContextAsync();
+        _product = await db.Products
+            .Include(p => p.Category)
+            .Include(p => p.Brand)
+            .Include(p => p.Collection)
+            .Include(p => p.Images)
+            .Include(p => p.ProductAlternatives)
+                .ThenInclude(pa => pa.AlternativeProduct)
+                .ThenInclude(ap => ap.Images)
+            .Include(p => p.Variants)
+            .FirstOrDefaultAsync(p => p.Slug == Slug);
+        
+        if (_product != null)
+        {
+            // Aile (Opsiyonlar ve Modeller) — hem giden hem gelen ProductAlternative ilişkileri
+            // üzerinden hesaplanır; böylece alt ürün sayfasında da tüm aile görünür.
+            var famIds = new HashSet<int> { _product.Id };
+            famIds.UnionWith(_product.ProductAlternatives.Select(pa => pa.AlternativeProductId));
+            var incomingMasters = await db.ProductAlternatives
+                .Where(x => x.AlternativeProductId == _product.Id)
+                .Select(x => x.ProductId).ToListAsync();
+            famIds.UnionWith(incomingMasters);
+            if (incomingMasters.Count > 0)
+            {
+                var siblings = await db.ProductAlternatives
+                    .Where(x => incomingMasters.Contains(x.ProductId))
+                    .Select(x => x.AlternativeProductId).ToListAsync();
+                famIds.UnionWith(siblings);
+            }
+            famIds.Remove(_product.Id);
+            _familyProducts = famIds.Count == 0
+                ? new List<Product>()
+                : await db.Products.Include(p => p.Images)
+                    .Where(p => famIds.Contains(p.Id) && (p.IsActive || !p.IsMaster))
+                    .ToListAsync();
+
+            allImages = new List<string>();
+            if (!string.IsNullOrEmpty(_product.ImageUrl)) allImages.Add(_product.ImageUrl);
+            if (_product.Images != null) allImages.AddRange(_product.Images.OrderBy(x => x.SortOrder).Select(x => x.ImageUrl));
+            if (_product.CollectionId.HasValue)
+            {
+                _isFromCollection = true;
+                _relatedProducts = await db.Products.Include(p => p.Category).Include(p => p.Images)
+                    .Where(p => p.CollectionId == _product.CollectionId && p.Id != _product.Id && p.IsActive)
+                    .OrderBy(p => p.SortOrder).Take(4).ToListAsync();
+                
+                // If collection has few products, fill with category mates
+                if (_relatedProducts.Count < 4)
+                {
+                    var catMates = await db.Products.Include(p => p.Category).Include(p => p.Images)
+                        .Where(p => p.CategoryId == _product.CategoryId && p.Id != _product.Id && p.CollectionId != _product.CollectionId && p.IsActive)
+                        .Take(4 - _relatedProducts.Count).ToListAsync();
+                    _relatedProducts.AddRange(catMates);
+                }
+            }
+            else
+            {
+                _isFromCollection = false;
+                _relatedProducts = await db.Products.Include(p => p.Category).Include(p => p.Images)
+                    .Where(p => p.CategoryId == _product.CategoryId && p.Id != _product.Id && p.IsActive)
+                    .Take(4).ToListAsync();
+            }
+
+            if (!_messages.Any()) _messages.Add(new ChatMessage { Text = string.Format(L["AiAssistantWelcome"], L.GetLocalizedTitle(_product)), IsUser = false });
+
+            var matTypes = new List<string>();
+            if (_product.HasMetal) matTypes.Add("Metal");
+            if (_product.HasWood) matTypes.Add("Ahsap");
+            if (_product.HasUpholstery) matTypes.Add("Doseme");
+
+            if (matTypes.Any()) {
+                _allColorGroups = await db.ColorSwatchGroups.Include(g => g.Swatches).Where(g => g.IsActive && matTypes.Contains(g.MaterialType)).OrderBy(g => g.SortOrder).ToListAsync();
+            }
+        }
+        _shouldScroll = true;
+    }
+
+    private void OpenColorPopup(string type)
+    {
+        _activeColorPopupType = type;
+        _isColorPopupOpen = true;
+    }
+
+    private string GetMaterialLabel(string type) => type switch { "Metal" => L["Metal"], "Ahsap" => L["Wood"], "Doseme" => L["Upholstery"], _ => type };
+
+    private void OpenSwatchGallery(List<ColorSwatch> swatches, ColorSwatch active)
+    {
+        _swatchGalleryItems = swatches;
+        _swatchGalleryIndex = swatches.IndexOf(active);
+        _isSwatchGalleryOpen = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldScroll) { _shouldScroll = false; try { await JS.InvokeVoidAsync("window.scrollTo", 0, 0); } catch { } }
+    }
+
+    private async Task ScrollAltLeft() { try { await JS.InvokeVoidAsync("GioWeb.scrollAlt", _altScrollContainer, -250); } catch { } }
+    private async Task ScrollAltRight() { try { await JS.InvokeVoidAsync("GioWeb.scrollAlt", _altScrollContainer, 250); } catch { } }
+    private async Task ScrollThumbsLeft() { try { await JS.InvokeVoidAsync("GioWeb.scrollAlt", _thumbScrollContainer, -250); } catch { } }
+    private async Task ScrollThumbsRight() { try { await JS.InvokeVoidAsync("GioWeb.scrollAlt", _thumbScrollContainer, 250); } catch { } }
+
+    private void NextImage()
+    {
+        if (allImages.Count <= 1) return;
+        _carouselIndex = (_carouselIndex + 1) % allImages.Count;
+    }
+
+    private void PrevImage()
+    {
+        if (allImages.Count <= 1) return;
+        _carouselIndex = (_carouselIndex - 1 + allImages.Count) % allImages.Count;
+    }
+
+    private void ToggleFav(int id) { Wishlist.Toggle(id); StateHasChanged(); }
+    private void NavigateToProduct(string slug) { if(slug == Slug) return; try { TooltipService.Close(); } catch { } Nav.NavigateTo($"/urunler/{slug}"); }
+
+    private async Task OpenQuoteDialog()
+    {
+        if (_product == null) return;
+        
+        await DialogService.OpenAsync<GioWeb.Components.Public.ProductQuoteDialog>(
+            $"{L["GetQuote"]}: {L.GetLocalizedTitle(_product)}",
+            new Dictionary<string, object> { 
+                { "ProductName", _product.NameTr }, 
+                { "ProductId", _product.Id },
+                { "ProductImageUrl", _product.ImageUrl ?? (_product.Images?.Any() == true ? _product.Images.OrderBy(i => i.SortOrder).First().ImageUrl : "") }
+            },
+            new DialogOptions() { Width = "550px", Resizable = false, Draggable = true, CloseDialogOnOverlayClick = true }
+        );
+    }
+
+    private string _brandSiteContent = "";
+    private bool _brandScanned = false;
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(_userInput)) return;
+        var userMsg = _userInput; _userInput = ""; _messages.Add(new ChatMessage { Text = userMsg, IsUser = true }); _aiTyping = true; StateHasChanged();
+        
+        try {
+            if (!_brandScanned && _product?.Brand != null && !string.IsNullOrEmpty(_product.Brand.WebsiteUrl))
+            {
+                _brandScanned = true;
+                _brandSiteContent = await AI.ScrapeWebsiteAsync(_product.Brand.WebsiteUrl);
+            }
+
+            var promptPrefix = $"Product Sales Assistant. \nProduct: {_product?.NameTr}. \nBrand: {_product?.Brand?.Name}. ";
+            if (!string.IsNullOrEmpty(_brandSiteContent)) {
+                promptPrefix += $"\nBrand Website Context (from {_product?.Brand?.WebsiteUrl}): {_brandSiteContent}";
+            }
+            promptPrefix += "\n\nUser Question: ";
+
+            var response = await AI.GetChatResponseAsync($"{promptPrefix}{userMsg}");
+            _messages.Add(new ChatMessage { Text = response, IsUser = false });
+        } catch { _messages.Add(new ChatMessage { Text = L["AiAssistantTyping"], IsUser = false }); }
+        _aiTyping = false; StateHasChanged();
+    }
+
+    private string GetText(string tr, string en, string de, string fr, string es, string it, string pt, string ar)
+    {
+        return L.CurrentLanguage switch { "en" => !string.IsNullOrEmpty(en) ? en : tr, "de" => !string.IsNullOrEmpty(de) ? de : tr, "fr" => !string.IsNullOrEmpty(fr) ? fr : tr, "es" => !string.IsNullOrEmpty(es) ? es : tr, "it" => !string.IsNullOrEmpty(it) ? it : tr, "pt" => !string.IsNullOrEmpty(pt) ? pt : tr, "ar" => !string.IsNullOrEmpty(ar) ? ar : tr, _ => tr };
+    }
+
+    public void Dispose()
+    {
+        Wishlist.OnChange -= StateHasChanged;
+        L.OnLanguageChanged -= OnLanguageChanged;
+    }
+    public class ChatMessage { public string Text { get; set; } = ""; public bool IsUser { get; set; } }
+}

@@ -1,0 +1,6 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Ürünler"; }
+<div class="page-header">
+    <h1><span class="material-icons" style="vertical-align:middle;color:#c0392b;">inventory_2</span> Ürünler</h1>
+</div>
+<component type="typeof(GioNextB2C.Web.Components.AdminProductGrid)" render-mode="Server" />

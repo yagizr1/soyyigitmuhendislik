@@ -1,0 +1,359 @@
+@using Microsoft.AspNetCore.Components
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .sl-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .sl-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .sl-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .sl-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .sl-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 600; }
+    .sl-view-btn:hover { background: #f1f5f9; }
+    .sl-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .sl-view-btn .material-icons { font-size: 16px; }
+    .sl-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .sl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .sl-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .sl-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .sl-card.inactive { opacity: .6; }
+    .sl-cover { aspect-ratio: 16/9; background: linear-gradient(135deg, #f0f4ff, #ede4ff); overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+    .sl-cover img { width: 100%; height: 100%; object-fit: contain; padding: 8px; background: #fff; }
+    .sl-cover .ph { color: #cbd5e1; font-size: 3.5rem; }
+    .sl-cover-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .sl-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 700; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; }
+    .sl-pill.active { background: rgba(40,167,69,.92); color: #fff; }
+    .sl-pill.inactive { background: rgba(108,117,125,.85); color: #fff; }
+    .sl-pill.sort { background: rgba(255,255,255,.85); color: #1a1d24; }
+
+    .sl-body { padding: 14px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .sl-title { font-weight: 700; color: #1a1d24; margin: 0; font-size: 1rem; }
+    .sl-sub { font-size: .82rem; color: #64748b; margin: 0; }
+    .sl-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .sl-meta-chip { font-size: .72rem; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; display: inline-flex; align-items: center; gap: 4px; }
+    .sl-meta-chip .material-icons { font-size: 12px; }
+
+    .sl-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 6px; }
+    .sl-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .8rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .sl-btn .material-icons { font-size: 15px; }
+    .sl-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .sl-btn.toggle:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .sl-btn.del { color: #dc2626; border-color: #fecaca; flex: 0 0 auto; padding: 7px 12px; }
+    .sl-btn.del:hover { background: #dc2626; color: #fff; }
+
+    .sl-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+
+    .grid-container { padding: 0; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .img-preview { width: 80px; height: 40px; object-fit: cover; border-radius: 4px; }
+</style>
+
+<div class="sl-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">view_carousel</span> Slider Yönetimi (@(items?.Count ?? 0))</h3>
+    <div class="sl-toolbar-right">
+        <div class="sl-view-toggle">
+            <button class="sl-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons">grid_view</span> Kart</button>
+            <button class="sl-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"'><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+        <button class="sl-btn-add" @onclick="AddNew"><span class="material-icons">add_photo_alternate</span> Yeni Slider</button>
+    </div>
+</div>
+
+@if (items == null || !items.Any())
+{
+    <div class="sl-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">view_carousel</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz slider yok</h4>
+        <p style="color:#999;margin:0;">Yeni Slider ile başla.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="sl-grid">
+        @foreach (var s in items)
+        {
+            var cardCls = s.IsActive ? "sl-card" : "sl-card inactive";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="sl-cover">
+                    @if (!string.IsNullOrEmpty(s.ImagePath))
+                    {
+                        <img src="@s.ImagePath" alt="@s.TitleTr" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">image</span>
+                    }
+                    <div class="sl-cover-overlay">
+                        <span class="sl-pill sort">#@s.SortOrder</span>
+                        <span class="@($"sl-pill {(s.IsActive ? "active" : "inactive")}")">@(s.IsActive ? "✓ Aktif" : "Pasif")</span>
+                    </div>
+                </div>
+                <div class="sl-body">
+                    <h4 class="sl-title">@(string.IsNullOrEmpty(s.TitleTr) ? "(Başlıksız)" : s.TitleTr)</h4>
+                    @if (!string.IsNullOrEmpty(s.SubtitleTr))
+                    {
+                        <p class="sl-sub">@s.SubtitleTr</p>
+                    }
+                    <div class="sl-meta">
+                        @if (!string.IsNullOrEmpty(s.LinkUrl))
+                        {
+                            <span class="sl-meta-chip"><span class="material-icons">link</span> @s.LinkUrl</span>
+                        }
+                        @if (!string.IsNullOrEmpty(s.ThemeName))
+                        {
+                            <span class="sl-meta-chip"><span class="material-icons">palette</span> @s.ThemeName</span>
+                        }
+                        @if (!string.IsNullOrEmpty(s.MobileImagePath))
+                        {
+                            <span class="sl-meta-chip"><span class="material-icons">smartphone</span> Mobil ✓</span>
+                        }
+                    </div>
+                </div>
+                <div class="sl-foot">
+                    <button class="sl-btn edit" @onclick="@(() => OpenEdit(s))"><span class="material-icons">edit</span> Düzenle</button>
+                    <button class="sl-btn toggle" @onclick="@(() => Toggle(s))"><span class="material-icons">@(s.IsActive ? "visibility_off" : "visibility")</span> @(s.IsActive ? "Pasif" : "Aktif")</button>
+                    <button class="sl-btn del" title="Sil" @onclick="@(() => Delete(s))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@items" TItem="Slider" AllowPaging="true" PageSize="15" AllowSorting="true" Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="Slider" Property="SliderId" Title="ID" Width="60px" />
+                <RadzenDataGridColumn TItem="Slider" Title="Görsel" Width="100px" Sortable="false">
+                    <Template Context="s">@(string.IsNullOrEmpty(s.ImagePath) ? (MarkupString)"<span style='color:#adb5bd'>—</span>" : (MarkupString)$"<img src='{s.ImagePath}' class='img-preview' />")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Slider" Title="Başlık (TR)">
+                    <Template Context="s">@s.TitleTr</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Slider" Property="LinkUrl" Title="Bağlantı" Width="200px" />
+                <RadzenDataGridColumn TItem="Slider" Property="ThemeName" Title="Tema" Width="120px" />
+                <RadzenDataGridColumn TItem="Slider" Property="SortOrder" Title="Sıra" Width="70px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="Slider" Title="Aktif" Width="80px" TextAlign="TextAlign.Center">
+                    <Template Context="s">@(s.IsActive ? "✅" : "❌")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Slider" Title="İşlem" Width="160px" Sortable="false" Filterable="false">
+                    <Template Context="s">
+                        <button class="sl-btn edit" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => OpenEdit(s))" title="Düzenle"><span class="material-icons" style="font-size:14px;">edit</span></button>
+                        <button class="sl-btn toggle" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => Toggle(s))" title="@(s.IsActive ? "Pasif" : "Aktif")"><span class="material-icons" style="font-size:14px;">@(s.IsActive ? "visibility_off" : "visibility")</span></button>
+                        <button class="sl-btn del" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => Delete(s))" title="Sil"><span class="material-icons" style="font-size:14px;">delete</span></button>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">view_carousel</span> @(editing.SliderId == 0 ? "Yeni Slider" : "Slider Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs">
+                    @foreach (var lang in langs)
+                    {
+                        <button class="lang-tab @(activeLang == lang.code ? "active" : "")" @onclick="@(() => activeLang = lang.code)"><span class="lang-tab-flag">@lang.flag</span> @lang.name</button>
+                    }
+                </div>
+                <div class="row2">
+                    <div>
+                        <label>Başlık</label>
+                        @switch (activeLang)
+                        {
+                            case "Tr": <input @bind="editing.TitleTr" /> break;
+                            case "En": <input @bind="editing.TitleEn" /> break;
+                            case "Ar": <input @bind="editing.TitleAr" dir="rtl" /> break;
+                            case "De": <input @bind="editing.TitleDe" /> break;
+                            case "Fr": <input @bind="editing.TitleFr" /> break;
+                            case "Ru": <input @bind="editing.TitleRu" /> break;
+                            case "Es": <input @bind="editing.TitleEs" /> break;
+                            case "It": <input @bind="editing.TitleIt" /> break;
+                        }
+                    </div>
+                    <div>
+                        <label>Alt Başlık</label>
+                        @switch (activeLang)
+                        {
+                            case "Tr": <input @bind="editing.SubtitleTr" /> break;
+                            case "En": <input @bind="editing.SubtitleEn" /> break;
+                            case "Ar": <input @bind="editing.SubtitleAr" dir="rtl" /> break;
+                            case "De": <input @bind="editing.SubtitleDe" /> break;
+                            case "Fr": <input @bind="editing.SubtitleFr" /> break;
+                            case "Ru": <input @bind="editing.SubtitleRu" /> break;
+                            case "Es": <input @bind="editing.SubtitleEs" /> break;
+                            case "It": <input @bind="editing.SubtitleIt" /> break;
+                        }
+                    </div>
+                </div>
+                <div><label>Bağlantı (URL)</label><input @bind="editing.LinkUrl" placeholder="/urun/..." /></div>
+                <div><label>Görsel (Desktop)</label><ImagePicker @bind-Value="editing.ImagePath" Folder="sliders" Aspect="16:9" /></div>
+                <div><label>Görsel (Mobil)</label><ImagePicker @bind-Value="editing.MobileImagePath" Folder="sliders" Aspect="9:16" /></div>
+                <div class="row2">
+                    <div><label>Tema (opsiyonel)</label><input @bind="editing.ThemeName" placeholder="modern-fashion vb." /></div>
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Geçerli Başlangıç</label><input type="date" value="@(editing.ValidFrom?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.ValidFrom = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                    <div><label>Geçerli Bitiş</label><input type="date" value="@(editing.ValidUntil?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.ValidUntil = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                </div>
+                <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" style="background:@(editing.IsActive ? "#16a34a" : "#cbd5e1");" /><span style="font-weight:600;color:@(editing.IsActive ? "#16a34a" : "#6b7280");">@(editing.IsActive ? "✓ Aktif" : "○ Pasif")</span></label>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="Slider" EntityId="@editing.SliderId" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Title"]    = () => editing.TitleTr,
+                            ["Subtitle"] = () => editing.SubtitleTr
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Title"]    = (l, v) => SetTitleLang(l, v),
+                            ["Subtitle"] = (l, v) => SetSubtitleLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Slider Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.TitleTr ?? $"Slider #{deleteTarget.SliderId}")</strong> slaytını silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Slider> items;
+    private bool dialogOpen = false;
+    private Slider editing = new();
+    private string activeLang = "Tr";
+    private string viewMode = "card";
+
+    private record Lang(string code, string name, string flag);
+    private static readonly Lang[] langs = new[]
+    {
+        new Lang("Tr", "Türkçe", "🇹🇷"),
+        new Lang("En", "English", "🇬🇧"),
+        new Lang("Ar", "العربية", "🇸🇦"),
+        new Lang("De", "Deutsch", "🇩🇪"),
+        new Lang("Fr", "Français", "🇫🇷"),
+        new Lang("Ru", "Русский", "🇷🇺"),
+        new Lang("Es", "Español", "🇪🇸"),
+        new Lang("It", "Italiano", "🇮🇹")
+    };
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.Slider.OrderBy(s => s.SortOrder).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new Slider { IsActive = true, SortOrder = (items?.Count ?? 0) + 1, CreatedAt = DateTime.Now }; activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void OpenEdit(Slider s) { editing = CloneSlider(s); activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private Slider CloneSlider(Slider s) => new Slider { SliderId = s.SliderId, ImagePath = s.ImagePath, MobileImagePath = s.MobileImagePath, LinkUrl = s.LinkUrl, SortOrder = s.SortOrder, IsActive = s.IsActive, ValidFrom = s.ValidFrom, ValidUntil = s.ValidUntil, ThemeName = s.ThemeName, CreatedAt = s.CreatedAt, TitleTr = s.TitleTr, TitleEn = s.TitleEn, TitleAr = s.TitleAr, TitleDe = s.TitleDe, TitleFr = s.TitleFr, TitleRu = s.TitleRu, TitleEs = s.TitleEs, TitleIt = s.TitleIt, SubtitleTr = s.SubtitleTr, SubtitleEn = s.SubtitleEn, SubtitleAr = s.SubtitleAr, SubtitleDe = s.SubtitleDe, SubtitleFr = s.SubtitleFr, SubtitleRu = s.SubtitleRu, SubtitleEs = s.SubtitleEs, SubtitleIt = s.SubtitleIt };
+
+    private async Task Save()
+    {
+        try
+        {
+            if (editing.SliderId == 0) Db.Slider.Add(editing);
+            else
+            {
+                var entity = await Db.Slider.FindAsync(editing.SliderId);
+                if (entity != null)
+                {
+                    entity.ImagePath = editing.ImagePath; entity.MobileImagePath = editing.MobileImagePath; entity.LinkUrl = editing.LinkUrl; entity.SortOrder = editing.SortOrder; entity.IsActive = editing.IsActive; entity.ValidFrom = editing.ValidFrom; entity.ValidUntil = editing.ValidUntil; entity.ThemeName = editing.ThemeName;
+                    entity.TitleTr = editing.TitleTr; entity.TitleEn = editing.TitleEn; entity.TitleAr = editing.TitleAr; entity.TitleDe = editing.TitleDe; entity.TitleFr = editing.TitleFr; entity.TitleRu = editing.TitleRu; entity.TitleEs = editing.TitleEs; entity.TitleIt = editing.TitleIt;
+                    entity.SubtitleTr = editing.SubtitleTr; entity.SubtitleEn = editing.SubtitleEn; entity.SubtitleAr = editing.SubtitleAr; entity.SubtitleDe = editing.SubtitleDe; entity.SubtitleFr = editing.SubtitleFr; entity.SubtitleRu = editing.SubtitleRu; entity.SubtitleEs = editing.SubtitleEs; entity.SubtitleIt = editing.SubtitleIt;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(Slider s)
+    {
+        var entity = await Db.Slider.FindAsync(s.SliderId);
+        if (entity == null) return;
+        entity.IsActive = !entity.IsActive;
+        await Db.SaveChangesAsync(); await Load();
+    }
+    private Slider deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Slider s) { deleteTarget = s; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var s = deleteTarget;
+        deleteConfirmOpen = false;
+        if (s == null) return;
+        try
+        {
+            var entity = await Db.Slider.FindAsync(s.SliderId);
+            if (entity == null) return;
+            Db.Slider.Remove(entity); await Db.SaveChangesAsync();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = s.TitleTr, Duration = 2000 });
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private void SetTitleLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.TitleEn = val; break;
+            case "ar": editing.TitleAr = val; break;
+            case "de": editing.TitleDe = val; break;
+            case "fr": editing.TitleFr = val; break;
+            case "ru": editing.TitleRu = val; break;
+            case "es": editing.TitleEs = val; break;
+            case "it": editing.TitleIt = val; break;
+        }
+    }
+    private void SetSubtitleLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.SubtitleEn = val; break;
+            case "ar": editing.SubtitleAr = val; break;
+            case "de": editing.SubtitleDe = val; break;
+            case "fr": editing.SubtitleFr = val; break;
+            case "ru": editing.SubtitleRu = val; break;
+            case "es": editing.SubtitleEs = val; break;
+            case "it": editing.SubtitleIt = val; break;
+        }
+    }
+}

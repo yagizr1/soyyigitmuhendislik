@@ -1,0 +1,246 @@
+@page "/projeler"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject NavigationManager Nav
+@inject LocalizationService L
+@inject IJSRuntime JS
+@inject SiteSettingsService SS
+@implements IDisposable
+
+<PageTitle>@_customTitle — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@_customTitle" Subtitle="@L["References"]"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(_customTitle) })" />
+}
+else
+{
+<section class="page-header" style="background: @(_headerBg) !important; padding: 30px 0; color: var(--primary) !important; border-bottom: 5px solid var(--primary);">
+    <div class="pub-container" style="text-align: center;">
+        <h1 style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0; font-size: 2.5rem;">@_customTitle</h1>
+        <p style="color: #64748b; margin-bottom: 0; font-size: 1.1rem;">@L["References"]</p>
+    </div>
+</section>
+}
+
+<section class="pub-section" style="padding: 60px 0; min-height: 80vh; background: #fff;">
+    <div class="pub-container">
+        <RadzenRow Gap="2.5rem">
+            <!-- SIDEBAR FILTERS -->
+            <RadzenColumn Size="12" SizeMD="3">
+                <div class="filter-sidebar">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px;">
+                        <h3 style="color:var(--primary); font-weight:900; margin:0; font-size:1.4rem; letter-spacing:-0.5px;">@L["Filter"]</h3>
+                        @if (_selectedSectorIds.Any() || !string.IsNullOrEmpty(_q))
+                        {
+                            <RadzenButton Text="@L["Reset"]" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@ResetFilters" Style="color:#94a3b8; font-weight:700;" />
+                        }
+                    </div>
+                    
+                    <!-- SEKTÖRLER -->
+                    <div class="filter-group">
+                        <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" @onclick="@(() => _secOpen = !_secOpen)">
+                            <span style="font-weight:700; color:#0f172a; font-size:0.95rem;">@L["Sectors"]</span>
+                            <RadzenIcon Icon="@(_secOpen ? "expand_more" : "expand_less")" Style="font-size:1.2rem; color:#cbd5e1;" />
+                        </div>
+                        @if (_secOpen)
+                        {
+                            <div style="margin-top:12px; width: 100%;">
+                                <RadzenTextBox Placeholder="@L["SectorSearch"]" @oninput="@(e => _secSearch = e.Value?.ToString() ?? "")" Style="width:100% !important; height:42px; border-radius:10px; font-size:0.9rem; margin-bottom:15px; border: 1.5px solid #f1f5f9; padding-left:12px;" />
+                                <div style="max-height:350px; overflow-y:auto; overflow-x:hidden; padding-right:8px;" class="custom-scroll">
+                                    @foreach (var s in _sectors.Where(x => string.IsNullOrEmpty(_secSearch) || L.GetLocalizedProperty(x, "Name").Contains(_secSearch, StringComparison.OrdinalIgnoreCase)))
+                                    {
+                                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;" class="filter-item-row">
+                                            <RadzenCheckBox TValue="bool" Value="@(_selectedSectorIds.Contains(s.Id))" Change="@(v => OnFilterSector(s.Id, v))" Name="@($"sec_{s.Id}")" />
+                                            <label for="@($"sec_{s.Id}")" style="font-size:0.85rem; color:#475569; font-weight:600; text-transform:uppercase; cursor:pointer; flex: 1; transition: 0.2s;">@L.GetLocalizedProperty(s, "Name")</label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </RadzenColumn>
+
+            <!-- PROJECT DISPLAY -->
+            <RadzenColumn Size="12" SizeMD="9">
+                <div class="project-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; border-bottom:1.5px solid #f1f5f9; padding-bottom:15px; gap:20px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center;">
+                         <span style="font-size:0.9rem; color:#94a3b8; font-weight:700;">@_projects.Count @_customTitle</span>
+                    </div>
+
+                    <!-- SEARCH BAR -->
+                    <div style="flex:1; min-width:250px; position:relative;">
+                        <RadzenTextBox Placeholder="@($"{_customTitle} {L["SearchEllipsis"]}")" @oninput="@OnSearchInput" @bind-Value="@_q"
+                                      Style="width:100%; height:42px; border-radius:12px; border:1.5px solid #f1f5f9; padding-left:40px; font-size:0.9rem;" />
+                        <RadzenIcon Icon="search" Style="position:absolute; left:12px; top:11px; color:#cbd5e1;" />
+                    </div>
+                </div>
+
+                @if (!_projects.Any())
+                {
+                    <div style="text-align:center; padding:100px 0; color:#cbd5e1;">
+                        <RadzenIcon Icon="architecture" Style="font-size:6rem; opacity:0.1; color:var(--primary);" />
+                        <h2 style="font-weight:900; color:#1e293b;">@L["NoResultsFound"]</h2>
+                        <RadzenButton Text="@L["Reset"]" ButtonStyle="ButtonStyle.Primary" class="mt-4" Click="@ResetFilters" />
+                    </div>
+                }
+                else
+                {
+                    <RadzenRow Gap="1.5rem">
+                        @foreach (var pr in _projects)
+                        {
+                            <RadzenColumn Size="12" SizeSM="6" SizeLG="4">
+                                <a href="@(string.IsNullOrEmpty(pr.Slug) ? $"/projeler/{pr.Id}" : $"/projeler/{pr.Slug}")" style="text-decoration:none; display:block; height:100%;" class="project-card-link">
+                                    <RadzenCard class="interactive-card" Style="padding: 0; overflow: hidden; border-radius: 15px; cursor: pointer; height: 100%; border: 1.5px solid color-mix(in srgb, var(--primary) 35%, white); transition: 0.3s;">
+                                        <div style="height: 240px; position: relative; overflow: hidden;">
+                                             @{
+                                                 var mainImg = !string.IsNullOrEmpty(pr.ImageUrl) ? pr.ImageUrl : (pr.Images.Any() ? pr.Images.First().ImageUrl : "/images/placeholder.png");
+                                             }
+                                             @if (mainImg != "/images/placeholder.png")
+                                             {
+                                                 <img src="@mainImg" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s;" class="project-img" />
+                                             }
+                                             else
+                                             {
+                                                 <div style="width:100%; height:100%; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:3rem;">🏗️</div>
+                                             }
+                                             <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 20px; background: linear-gradient(transparent, rgba(0,0,0,0.85));">
+                                                 <RadzenText Text="@L.GetLocalizedProperty(pr, "Title")" TextStyle="TextStyle.H6" Style="color: white; font-weight: 700; margin: 0; font-size:1.1rem;" />
+                                                 <RadzenText Text="@pr.ServiceType" TextStyle="TextStyle.Caption" Style="color: color-mix(in srgb, var(--primary) 60%, white); font-weight: 600;" />
+                                             </div>
+                                        </div>
+                                        <div style="padding: 15px;">
+                                             <div style="display:flex; justify-content:space-between; align-items:center; min-height: 20px;">
+                                                 @{
+                                                     var secName = pr.ProjectSector != null ? L.GetLocalizedProperty(pr.ProjectSector, "Name") : pr.Sector;
+                                                 }
+                                                 <RadzenText Text="@secName" TextStyle="TextStyle.Caption" Style="color: #64748b; font-weight: 800; text-transform:uppercase;" />
+                                                 <RadzenText Text="@pr.ClientName" TextStyle="TextStyle.Caption" Style="color: #94a3b8;" />
+                                             </div>
+                                        </div>
+                                    </RadzenCard>
+                                </a>
+                            </RadzenColumn>
+                        }
+                    </RadzenRow>
+                }
+            </RadzenColumn>
+        </RadzenRow>
+    </div>
+</section>
+
+<style>
+    .filter-sidebar { background: #fff; position: sticky; top: 120px; }
+    .filter-group { border-bottom: 1.5px solid #f8fafc; padding-bottom:20px; margin-bottom:20px; }
+    .filter-group:last-child { border-bottom: none; }
+    .filter-item-row:hover label { color: var(--primary) !important; }
+    
+    .project-img:hover { transform: scale(1.1); }
+    .interactive-card { transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .interactive-card:hover { 
+        border: 3px solid var(--primary) !important; 
+        box-shadow: 0 15px 45px rgba(196, 30, 30, 0.2) !important;
+        transform: translateY(-8px); 
+    }
+    
+    .custom-scroll::-webkit-scrollbar { width: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f8fafc; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 20px; border: 3px solid #f8fafc; }
+</style>
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = "sec")] public int? Sec { get; set; }
+
+    private List<Project> _projects = new();
+    private List<Project> _allProjects = new();
+    private List<ProjectSector> _sectors = new();
+    private List<int> _selectedSectorIds = new();
+    private string _q = "", _secSearch = "";
+    private bool _secOpen = true;
+    private string _headerBg = "#fdf2e9";
+    private string _customTitle = "";
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += OnLangChanged;
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _pageVariant = await SS.GetProductsVariantAsync();
+        await LoadCustomTitle();
+        using var db = await DbFactory.CreateDbContextAsync();
+        _sectors = await db.ProjectSectors.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+        _allProjects = await db.Projects.Include(p => p.Images).Include(p => p.ProjectSector).Where(p => p.IsActive).OrderByDescending(p => p.Id).ToListAsync();
+        await LoadProjects();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Sec.HasValue && !_selectedSectorIds.Contains(Sec.Value))
+        {
+            _selectedSectorIds.Clear();
+            _selectedSectorIds.Add(Sec.Value);
+        }
+        await LoadProjects();
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _q = e.Value?.ToString() ?? "";
+        await LoadProjects();
+    }
+
+    private async Task OnFilterSector(int id, bool val)
+    {
+        if (val) _selectedSectorIds.Add(id);
+        else _selectedSectorIds.Remove(id);
+        await LoadProjects();
+    }
+
+    private void ResetFilters()
+    {
+        _selectedSectorIds.Clear();
+        _q = "";
+        Nav.NavigateTo("/projeler");
+    }
+
+    private async Task LoadProjects()
+    {
+        var query = _allProjects.AsQueryable();
+
+        if (!string.IsNullOrEmpty(_q))
+        {
+            var ql = _q.ToLower();
+            query = query.Where(p => (p.TitleTr != null && p.TitleTr.ToLower().Contains(ql)) ||
+                                     (p.TitleEn != null && p.TitleEn.ToLower().Contains(ql)) ||
+                                     (p.TitleDe != null && p.TitleDe.ToLower().Contains(ql)) ||
+                                     (p.ClientName != null && p.ClientName.ToLower().Contains(ql)));
+        }
+
+        if (_selectedSectorIds.Any())
+        {
+            query = query.Where(p => _selectedSectorIds.Contains(p.ProjectSectorId ?? 0));
+        }
+        
+        _projects = query.ToList();
+        StateHasChanged();
+    }
+
+    private async void OnLangChanged()
+    {
+        await LoadCustomTitle();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadCustomTitle()
+    {
+        var custom = await SS.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _customTitle = !string.IsNullOrEmpty(custom) ? custom : L["Projects"];
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= OnLangChanged;
+    }
+}

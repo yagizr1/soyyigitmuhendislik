@@ -1,0 +1,204 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .bk-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .bk-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .bk-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .bk-search-wrap { position: relative; min-width: 280px; }
+    .bk-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .bk-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .bk-search:focus { outline: none; border-color: #1e40af; box-shadow: 0 0 0 3px rgba(30,64,175,.12); }
+    .bk-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .bk-card { background: #fff; border-radius: 16px; padding: 0; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .bk-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .bk-card-head { background: linear-gradient(135deg, #1e3a8a, #1e40af); padding: 22px 20px 18px; color: #fff; position: relative; }
+    .bk-card-head::after { content: ''; position: absolute; bottom: -1px; right: -10px; width: 50%; height: 80%; background: radial-gradient(ellipse at top right, rgba(255,255,255,.15), transparent 70%); pointer-events: none; }
+    .bk-logo-wrap { width: 64px; height: 40px; background: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 4px; margin-bottom: 12px; }
+    .bk-logo-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .bk-logo-wrap .ph { color: #94a3b8; font-size: 1.6rem; }
+    .bk-card-name { font-size: 1.1rem; font-weight: 700; margin: 0; line-height: 1.2; }
+    .bk-card-id { font-size: .76rem; opacity: .8; margin-top: 4px; }
+    .bk-card-body { padding: 16px 20px; flex: 1; }
+    .bk-iban-lbl { font-size: .68rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; font-weight: 700; }
+    .bk-iban { font-family: 'Menlo', 'Courier New', monospace; font-size: .9rem; color: #1a1d24; font-weight: 700; background: #f1f5f9; padding: 10px 12px; border-radius: 8px; word-break: break-all; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .bk-copy { background: none; border: none; cursor: pointer; color: #64748b; padding: 2px 6px; border-radius: 4px; }
+    .bk-copy:hover { background: #fff; color: #1e40af; }
+    .bk-card-foot { padding: 12px 20px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 6px; }
+    .bk-ic { width: 34px; height: 34px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .bk-ic .material-icons { font-size: 16px; }
+    .bk-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .bk-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .bk-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .bk-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="bk-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">account_balance</span> Banka Yönetimi (@allBanks.Count)</h3>
+    <div class="bk-toolbar-right">
+        <div class="bk-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="bk-search" placeholder="Banka adı veya IBAN ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        </div>
+        <button class="bk-btn-add" @onclick="OnAddBank"><span class="material-icons">add</span> Yeni Banka</button>
+    </div>
+</div>
+
+@if (filteredBanks != null && filteredBanks.Any())
+{
+    <div class="bk-grid">
+        @foreach (var bk in filteredBanks)
+        {
+            <RadzenCard class="bk-card" Style="padding:0;">
+                <div class="bk-card-head">
+                    <div class="bk-logo-wrap">
+                        @if (!string.IsNullOrEmpty(bk.BankLogo))
+                        {
+                            <img src="@bk.BankLogo" alt="@bk.BankName" />
+                        }
+                        else
+                        {
+                            <span class="material-icons ph">account_balance</span>
+                        }
+                    </div>
+                    <h4 class="bk-card-name">@(string.IsNullOrEmpty(bk.BankName) ? "—" : bk.BankName)</h4>
+                    <div class="bk-card-id">ID #@bk.BankID</div>
+                </div>
+                <div class="bk-card-body">
+                    <div class="bk-iban-lbl">IBAN</div>
+                    @if (!string.IsNullOrEmpty(bk.BankIban))
+                    {
+                        <div class="bk-iban">
+                            <span>@bk.BankIban</span>
+                            <button class="bk-copy" title="Kopyala" @onclick="@(() => Copy(bk.BankIban))"><span class="material-icons" style="font-size:14px;">content_copy</span></button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="color:#94a3b8;font-size:.85rem;font-style:italic;">— IBAN tanımlı değil</div>
+                    }
+                </div>
+                <div class="bk-card-foot">
+                    <button class="bk-ic edit" title="Düzenle" @onclick="@(() => OnEditBank(bk))"><span class="material-icons">edit</span></button>
+                    <button class="bk-ic sil" title="Sil" @onclick="@(() => OnDeleteBank(bk))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="bk-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">account_balance</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz banka yok</h4>
+        <p style="color:#999;margin:0;">Yeni Banka ile ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">account_balance</span> @(editing.BankID == 0 ? "Yeni Banka Ekle" : "Banka Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Banka Adı *</label><input @bind="editing.BankName" /></div>
+                <div><label>IBAN</label><input @bind="editing.BankIban" placeholder="TR..." /></div>
+                <div><label>Banka Logosu</label><ImagePicker @bind-Value="editing.BankLogo" Folder="banks" Aspect="1:1" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Bank> allBanks = new();
+    IEnumerable<Bank> filteredBanks;
+    string searchText = "";
+    [Inject] IJSRuntime JS { get; set; }
+
+    protected override void OnInitialized() => LoadBanks();
+
+    void LoadBanks()
+    {
+        allBanks = Db.Bank.OrderByDescending(b => b.BankID).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredBanks = allBanks; }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredBanks = allBanks.Where(b =>
+                (b.BankName?.ToLowerInvariant().Contains(s) ?? false) ||
+                (b.BankIban?.ToLowerInvariant().Contains(s) ?? false) ||
+                b.BankID.ToString().Contains(s));
+        }
+    }
+
+    async Task Copy(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", text); NotificationService.Notify(NotificationSeverity.Info, "Kopyalandı", text); } catch { }
+    }
+
+    bool dialogOpen = false;
+    Bank editing = new();
+
+    void OnAddBank() { editing = new Bank(); dialogOpen = true; StateHasChanged(); }
+    void OnEditBank(Bank b) { editing = new Bank { BankID = b.BankID, BankName = b.BankName, BankIban = b.BankIban, BankLogo = b.BankLogo }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.BankName))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Banka adı zorunlu.");
+            return;
+        }
+        try
+        {
+            if (editing.BankID == 0) Db.Bank.Add(editing);
+            else
+            {
+                var entity = await Db.Bank.FindAsync(editing.BankID);
+                if (entity != null) { entity.BankName = editing.BankName; entity.BankIban = editing.BankIban; entity.BankLogo = editing.BankLogo; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadBanks();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Banka kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task OnDeleteBank(Bank bank)
+    {
+        try
+        {
+            Db.Bank.Remove(bank);
+            await Db.SaveChangesAsync();
+            LoadBanks();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", "Banka silindi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Banka silinirken hata oluştu: " + ex.Message); }
+    }
+}

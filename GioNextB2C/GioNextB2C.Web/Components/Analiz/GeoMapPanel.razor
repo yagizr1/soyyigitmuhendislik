@@ -1,0 +1,148 @@
+@using GioNextB2C.Web.Sevices.Analytics
+@inject IAnalyticsService Analytics
+@inject IJSRuntime JS
+
+<style>
+    .gm-toolbar { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; background: #fff; padding: 14px 18px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .gm-toolbar-label { font-weight: 700; color: #475569; font-size: .82rem; }
+    .gm-chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .gm-chip { padding: 8px 14px; border-radius: 999px; background: #f1f5f9; color: #475569; border: 1.5px solid #e2e8f0; cursor: pointer; font-weight: 600; font-size: .82rem; display: inline-flex; align-items: center; gap: 4px; }
+    .gm-chip:hover { background: #e2e8f0; }
+    .gm-chip.active { background: linear-gradient(135deg, #43e97b, #38f9d7); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(67,233,123,.3); }
+
+    .gm-layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
+    @@media (max-width: 1100px) { .gm-layout { grid-template-columns: 1fr; } }
+
+    .gm-map-box { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.04); min-height: 500px; }
+    .gm-map-box svg { width: 100%; height: auto; }
+    .gm-map-box svg path { stroke: #fff; stroke-width: .5; transition: opacity .15s; cursor: pointer; }
+    .gm-map-box svg path:hover { opacity: .8; }
+
+    .gm-detail { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .gm-detail h4 { margin: 0 0 10px; font-size: 1rem; }
+
+    .gm-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    .gm-table th { text-align: left; padding: 7px 10px; background: #f8fafc; color: #475569; font-weight: 700; font-size: .72rem; text-transform: uppercase; }
+    .gm-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    .gm-table tbody tr:hover { background: #f8fafc; cursor: pointer; }
+    .gm-table .gm-rank { width: 36px; text-align: center; color: #94a3b8; font-weight: 700; }
+    .gm-table .gm-bar { display: inline-block; height: 6px; background: linear-gradient(90deg, #43e97b, #38f9d7); border-radius: 3px; margin-top: 2px; }
+
+    .gm-legend { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: .8rem; color: #64748b; }
+    .gm-legend-bar { width: 180px; height: 14px; background: linear-gradient(90deg, #e0f2fe, #38f9d7, #16a34a); border-radius: 4px; }
+</style>
+
+<div class="gm-toolbar">
+    <span class="gm-toolbar-label">Metric:</span>
+    <div class="gm-chip-row">
+        <button class="@($"gm-chip {(metric == "revenue" ? "active" : "")}")" @onclick='() => SetMetric("revenue")'>💰 Satış (₺)</button>
+        <button class="@($"gm-chip {(metric == "orders" ? "active" : "")}")" @onclick='() => SetMetric("orders")'>📦 Sipariş</button>
+        <button class="@($"gm-chip {(metric == "customers" ? "active" : "")}")" @onclick='() => SetMetric("customers")'>👥 Müşteri</button>
+    </div>
+    <span class="gm-toolbar-label" style="margin-left:auto;">Aralık:</span>
+    <div class="gm-chip-row">
+        <button class="@($"gm-chip {(days == 30 ? "active" : "")}")" @onclick='() => SetDays(30)'>30g</button>
+        <button class="@($"gm-chip {(days == 90 ? "active" : "")}")" @onclick='() => SetDays(90)'>90g</button>
+        <button class="@($"gm-chip {(days == 365 ? "active" : "")}")" @onclick='() => SetDays(365)'>1 Yıl</button>
+    </div>
+</div>
+
+<div class="gm-layout">
+    <div>
+        <div class="gm-map-box" id="gioMapBox">
+            <iframe src="/Content/maps/turkiye-haritasi.svg" style="width:100%;height:540px;border:none;background:#f8fafc;" id="gioMapFrame"></iframe>
+            <div class="gm-legend">
+                <span>Düşük</span>
+                <div class="gm-legend-bar"></div>
+                <span>Yüksek</span>
+            </div>
+        </div>
+
+        <div class="gm-detail" style="margin-top:20px;">
+            <h4><span class="material-icons" style="vertical-align:middle;color:#43e97b;">leaderboard</span> Top 20 İl</h4>
+            @if (loading)
+            {
+                <div style="text-align:center;padding:40px;color:#94a3b8;">Yükleniyor...</div>
+            }
+            else if (!geoData.Any())
+            {
+                <div style="text-align:center;padding:40px;color:#94a3b8;">Bu aralıkta veri yok.</div>
+            }
+            else
+            {
+                <table class="gm-table">
+                    <thead><tr><th>#</th><th>İl</th><th style="text-align:right;">@MetricLabel</th><th style="text-align:right;">Müşteri</th><th style="text-align:right;">Sipariş</th></tr></thead>
+                    <tbody>
+                        @{ var top20 = geoData.Take(20).ToList(); var max = top20.Any() ? (double)top20.First().Value : 1; }
+                        @foreach (var (row, i) in top20.Select((x, i) => (x, i + 1)))
+                        {
+                            <tr @onclick="@(() => SelectCity(row))">
+                                <td class="gm-rank">@i</td>
+                                <td><strong>@row.CityName</strong></td>
+                                <td style="text-align:right;">@FormatValue(row.Value)</td>
+                                <td style="text-align:right;">@row.CustomerCount</td>
+                                <td style="text-align:right;">@row.OrderCount</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    <div class="gm-detail">
+        <h4><span class="material-icons" style="vertical-align:middle;color:#667eea;">location_on</span> @(selectedCity?.CityName ?? "İl Seçin")</h4>
+        @if (selectedCity == null)
+        {
+            <p style="color:#94a3b8;font-size:.88rem;line-height:1.6;">Soldaki tablodan bir il seç → detaylı KPI burada açılır.</p>
+        }
+        else
+        {
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                <div style="padding:12px;background:#f8fafc;border-radius:10px;">
+                    <div style="font-size:.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase;">Toplam @MetricLabel</div>
+                    <div style="font-size:1.3rem;font-weight:800;margin-top:3px;">@FormatValue(selectedCity.Value)</div>
+                </div>
+                <div style="padding:12px;background:#f8fafc;border-radius:10px;">
+                    <div style="font-size:.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase;">Sipariş</div>
+                    <div style="font-size:1.3rem;font-weight:800;margin-top:3px;">@selectedCity.OrderCount</div>
+                </div>
+                <div style="padding:12px;background:#f8fafc;border-radius:10px;">
+                    <div style="font-size:.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase;">Müşteri</div>
+                    <div style="font-size:1.3rem;font-weight:800;margin-top:3px;">@selectedCity.CustomerCount</div>
+                </div>
+                <div style="padding:12px;background:#f8fafc;border-radius:10px;">
+                    <div style="font-size:.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase;">Sıralama</div>
+                    <div style="font-size:1.3rem;font-weight:800;margin-top:3px;">#@(geoData.IndexOf(selectedCity) + 1)</div>
+                </div>
+            </div>
+            <button @onclick="@(() => selectedCity = null)" style="padding:8px 14px;border-radius:8px;background:#f1f5f9;border:none;cursor:pointer;color:#475569;font-weight:600;font-size:.82rem;">← Seçimi temizle</button>
+        }
+    </div>
+</div>
+
+@code {
+    private string metric = "revenue";
+    private int days = 90;
+    private List<GeoCityPoint> geoData = new();
+    private GeoCityPoint selectedCity;
+    private bool loading = true;
+
+    private string MetricLabel => metric switch { "orders" => "Sipariş", "customers" => "Müşteri", _ => "Ciro" };
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = true;
+        StateHasChanged();
+        geoData = await Analytics.GetGeoDistributionAsync(metric, days);
+        loading = false;
+    }
+
+    private async Task SetMetric(string m) { metric = m; await Load(); }
+    private async Task SetDays(int d) { days = d; await Load(); }
+    private void SelectCity(GeoCityPoint city) => selectedCity = city;
+
+    private string FormatValue(decimal v) => metric == "revenue" ? $"₺{v:N0}" : v.ToString("N0");
+}

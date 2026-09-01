@@ -1,0 +1,181 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .grid-container { padding: 0; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .grid-header { background: #f8f9fa; padding: 16px 20px; border-bottom: 1px solid #eee; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; }
+    .grid-header h4 { margin: 0; color: #1a1a1a; font-weight: 700; display:flex; align-items:center; gap:8px; }
+    .swatch-row { display: flex; gap: 4px; }
+    .swatch-row > div { width: 20px; height: 20px; border-radius: 4px; border: 1px solid rgba(0,0,0,.1); }
+    .gw-btn-add { padding:9px 16px; border-radius:6px; border:none; cursor:pointer; font-weight:600; font-size:.85rem; display:inline-flex; align-items:center; gap:6px; background:#c0392b; color:#fff; }
+    .gw-btn-add:hover { background:#a93226; }
+    .gw-btn-add .material-icons { font-size:18px; }
+    .gw-action-btn { width:32px; height:32px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; margin-right:4px; }
+    .gw-action-btn .material-icons { font-size:16px; }
+    .gw-action-tog { background:#6c757d; }
+    .gw-action-del { background:#c0392b; }
+    .gw-action-btn:disabled { opacity:.4; cursor:not-allowed; }
+</style>
+
+<div class="grid-container">
+    <div class="grid-header">
+        <h4><span class="material-icons" style="color:#c0392b;">color_lens</span> Tema Profilleri (@(items?.Count ?? 0) tema)</h4>
+        <button class="gw-btn-add" @onclick="AddNew"><span class="material-icons">palette</span> Yeni Tema</button>
+    </div>
+    <RadzenDataGrid Data="@items" TItem="ThemeProfile" AllowPaging="true" PageSize="15" AllowSorting="true" Style="border: none;">
+        <Columns>
+            <RadzenDataGridColumn TItem="ThemeProfile" Property="ThemeProfileId" Title="ID" Width="60px" />
+            <RadzenDataGridColumn TItem="ThemeProfile" Property="Code" Title="Kod" Width="180px" />
+            <RadzenDataGridColumn TItem="ThemeProfile" Property="DisplayName" Title="Ad" />
+            <RadzenDataGridColumn TItem="ThemeProfile" Title="Renk Paleti" Width="160px" Sortable="false">
+                <Template Context="t">
+                    <div class="swatch-row">
+                        <div style="background:@t.PrimaryColor"></div>
+                        <div style="background:@t.SecondaryColor"></div>
+                        <div style="background:@t.AccentColor"></div>
+                        <div style="background:@(t.TextColor ?? "#212")"></div>
+                        <div style="background:@(t.BackgroundColor ?? "#fff")"></div>
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ThemeProfile" Title="Mod" Width="100px">
+                <Template Context="t">@(t.IsDark ? "🌙 Koyu" : "☀️ Açık")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ThemeProfile" Property="SortOrder" Title="Sıra" Width="70px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="ThemeProfile" Title="Aktif" Width="80px" TextAlign="TextAlign.Center">
+                <Template Context="t">@(t.IsActive ? "✅" : "❌")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ThemeProfile" Title="İşlem" Width="160px">
+                <Template Context="t">
+                    <button class="gw-action-btn" style="background:#3498db;" @onclick="@(() => OpenEdit(t))" title="Düzenle"><span class="material-icons">edit</span></button>
+                    <button class="gw-action-btn gw-action-tog" @onclick="@(() => Toggle(t))" title="@(t.IsActive ? "Pasif" : "Aktif")"><span class="material-icons">@(t.IsActive ? "visibility_off" : "visibility")</span></button>
+                    <button class="gw-action-btn gw-action-del" @onclick="@(() => Delete(t))" disabled="@t.IsActive" title="Sil"><span class="material-icons">delete</span></button>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">color_lens</span> @(editing.ThemeProfileId == 0 ? "Yeni Tema" : "Tema Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Tema Kodu *</label><input @bind="editing.Code" placeholder="modern-fashion" /></div>
+                    <div><label>Görünen Ad</label><input @bind="editing.DisplayName" /></div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:10px;">
+                    <div><label>Primary</label><input type="color" @bind="editing.PrimaryColor" style="height:42px;padding:2px;cursor:pointer;" /></div>
+                    <div><label>Secondary</label><input type="color" @bind="editing.SecondaryColor" style="height:42px;padding:2px;cursor:pointer;" /></div>
+                    <div><label>Accent</label><input type="color" @bind="editing.AccentColor" style="height:42px;padding:2px;cursor:pointer;" /></div>
+                    <div><label>Text</label><input type="color" value="@(editing.TextColor ?? "#212529")" @onchange="@((ChangeEventArgs e) => editing.TextColor = e.Value?.ToString())" style="height:42px;padding:2px;cursor:pointer;" /></div>
+                    <div><label>Background</label><input type="color" value="@(editing.BackgroundColor ?? "#ffffff")" @onchange="@((ChangeEventArgs e) => editing.BackgroundColor = e.Value?.ToString())" style="height:42px;padding:2px;cursor:pointer;" /></div>
+                </div>
+                <div style="background:@(editing.BackgroundColor ?? "#ffffff");padding:14px;border-radius:8px;border:1px solid #e9ecef;">
+                    <div style="color:@(editing.TextColor ?? "#212529");font-weight:600;margin-bottom:8px;">Önizleme — @(editing.DisplayName ?? "—")</div>
+                    <div style="display:flex;gap:6px;">
+                        <span style="background:@editing.PrimaryColor;color:#fff;padding:6px 12px;border-radius:6px;font-size:.8rem;">Primary</span>
+                        <span style="background:@editing.SecondaryColor;color:#fff;padding:6px 12px;border-radius:6px;font-size:.8rem;">Secondary</span>
+                        <span style="background:@editing.AccentColor;color:#fff;padding:6px 12px;border-radius:6px;font-size:.8rem;">Accent</span>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div><label>Font Family</label><input @bind="editing.FontFamily" placeholder="Inter, system-ui" /></div>
+                    <div><label>Buton Stili</label>
+                        <select @bind="editing.ButtonStyle">
+                            <option value="">— Varsayılan —</option>
+                            <option value="rounded">Yuvarlak</option>
+                            <option value="square">Köşeli</option>
+                            <option value="pill">Hap</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div><label>Header Stili</label>
+                        <select @bind="editing.HeaderStyle">
+                            <option value="">— Varsayılan —</option>
+                            <option value="sticky">Yapışkan</option>
+                            <option value="fixed">Sabit</option>
+                            <option value="transparent">Şeffaf</option>
+                        </select>
+                    </div>
+                    <div><label>Footer Stili</label>
+                        <select @bind="editing.FooterStyle">
+                            <option value="">— Varsayılan —</option>
+                            <option value="dark">Koyu</option>
+                            <option value="light">Açık</option>
+                            <option value="minimal">Minimal</option>
+                        </select>
+                    </div>
+                </div>
+                <div><label>Thumbnail (Tema Önizleme)</label><ImagePicker @bind-Value="editing.ThumbnailPath" Folder="themes" Aspect="16:9" /></div>
+                <div class="row2">
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                        <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="tDark" checked="@editing.IsDark" @onchange="@((ChangeEventArgs e) => editing.IsDark = (bool)e.Value)" /><label for="tDark" style="margin:0;">🌙 Koyu Mod</label></div>
+                        <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="tActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" /><label for="tActive" style="margin:0;">Aktif</label></div>
+                    </div>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<ThemeProfile> items;
+    private bool dialogOpen = false;
+    private ThemeProfile editing = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.ThemeProfile.OrderBy(t => t.SortOrder).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new ThemeProfile { Code = "yeni-tema-" + DateTime.Now.Ticks.ToString().Substring(10), DisplayName = "Yeni Tema", PrimaryColor = "#c0392b", SecondaryColor = "#6c757d", AccentColor = "#198754", TextColor = "#212529", BackgroundColor = "#ffffff", IsActive = true, SortOrder = (items?.Count ?? 0) + 1, CreatedAt = DateTime.Now }; dialogOpen = true; StateHasChanged(); }
+    private void OpenEdit(ThemeProfile t) { editing = new ThemeProfile { ThemeProfileId = t.ThemeProfileId, Code = t.Code, DisplayName = t.DisplayName, PrimaryColor = t.PrimaryColor, SecondaryColor = t.SecondaryColor, AccentColor = t.AccentColor, TextColor = t.TextColor, BackgroundColor = t.BackgroundColor, FontFamily = t.FontFamily, ButtonStyle = t.ButtonStyle, HeaderStyle = t.HeaderStyle, FooterStyle = t.FooterStyle, IsDark = t.IsDark, ThumbnailPath = t.ThumbnailPath, IsActive = t.IsActive, SortOrder = t.SortOrder, CreatedAt = t.CreatedAt }; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.Code)) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Tema kodu zorunlu.", Duration = 2500 }); return; }
+        try
+        {
+            if (editing.ThemeProfileId == 0) Db.ThemeProfile.Add(editing);
+            else
+            {
+                var entity = await Db.ThemeProfile.FindAsync(editing.ThemeProfileId);
+                if (entity != null)
+                {
+                    entity.Code = editing.Code; entity.DisplayName = editing.DisplayName;
+                    entity.PrimaryColor = editing.PrimaryColor; entity.SecondaryColor = editing.SecondaryColor; entity.AccentColor = editing.AccentColor; entity.TextColor = editing.TextColor; entity.BackgroundColor = editing.BackgroundColor;
+                    entity.FontFamily = editing.FontFamily; entity.ButtonStyle = editing.ButtonStyle; entity.HeaderStyle = editing.HeaderStyle; entity.FooterStyle = editing.FooterStyle;
+                    entity.IsDark = editing.IsDark; entity.ThumbnailPath = editing.ThumbnailPath; entity.IsActive = editing.IsActive; entity.SortOrder = editing.SortOrder;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(ThemeProfile t) { t.IsActive = !t.IsActive; await Db.SaveChangesAsync(); await Load(); }
+    private async Task Delete(ThemeProfile t)
+    {
+        Db.ThemeProfile.Remove(t); await Db.SaveChangesAsync();
+        await Load();
+    }
+}

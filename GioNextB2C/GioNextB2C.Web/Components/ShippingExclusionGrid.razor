@@ -1,0 +1,303 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .se-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .se-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .se-tools-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .se-search { position: relative; }
+    .se-search input { padding: 9px 12px 9px 34px; border-radius: 10px; border: 1px solid #e2e8f0; font-size: .85rem; min-width: 220px; }
+    .se-search .material-icons { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 17px; color: #94a3b8; }
+    .se-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .se-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .se-card { background: #fff; border-radius: 14px; padding: 18px 20px 14px 24px; border: 1px solid #f0f0f0; position: relative; transition: all .2s; display: flex; flex-direction: column; gap: 10px; }
+    .se-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #f5576c, #f093fb); }
+    .se-card.city-wide::before { background: linear-gradient(180deg, #fa709a, #fee140); }
+    .se-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+
+    .se-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .se-product { font-weight: 700; font-size: .95rem; color: #1a1d24; display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+    .se-product .material-icons { color: #c0392b; font-size: 1.05rem; margin-top: 1px; }
+    .se-sku { font-size: .72rem; color: #94a3b8; font-weight: 600; letter-spacing: .3px; }
+
+    .se-region { font-size: .84rem; color: #475569; display: flex; align-items: center; gap: 5px; }
+    .se-region .material-icons { font-size: 15px; color: #94a3b8; }
+    .se-scope-badge { padding: 2px 9px; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+    .se-scope-badge.il { background: linear-gradient(135deg, #ffe8ec, #ffd6dd); color: #9f1239; }
+    .se-scope-badge.ilce { background: linear-gradient(135deg, #e0f2fe, #dbeafe); color: #1e40af; }
+
+    .se-reason { background: #fef3f2; border-radius: 10px; padding: 9px 12px; font-size: .8rem; color: #7f1d1d; border-left: 3px solid #fca5a5; }
+    .se-reason.empty { background: #f9fafb; color: #9ca3af; border-left-color: #e5e7eb; font-style: italic; }
+
+    .se-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #f4f4f4; font-size: .76rem; color: #94a3b8; }
+    .se-acts { display: flex; gap: 6px; }
+    .se-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .se-ic .material-icons { font-size: 15px; }
+    .se-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .se-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .se-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .se-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .se-hint { background: linear-gradient(135deg, #fff8e1, #fffbeb); border-left: 4px solid #f59e0b; border-radius: 10px; padding: 12px 16px; font-size: .82rem; color: #78350f; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px; }
+    .se-hint .material-icons { font-size: 18px; color: #f59e0b; }
+
+    .se-pick { position: relative; }
+    .se-pick-list { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.12); max-height: 240px; overflow-y: auto; margin-top: 4px; }
+    .se-pick-item { padding: 9px 12px; cursor: pointer; font-size: .84rem; border-bottom: 1px solid #f6f6f6; }
+    .se-pick-item:hover { background: #f8fafc; }
+    .se-pick-item small { display: block; color: #94a3b8; font-size: .72rem; }
+    .se-picked { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 9px 12px; font-size: .84rem; color: #14532d; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .se-picked button { background: none; border: none; cursor: pointer; color: #dc2626; display: inline-flex; }
+</style>
+
+<div class="se-hint">
+    <span class="material-icons">info</span>
+    <span>Burada tanımlanan ürün + il kombinasyonları için sipariş oluşturulamaz. İlçe boş bırakılırsa <strong>tüm il</strong> için yasak geçerlidir.</span>
+</div>
+
+<div class="se-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">block</span> Kargo Yasakları (@(filtered?.Count ?? 0))</h3>
+    <div class="se-tools-right">
+        <div class="se-search">
+            <span class="material-icons">search</span>
+            <input placeholder="Ürün veya il ara..." value="@search" @oninput="OnSearch" />
+        </div>
+        <button class="se-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Yasak</button>
+    </div>
+</div>
+
+@if (filtered != null && filtered.Any())
+{
+    <div class="se-grid">
+        @foreach (var x in filtered)
+        {
+            var p = products?.FirstOrDefault(pr => pr.ID == x.ProductId);
+            var pName = p == null ? "(silinmiş ürün #" + x.ProductId + ")" : (!string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.StokAciklamaB2C : p.stokAciklamasi);
+            var cityName = cities?.FirstOrDefault(c => c.CityID == x.CityId)?.CityName ?? "—";
+            var districtName = x.DistrictId.HasValue ? districts?.FirstOrDefault(d => d.DistrictID == x.DistrictId.Value)?.DistrictName : null;
+            var cardCls = x.DistrictId.HasValue ? "se-card" : "se-card city-wide";
+            <RadzenCard class="@cardCls" Style="padding:18px 20px 14px 24px;">
+                <div class="se-head">
+                    <div class="se-product"><span class="material-icons">inventory_2</span> <span>@pName</span></div>
+                </div>
+                <div class="se-sku">@(p?.stokKodu ?? "")</div>
+                <div class="se-region">
+                    <span class="material-icons">location_on</span>
+                    <span>@cityName @(string.IsNullOrEmpty(districtName) ? "" : "/ " + districtName)</span>
+                    <span class="@($"se-scope-badge {(x.DistrictId.HasValue ? "ilce" : "il")}")">@(x.DistrictId.HasValue ? "İlçe" : "Tüm İl")</span>
+                </div>
+                <div class="@("se-reason" + (string.IsNullOrWhiteSpace(x.Reason) ? " empty" : ""))">
+                    @(string.IsNullOrWhiteSpace(x.Reason) ? "Gerekçe belirtilmemiş" : x.Reason)
+                </div>
+                <div class="se-foot">
+                    <span><span class="material-icons" style="font-size:13px;">event</span> @x.CreatedAt.ToString("dd.MM.yyyy")</span>
+                    <div class="se-acts">
+                        <button class="se-ic edit" title="Düzenle" @onclick="@(() => OpenEdit(x))"><span class="material-icons">edit</span></button>
+                        <button class="se-ic sil" title="Sil" @onclick="@(() => Delete(x))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="se-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">block</span>
+        <h4 style="color:#555;margin:10px 0 6px;">@(string.IsNullOrWhiteSpace(search) ? "Henüz kargo yasağı yok" : "Aramaya uyan kayıt yok")</h4>
+        <p style="color:#999;margin:0 0 16px;">Belirli ürünlerin belirli illere gönderilmesini engelleyebilirsin.</p>
+        <button class="se-btn-add" @onclick="AddNew"><span class="material-icons">add</span> İlk yasağı ekle</button>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">block</span> @(editing.ShippingExclusionId == 0 ? "Yeni Kargo Yasağı" : "Yasak Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="se-pick">
+                    <label>Ürün *</label>
+                    @if (pickedProduct != null)
+                    {
+                        <div class="se-picked">
+                            <span><strong>@(!string.IsNullOrEmpty(pickedProduct.StokAciklamaB2C) ? pickedProduct.StokAciklamaB2C : pickedProduct.stokAciklamasi)</strong> <small style="color:#64748b;">@pickedProduct.stokKodu</small></span>
+                            <button title="Kaldır" @onclick="ClearProduct"><span class="material-icons" style="font-size:17px;">close</span></button>
+                        </div>
+                    }
+                    else
+                    {
+                        <input placeholder="Ürün adı veya stok kodu yazın..." value="@productQuery" @oninput="OnProductQuery" />
+                        @if (productMatches != null && productMatches.Any())
+                        {
+                            <div class="se-pick-list">
+                                @foreach (var p in productMatches)
+                                {
+                                    <div class="se-pick-item" @onclick="@(() => PickProduct(p))">
+                                        @(!string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.StokAciklamaB2C : p.stokAciklamasi)
+                                        <small>@p.stokKodu</small>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+                <div class="row2">
+                    <div><label>İl *</label>
+                        <select @bind="editing.CityId">
+                            <option value="0">— Seçiniz —</option>
+                            @if (cities != null) { foreach (var c in cities) { <option value="@c.CityID">@c.CityName</option> } }
+                        </select>
+                    </div>
+                    <div><label>İlçe (boş = tüm il)</label>
+                        <select @bind="editing.DistrictId">
+                            <option value="">— Tüm İlçeler —</option>
+                            @if (districts != null && editing.CityId > 0)
+                            {
+                                foreach (var d in districts.Where(x => x.CityId == editing.CityId))
+                                {
+                                    <option value="@d.DistrictID">@d.DistrictName</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div><label>Gerekçe (opsiyonel)</label><input @bind="editing.Reason" maxlength="300" placeholder="Örn. Kırılgan ürün, bu bölgeye taşınamıyor" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<ShippingExclusion> items;
+    private List<ShippingExclusion> filtered;
+    private List<Products> products;
+    private List<City> cities;
+    private List<District> districts;
+    private bool dialogOpen = false;
+    private ShippingExclusion editing = new();
+    private string search = "";
+    private string productQuery = "";
+    private List<Products> productMatches;
+    private Products pickedProduct;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        items = await Db.ShippingExclusion.OrderByDescending(x => x.ShippingExclusionId).ToListAsync();
+        var ids = items.Select(x => x.ProductId).Distinct().ToList();
+        products = await Db.Products
+            .Where(p => ids.Contains(p.ID))
+            .Select(p => new Products { ID = p.ID, stokKodu = p.stokKodu, stokAciklamasi = p.stokAciklamasi, StokAciklamaB2C = p.StokAciklamaB2C })
+            .ToListAsync();
+        cities = await Db.City.OrderBy(c => c.CityName).ToListAsync();
+        districts = await Db.District.ToListAsync();
+        ApplyFilter();
+        StateHasChanged();
+    }
+
+    private void OnSearch(ChangeEventArgs e) { search = e.Value?.ToString() ?? ""; ApplyFilter(); }
+
+    private void ApplyFilter()
+    {
+        if (items == null) { filtered = new(); return; }
+        if (string.IsNullOrWhiteSpace(search)) { filtered = items; return; }
+        var q = search.Trim().ToLowerInvariant();
+        filtered = items.Where(x =>
+        {
+            var p = products?.FirstOrDefault(pr => pr.ID == x.ProductId);
+            var pName = ((p?.StokAciklamaB2C ?? "") + " " + (p?.stokAciklamasi ?? "") + " " + (p?.stokKodu ?? "")).ToLowerInvariant();
+            var cityName = (cities?.FirstOrDefault(c => c.CityID == x.CityId)?.CityName ?? "").ToLowerInvariant();
+            return pName.Contains(q) || cityName.Contains(q);
+        }).ToList();
+    }
+
+    private void AddNew()
+    {
+        editing = new ShippingExclusion { CreatedAt = DateTime.Now };
+        pickedProduct = null; productQuery = ""; productMatches = null;
+        dialogOpen = true; StateHasChanged();
+    }
+
+    private void OpenEdit(ShippingExclusion x)
+    {
+        editing = new ShippingExclusion { ShippingExclusionId = x.ShippingExclusionId, ProductId = x.ProductId, CityId = x.CityId, DistrictId = x.DistrictId, Reason = x.Reason, CreatedAt = x.CreatedAt };
+        pickedProduct = products?.FirstOrDefault(p => p.ID == x.ProductId);
+        productQuery = ""; productMatches = null;
+        dialogOpen = true; StateHasChanged();
+    }
+
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task OnProductQuery(ChangeEventArgs e)
+    {
+        productQuery = e.Value?.ToString() ?? "";
+        if (productQuery.Trim().Length < 2) { productMatches = null; return; }
+        var q = productQuery.Trim();
+        productMatches = await Db.Products
+            .Where(p => p.stokKodu.Contains(q) || p.stokAciklamasi.Contains(q) || p.StokAciklamaB2C.Contains(q))
+            .OrderBy(p => p.stokAciklamasi)
+            .Take(15)
+            .Select(p => new Products { ID = p.ID, stokKodu = p.stokKodu, stokAciklamasi = p.stokAciklamasi, StokAciklamaB2C = p.StokAciklamaB2C })
+            .ToListAsync();
+    }
+
+    private void PickProduct(Products p)
+    {
+        pickedProduct = p;
+        editing.ProductId = p.ID;
+        productMatches = null;
+        productQuery = "";
+    }
+
+    private void ClearProduct() { pickedProduct = null; editing.ProductId = 0; }
+
+    private async Task Save()
+    {
+        if (editing.ProductId <= 0) { Warn("Ürün seçiniz."); return; }
+        if (editing.CityId <= 0) { Warn("İl seçiniz."); return; }
+
+        var dup = items?.FirstOrDefault(x => x.ProductId == editing.ProductId && x.CityId == editing.CityId
+                                             && x.DistrictId == editing.DistrictId && x.ShippingExclusionId != editing.ShippingExclusionId);
+        if (dup != null) { Warn("Bu ürün + bölge için zaten bir yasak tanımlı."); return; }
+
+        try
+        {
+            if (editing.ShippingExclusionId == 0) { editing.CreatedAt = DateTime.Now; Db.ShippingExclusion.Add(editing); }
+            else
+            {
+                var entity = await Db.ShippingExclusion.FindAsync(editing.ShippingExclusionId);
+                if (entity != null) { entity.ProductId = editing.ProductId; entity.CityId = editing.CityId; entity.DistrictId = editing.DistrictId; entity.Reason = editing.Reason; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Delete(ShippingExclusion x)
+    {
+        Db.ShippingExclusion.Remove(x);
+        await Db.SaveChangesAsync();
+        await Load();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Duration = 2000 });
+    }
+
+    private void Warn(string msg) => NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = msg, Duration = 2800 });
+}

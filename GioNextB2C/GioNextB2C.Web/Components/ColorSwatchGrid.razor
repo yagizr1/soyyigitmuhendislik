@@ -1,0 +1,410 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+
+<style>
+    .csw-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+    .csw-toolbar-left { display:flex; gap:8px; flex-wrap:wrap; }
+    .csw-toolbar-right { display:flex; gap:10px; align-items:center; flex:1; justify-content:flex-end; }
+    .csw-search { padding:8px 12px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; min-width:240px; }
+    .csw-select { padding:8px 12px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; min-width:160px; background:#fff; }
+    .csw-btn { padding:9px 16px; border-radius:6px; border:1px solid transparent; cursor:pointer; font-weight:600; font-size:.85rem; display:inline-flex; align-items:center; gap:6px; background:#fff; color:#495057; border-color:#ced4da; }
+    .csw-btn-primary { background:#c0392b; color:#fff; border-color:#c0392b; }
+    .csw-btn-primary:hover { background:#a93226; }
+    .csw-btn-success { background:#28a745; color:#fff; border-color:#28a745; }
+    .csw-btn-success:hover { background:#218838; }
+    .csw-btn .material-icons { font-size:18px; }
+    .csw-icon-btn { width:28px; height:28px; border:none; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+    .csw-icon-btn .material-icons { font-size:14px; }
+    .csw-bi-edit { background:#3498db; }
+    .csw-bi-tog { background:#6c757d; }
+    .csw-bi-del { background:#c0392b; }
+
+    .csw-mat-badges { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+    .csw-mat-badge { padding:6px 14px; border-radius:50px; border:1px solid #ced4da; background:#fff; cursor:pointer; font-size:.82rem; font-weight:600; color:#495057; }
+    .csw-mat-badge.active { background:#c0392b; color:#fff; border-color:#c0392b; }
+
+    .csw-layout { display:grid; grid-template-columns: minmax(300px, 380px) 1fr; gap:18px; }
+    @@media (max-width: 1100px) { .csw-layout { grid-template-columns: 1fr; } }
+
+    .csw-card { background:#fff; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .csw-card h5 { margin:0 0 12px 0; font-weight:800; color:#1e293b; font-size:1rem; }
+
+    .csw-group-list { display:flex; flex-direction:column; gap:10px; max-height:70vh; overflow-y:auto; padding-right:6px; }
+    .csw-group-card { border:2px solid transparent; border-radius:10px; padding:12px; background:#fff; cursor:pointer; transition:all .2s; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .csw-group-card:hover { border-color:#c0392b; transform:translateY(-2px); box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .csw-group-card.active { border-color:#c0392b; background:#fef2f2; }
+    .csw-group-row { display:flex; gap:12px; align-items:center; }
+    .csw-group-thumb { width:46px; height:46px; border-radius:8px; object-fit:cover; border:1px solid #e9ecef; background:#f1f5f9; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#94a3b8; }
+    .csw-group-info { flex:1; min-width:0; }
+    .csw-group-name { font-weight:700; font-size:.92rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .csw-group-meta { display:flex; gap:6px; align-items:center; margin-top:3px; flex-wrap:wrap; }
+    .mat-pill { padding:2px 10px; border-radius:50px; font-weight:700; font-size:.65rem; text-transform:uppercase; letter-spacing:.4px; }
+    .mat-pill.metal { background:#e0e7ff; color:#3730a3; }
+    .mat-pill.ahsap { background:#fef3c7; color:#92400e; }
+    .mat-pill.doseme { background:#fce7f3; color:#9d174d; }
+    .csw-group-sub { font-size:.7rem; color:#64748b; }
+    .csw-group-actions { display:flex; flex-direction:column; gap:4px; }
+
+    .csw-empty { text-align:center; padding:30px; color:#94a3b8; }
+    .csw-empty .material-icons { font-size:48px; opacity:.5; }
+
+    .csw-swatch-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:14px; }
+    .csw-swatch-card { border:2px solid transparent; border-radius:10px; overflow:hidden; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.05); transition:all .2s; }
+    .csw-swatch-card:hover { border-color:#c0392b; transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+    .csw-swatch-card.dim { opacity:.5; }
+    .csw-swatch-img { width:100%; height:110px; object-fit:cover; background:#f1f5f9; display:flex; align-items:center; justify-content:center; color:#cbd5e1; }
+    .csw-swatch-img .material-icons { font-size:34px; }
+    .csw-swatch-body { padding:10px 12px; }
+    .csw-swatch-code { font-weight:700; font-size:.82rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .csw-swatch-desc { font-size:.7rem; color:#64748b; margin-top:2px; min-height:14px; }
+    .csw-swatch-actions { display:flex; gap:4px; margin-top:8px; }
+
+    .modal-backdrop-csw { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:1050; display:flex; align-items:center; justify-content:center; }
+    .modal-csw { background:#fff; border-radius:12px; padding:24px; min-width:420px; max-width:540px; }
+    .modal-csw label { font-weight:600; font-size:.85rem; display:block; margin-bottom:4px; }
+    .modal-csw input, .modal-csw select { width:100%; }
+</style>
+
+<div class="csw-toolbar">
+    <div class="csw-toolbar-left">
+        <button class="csw-btn csw-btn-primary" @onclick="OpenAddGroup"><span class="material-icons">create_new_folder</span> Yeni Grup</button>
+        @if (selectedGroup != null && selectedGroup.ColorSwatchGroupId != 0)
+        {
+            <button class="csw-btn csw-btn-success" @onclick="OpenAddSwatch"><span class="material-icons">add</span> Yeni Renk</button>
+        }
+    </div>
+    <div class="csw-toolbar-right">
+        <input type="text" class="csw-search" placeholder="Grup ara..." @bind="searchQuery" @bind:event="oninput" />
+    </div>
+</div>
+
+<div class="csw-mat-badges">
+    <button class="csw-mat-badge @(string.IsNullOrEmpty(filterMaterial) ? "active" : "")" @onclick="@(() => filterMaterial = null)">Tümü</button>
+    <button class="csw-mat-badge @(filterMaterial == "Metal" ? "active" : "")" @onclick="@(() => filterMaterial = "Metal")">Metal</button>
+    <button class="csw-mat-badge @(filterMaterial == "Ahsap" ? "active" : "")" @onclick="@(() => filterMaterial = "Ahsap")">Ahşap</button>
+    <button class="csw-mat-badge @(filterMaterial == "Doseme" ? "active" : "")" @onclick="@(() => filterMaterial = "Doseme")">Döşeme</button>
+</div>
+
+<div class="csw-layout">
+    <div class="csw-card">
+        <h5><span class="material-icons" style="vertical-align:middle;color:#c0392b;">folder</span> Gruplar (@FilteredGroups.Count())</h5>
+        <div class="csw-group-list">
+            @foreach (var g in FilteredGroups)
+            {
+                var swatchCount = g.swatches?.Count ?? 0;
+                var isActive = selectedGroup?.ColorSwatchGroupId == g.ColorSwatchGroupId;
+                <div class="csw-group-card @(isActive ? "active" : "")" @onclick="@(() => SelectGroup(g))">
+                    <div class="csw-group-row">
+                        @if (!string.IsNullOrEmpty(g.ImageUrl))
+                        {
+                            <img src="@g.ImageUrl" class="csw-group-thumb" alt="@g.NameTr" />
+                        }
+                        else
+                        {
+                            <div class="csw-group-thumb"><span class="material-icons">palette</span></div>
+                        }
+                        <div class="csw-group-info">
+                            <div class="csw-group-name">@(g.NameTr ?? g.Code ?? "(Adsız)")</div>
+                            <div class="csw-group-meta">
+                                @if (!string.IsNullOrEmpty(g.MaterialType))
+                                {
+                                    <span class="mat-pill @g.MaterialType.ToLower()">@MaterialLabel(g.MaterialType)</span>
+                                }
+                                @if (!string.IsNullOrEmpty(g.SubType))
+                                {
+                                    <span class="csw-group-sub">@g.SubType</span>
+                                }
+                            </div>
+                            <div class="csw-group-sub" style="margin-top:3px;">@swatchCount renk</div>
+                        </div>
+                        @if (g.ColorSwatchGroupId != 0)
+                        {
+                            <div class="csw-group-actions">
+                                <button class="csw-icon-btn csw-bi-edit" @onclick="@(async () => await OpenEditGroup(g))" @onclick:stopPropagation="true" title="Düzenle"><span class="material-icons">edit</span></button>
+                                <button class="csw-icon-btn csw-bi-del" @onclick="@(async () => await DeleteGroup(g))" @onclick:stopPropagation="true" title="Sil"><span class="material-icons">delete</span></button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            @if (!FilteredGroups.Any())
+            {
+                <div class="csw-empty"><span class="material-icons">folder_off</span><p style="margin-top:6px;">Grup bulunamadı</p></div>
+            }
+        </div>
+    </div>
+
+    <div class="csw-card">
+        @if (selectedGroup != null)
+        {
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div>
+                    <h5 style="margin:0;">@(selectedGroup.NameTr ?? selectedGroup.Code)</h5>
+                    <div style="font-size:.78rem; color:#64748b; margin-top:3px;">@(selectedGroup.swatches?.Count(s => s.IsActive) ?? 0) aktif / @(selectedGroup.swatches?.Count ?? 0) toplam</div>
+                </div>
+            </div>
+            <div class="csw-swatch-grid">
+                @if (selectedGroup.swatches != null)
+                {
+                    foreach (var s in selectedGroup.swatches.OrderBy(x => x.SortOrder).ThenBy(x => x.ColorSwatchId))
+                    {
+                        <div class="csw-swatch-card @(s.IsActive ? "" : "dim")">
+                            @if (!string.IsNullOrEmpty(s.ImagePath))
+                            {
+                                <img src="@s.ImagePath" class="csw-swatch-img" alt="@s.Code" />
+                            }
+                            else if (!string.IsNullOrEmpty(s.HexValue))
+                            {
+                                <div class="csw-swatch-img" style="background:@s.HexValue"></div>
+                            }
+                            else
+                            {
+                                <div class="csw-swatch-img"><span class="material-icons">image</span></div>
+                            }
+                            <div class="csw-swatch-body">
+                                <div class="csw-swatch-code">@(s.Code ?? s.NameTr ?? "—")</div>
+                                <div class="csw-swatch-desc">@s.Description</div>
+                                <div class="csw-swatch-actions">
+                                    <button class="csw-icon-btn csw-bi-edit" @onclick="@(async () => await OpenEditSwatch(s))" title="Düzenle"><span class="material-icons">edit</span></button>
+                                    <button class="csw-icon-btn csw-bi-tog" @onclick="@(async () => await ToggleSwatch(s))" title="@(s.IsActive ? "Pasif" : "Aktif")"><span class="material-icons">@(s.IsActive ? "visibility" : "visibility_off")</span></button>
+                                    <button class="csw-icon-btn csw-bi-del" @onclick="@(async () => await DeleteSwatch(s))" title="Sil"><span class="material-icons">delete</span></button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+            @if (selectedGroup.swatches == null || !selectedGroup.swatches.Any())
+            {
+                <div class="csw-empty"><span class="material-icons">palette</span><p style="margin-top:8px;">Bu grupta renk yok. Yukarıdan ekleyin.</p></div>
+            }
+        }
+        else
+        {
+            <div class="csw-empty" style="padding:60px 20px;">
+                <span class="material-icons">palette</span>
+                <h5 style="margin-top:12px;">Soldan bir grup seçin</h5>
+                <p style="color:#94a3b8;">veya yeni grup oluşturun</p>
+            </div>
+        }
+    </div>
+</div>
+
+@if (groupDialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="@(() => groupDialogOpen = false)">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">folder</span> @(editingGroup.ColorSwatchGroupId == 0 ? "Yeni Grup" : "Grup Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="@(() => groupDialogOpen = false)" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Grup Adı</label><input @bind="editingGroup.NameTr" /></div>
+                <div><label>Kod</label><input @bind="editingGroup.Code" placeholder="örn. RAL-IND" /></div>
+                <div><label>Malzeme Tipi</label>
+                    <select @bind="editingGroup.MaterialType">
+                        <option value="">— Seçiniz —</option>
+                        <option value="Metal">Metal</option>
+                        <option value="Ahsap">Ahşap</option>
+                        <option value="Doseme">Döşeme</option>
+                    </select>
+                </div>
+                <div><label>Alt Tip (opsiyonel)</label><input @bind="editingGroup.SubType" placeholder="örn. SuniDeri, DosemelikKumas" /></div>
+                <div><label>Kapak Görseli</label><ImagePicker @bind-Value="editingGroup.ImageUrl" Folder="colorgroups" Aspect="1:1" /></div>
+                <div><label>Sıra No</label><input type="number" @bind="editingGroup.SortOrder" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => groupDialogOpen = false)">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="SaveGroup"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (swatchDialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="@(() => swatchDialogOpen = false)">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">palette</span> @(editingSwatch.ColorSwatchId == 0 ? "Yeni Renk" : "Renk Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="@(() => swatchDialogOpen = false)" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Renk Kodu</label><input @bind="editingSwatch.Code" placeholder="örn. RAL 9016, Asos 01" /></div>
+                <div><label>Ad (TR)</label><input @bind="editingSwatch.NameTr" /></div>
+                <div class="row2">
+                    <div><label>Hex Değer</label><input @bind="editingSwatch.HexValue" placeholder="#FFFFFF" /></div>
+                    <div><label>Renk Önizleme</label><div style="height:38px;border-radius:6px;border:1px solid #ced4da;background:@(editingSwatch.HexValue ?? "#f8f9fa");"></div></div>
+                </div>
+                <div><label>Doku/Numune Görseli</label><ImagePicker @bind-Value="editingSwatch.ImagePath" Folder="colorswatches" Aspect="1:1" /></div>
+                <div><label>Açıklama</label><input @bind="editingSwatch.Description" /></div>
+                <div><label>Sıra No</label><input type="number" @bind="editingSwatch.SortOrder" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => swatchDialogOpen = false)">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="SaveSwatch"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private class GroupVM
+    {
+        public int ColorSwatchGroupId { get; set; }
+        public string Code { get; set; }
+        public string NameTr { get; set; }
+        public string MaterialType { get; set; }
+        public string SubType { get; set; }
+        public string ImageUrl { get; set; }
+        public int SortOrder { get; set; }
+        public bool IsActive { get; set; } = true;
+        public List<ColorSwatch> swatches { get; set; }
+    }
+
+    private List<GroupVM> groups = new();
+    private GroupVM selectedGroup;
+    private string filterMaterial;
+    private string searchQuery = "";
+
+    private bool groupDialogOpen = false;
+    private bool swatchDialogOpen = false;
+    private ColorSwatchGroup editingGroup = new();
+    private ColorSwatch editingSwatch = new();
+
+    private IEnumerable<GroupVM> FilteredGroups => groups
+        .Where(g => string.IsNullOrEmpty(filterMaterial) || g.MaterialType == filterMaterial)
+        .Where(g => string.IsNullOrEmpty(searchQuery) || (g.NameTr ?? "").Contains(searchQuery, StringComparison.OrdinalIgnoreCase) || (g.Code ?? "").Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(g => g.SortOrder).ThenBy(g => g.NameTr);
+
+    protected override async Task OnInitializedAsync() => await LoadAll();
+
+    private async Task LoadAll()
+    {
+        var grpList = await Db.ColorSwatchGroup.OrderBy(g => g.SortOrder).ToListAsync();
+        var swatchList = await Db.ColorSwatch.ToListAsync();
+        groups = grpList.Select(g => new GroupVM
+        {
+            ColorSwatchGroupId = g.ColorSwatchGroupId,
+            Code = g.Code,
+            NameTr = g.NameTr,
+            MaterialType = g.MaterialType,
+            SubType = g.SubType,
+            ImageUrl = g.ImageUrl,
+            SortOrder = g.SortOrder,
+            IsActive = g.IsActive,
+            swatches = swatchList.Where(s => s.ColorSwatchGroupId == g.ColorSwatchGroupId).ToList()
+        }).ToList();
+
+        var orphans = swatchList.Where(s => s.ColorSwatchGroupId == null).ToList();
+        if (orphans.Any())
+        {
+            groups.Add(new GroupVM { ColorSwatchGroupId = 0, NameTr = "Gruplandırılmamış", swatches = orphans });
+        }
+
+        if (selectedGroup != null)
+            selectedGroup = groups.FirstOrDefault(g => g.ColorSwatchGroupId == selectedGroup.ColorSwatchGroupId);
+    }
+
+    private void SelectGroup(GroupVM g) => selectedGroup = g;
+
+    private string MaterialLabel(string m) => m switch { "Metal" => "Metal", "Ahsap" => "Ahşap", "Doseme" => "Döşeme", _ => m };
+
+    private void OpenAddGroup()
+    {
+        editingGroup = new ColorSwatchGroup { IsActive = true, SortOrder = (groups?.Count ?? 0) + 1 };
+        groupDialogOpen = true;
+        StateHasChanged();
+    }
+
+    private async Task OpenEditGroup(GroupVM vm)
+    {
+        editingGroup = await Db.ColorSwatchGroup.FindAsync(vm.ColorSwatchGroupId) ?? new ColorSwatchGroup();
+        groupDialogOpen = true;
+    }
+
+    private async Task SaveGroup()
+    {
+        if (editingGroup.ColorSwatchGroupId == 0)
+        {
+            editingGroup.CreatedAt = DateTime.Now;
+            Db.ColorSwatchGroup.Add(editingGroup);
+        }
+        else
+        {
+            Db.ColorSwatchGroup.Update(editingGroup);
+        }
+        await Db.SaveChangesAsync();
+        groupDialogOpen = false;
+        await LoadAll();
+    }
+
+    private async Task DeleteGroup(GroupVM vm)
+    {
+        if (vm.ColorSwatchGroupId == 0) return;
+        var entity = await Db.ColorSwatchGroup.FindAsync(vm.ColorSwatchGroupId);
+        if (entity == null) return;
+        var orphanSwatches = await Db.ColorSwatch.Where(s => s.ColorSwatchGroupId == entity.ColorSwatchGroupId).ToListAsync();
+        foreach (var s in orphanSwatches) s.ColorSwatchGroupId = null;
+        Db.ColorSwatchGroup.Remove(entity);
+        await Db.SaveChangesAsync();
+        if (selectedGroup?.ColorSwatchGroupId == vm.ColorSwatchGroupId) selectedGroup = null;
+        await LoadAll();
+    }
+
+    private void OpenAddSwatch()
+    {
+        if (selectedGroup == null || selectedGroup.ColorSwatchGroupId == 0) return;
+        editingSwatch = new ColorSwatch
+        {
+            ColorSwatchGroupId = selectedGroup.ColorSwatchGroupId,
+            IsActive = true,
+            SortOrder = (selectedGroup.swatches?.Count ?? 0) + 1
+        };
+        swatchDialogOpen = true;
+        StateHasChanged();
+    }
+
+    private async Task OpenEditSwatch(ColorSwatch s)
+    {
+        editingSwatch = await Db.ColorSwatch.FindAsync(s.ColorSwatchId) ?? new ColorSwatch();
+        swatchDialogOpen = true;
+    }
+
+    private async Task SaveSwatch()
+    {
+        if (editingSwatch.ColorSwatchId == 0)
+        {
+            editingSwatch.CreatedAt = DateTime.Now;
+            Db.ColorSwatch.Add(editingSwatch);
+        }
+        else
+        {
+            Db.ColorSwatch.Update(editingSwatch);
+        }
+        await Db.SaveChangesAsync();
+        swatchDialogOpen = false;
+        await LoadAll();
+    }
+
+    private async Task ToggleSwatch(ColorSwatch s)
+    {
+        var entity = await Db.ColorSwatch.FindAsync(s.ColorSwatchId);
+        if (entity == null) return;
+        entity.IsActive = !entity.IsActive;
+        await Db.SaveChangesAsync();
+        await LoadAll();
+    }
+
+    private async Task DeleteSwatch(ColorSwatch s)
+    {
+        var entity = await Db.ColorSwatch.FindAsync(s.ColorSwatchId);
+        if (entity == null) return;
+        Db.ColorSwatch.Remove(entity);
+        await Db.SaveChangesAsync();
+        await LoadAll();
+    }
+}

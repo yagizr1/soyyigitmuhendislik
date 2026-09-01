@@ -1,0 +1,342 @@
+/* ============================================================================
+   Frues UI — uygulama sayfası bileşenleri (sepet, ödeme, hesap).
+
+   Neden ayrı dosya: frues-base.css vitrin bileşenlerini taşıyor ve zaten
+   1200+ satır. Uygulama sayfaları buraya, böylece ikisi bağımsız büyür.
+
+   Kurallar:
+     · Sıfır renk literali — yalnızca frues-tokens.css token'ları
+     · Sıfır !important
+     · 4 kırılma noktası: 1200 / 991 / 768 / 480
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- sayfa kabuğu */
+.fx-page { padding: 28px 0 72px; background: var(--body-bg); min-height: 55vh; }
+.fx-breadcrumb { font-size: .82rem; color: var(--text-secondary); margin-bottom: 16px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.fx-breadcrumb a { color: var(--text-secondary); text-decoration: none; }
+.fx-breadcrumb a:hover { color: var(--primary); }
+.fx-breadcrumb .sep { opacity: .45; }
+.fx-breadcrumb .cur { color: var(--text-primary); font-weight: 600; }
+
+.fx-page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.fx-page-head h1 {
+    margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -.4px;
+    color: var(--heading-color); font-family: var(--font);
+    display: flex; align-items: center; gap: 12px;
+}
+.fx-page-head h1::before { content: ""; width: 4px; height: 26px; background: var(--primary); border-radius: 3px; }
+.fx-page-meta { display: flex; align-items: center; gap: 12px; font-size: .84rem; color: var(--text-secondary); flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- kart */
+.fx-card {
+    background: var(--surface); border: 1px solid var(--border-color); border-radius: 14px;
+    box-shadow: var(--shadow-1); overflow: hidden;
+}
+.fx-card + .fx-card { margin-top: 16px; }
+.fx-card__head {
+    padding: 16px 22px; border-bottom: 1px solid var(--divider);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.fx-card__head h5 {
+    margin: 0; font-size: .95rem; font-weight: 700; color: var(--heading-color);
+    display: flex; align-items: center; gap: 8px; font-family: var(--font);
+}
+.fx-card__body { padding: 20px 22px; }
+.fx-card--flush .fx-card__body { padding: 0; }
+
+/* ---------------------------------------------------------------- ızgara */
+.fx-grid--checkout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+
+/* ---------------------------------------------------------------- form */
+.fx-field { margin-bottom: 16px; }
+.fx-field > label { display: block; font-size: .8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+.fx-field--req > label::after { content: " *"; color: var(--danger); }
+.fx-input, .fx-select, .fx-textarea {
+    width: 100%; padding: 11px 14px; font-size: .9rem; font-family: inherit;
+    color: var(--text-primary); background: var(--surface);
+    border: 1px solid var(--border-color); border-radius: 10px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.fx-input:focus, .fx-select:focus, .fx-textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.fx-textarea { min-height: 90px; resize: vertical; }
+
+/* fx-field içindeki ham form elemanları da aynı görünümü alsın — dönüştürülen
+   sayfalarda her input'a tek tek sınıf eklemek gerekmesin. */
+.fx-field input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]),
+.fx-field select,
+.fx-field textarea {
+    width: 100%; padding: 11px 14px; font-size: .9rem; font-family: inherit;
+    color: var(--text-primary); background: var(--surface);
+    border: 1px solid var(--border-color); border-radius: 10px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.fx-field input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):focus,
+.fx-field select:focus,
+.fx-field textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.fx-field textarea { min-height: 90px; resize: vertical; }
+.fx-field .req { color: var(--danger); }
+
+/* Form eylem çubuğu */
+.fx-form-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 8px; }
+
+/* Bilgi listesi (sipariş detayı, profil) */
+.fx-info-list { list-style: none; margin: 0; padding: 0; }
+.fx-info-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: .88rem; }
+.fx-info-list li + li { border-top: 1px solid var(--divider); }
+.fx-info-list li > span:first-child { color: var(--text-secondary); }
+.fx-info-list li > span:last-child { color: var(--text-primary); font-weight: 600; text-align: right; }
+
+.fx-line__body { min-width: 0; }
+.fx-success-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+.fx-hint { font-size: .76rem; color: var(--text-muted); margin-top: 5px; }
+.fx-error { font-size: .78rem; color: var(--danger); margin-top: 5px; }
+.fx-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* ---------------------------------------------------------------- seçim kutucuğu */
+.fx-tile {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    padding: 14px 16px; margin-bottom: 10px; cursor: pointer; text-align: left;
+    background: var(--surface); border: 1.5px solid var(--border-color); border-radius: 12px;
+    font-family: inherit; font-size: .88rem; color: var(--text-primary);
+    transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.fx-tile:hover { border-color: var(--primary); transform: translateY(-1px); }
+.fx-tile.is-active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.fx-tile__title { font-weight: 600; }
+.fx-tile__desc { font-size: .78rem; color: var(--text-secondary); margin-top: 2px; }
+.fx-tile__right { margin-left: auto; font-weight: 700; color: var(--primary); }
+
+/* ---------------------------------------------------------------- buton */
+.fx-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 22px; border-radius: 10px; border: 1.5px solid transparent;
+    font-family: inherit; font-size: .84rem; font-weight: 700; letter-spacing: .4px;
+    cursor: pointer; text-decoration: none; transition: filter .16s ease, transform .16s ease, background .16s ease;
+}
+.fx-btn:hover { transform: translateY(-1px); text-decoration: none; }
+.fx-btn:disabled, .fx-btn.is-disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.fx-btn--primary { background: var(--primary); color: var(--cta-color); }
+.fx-btn--primary:hover { filter: brightness(1.06); color: var(--cta-color); }
+.fx-btn--dark { background: var(--btn-dark-bg); color: var(--btn-dark-color); }
+.fx-btn--dark:hover { color: var(--btn-dark-color); filter: brightness(1.08); }
+.fx-btn--ghost { background: var(--surface); color: var(--text-primary); border-color: var(--border-color); }
+.fx-btn--ghost:hover { border-color: var(--primary); color: var(--primary); }
+.fx-btn--danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.fx-btn--danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.fx-btn--block { width: 100%; }
+.fx-btn--lg { padding: 14px 26px; font-size: .88rem; }
+
+/* ---------------------------------------------------------------- adım göstergesi */
+.fx-steps { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; }
+.fx-steps__item { display: flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+.fx-steps__num {
+    width: 24px; height: 24px; border-radius: 50%; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface-2); color: var(--text-secondary); font-size: .74rem;
+    border: 1px solid var(--border-color);
+}
+.fx-steps__item.is-active { color: var(--text-primary); }
+.fx-steps__item.is-active .fx-steps__num { background: var(--primary); color: var(--cta-color); border-color: var(--primary); }
+.fx-steps__item.is-done { color: var(--success); }
+.fx-steps__item.is-done .fx-steps__num { background: var(--success); color: var(--on-success); border-color: var(--success); }
+.fx-steps__line { flex: 1 1 20px; height: 2px; background: var(--divider); border-radius: 2px; min-width: 12px; }
+
+/* ---------------------------------------------------------------- özet paneli */
+.fx-summary { }
+.fx-summary--sticky { position: sticky; top: 88px; }
+.fx-summary__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: .88rem; color: var(--text-secondary); }
+.fx-summary__row strong { color: var(--text-primary); font-weight: 600; }
+.fx-summary__row + .fx-summary__row { border-top: 1px solid var(--divider); }
+.fx-summary__total {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 12px; padding-top: 14px; border-top: 2px solid var(--border-color);
+    font-size: 1.05rem; font-weight: 800; color: var(--heading-color);
+}
+.fx-summary__total .fx-amount { color: var(--primary); }
+
+/* ---------------------------------------------------------------- satır öğesi */
+.fx-line { display: grid; grid-template-columns: 84px 1fr auto; gap: 16px; align-items: center; padding: 16px 22px; }
+.fx-line + .fx-line { border-top: 1px solid var(--divider); }
+.fx-line__media {
+    width: 84px; height: 84px; border-radius: 10px; overflow: hidden;
+    background: var(--card-img-bg); border: 1px solid var(--border-color);
+    display: flex; align-items: center; justify-content: center;
+}
+.fx-line__media img { width: 100%; height: 100%; object-fit: contain; }
+.fx-line__name { font-weight: 600; color: var(--text-primary); text-decoration: none; line-height: 1.35; }
+.fx-line__name:hover { color: var(--primary); }
+.fx-line__meta { font-size: .8rem; color: var(--text-secondary); margin-top: 4px; }
+.fx-line__end { display: flex; align-items: center; gap: 16px; }
+.fx-line__price { font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+
+.fx-variant-pill {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+/* ---------------------------------------------------------------- miktar */
+.fx-qty { display: inline-flex; align-items: center; border: 1.5px solid var(--border-color); border-radius: 999px; overflow: hidden; }
+.fx-qty button {
+    width: 32px; height: 32px; border: none; background: transparent; cursor: pointer;
+    color: var(--text-primary); font-size: 1rem; line-height: 1; display: inline-flex;
+    align-items: center; justify-content: center; transition: background .15s ease;
+}
+.fx-qty button:hover { background: var(--surface-2); }
+.fx-qty input {
+    width: 54px; text-align: center; border: none; background: transparent;
+    color: var(--text-primary); font-family: inherit; font-size: .9rem; font-weight: 600;
+    -moz-appearance: textfield;
+}
+.fx-qty input::-webkit-outer-spin-button, .fx-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.fx-icon-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-color);
+    background: var(--surface); color: var(--text-secondary); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; transition: all .15s ease;
+}
+.fx-icon-btn:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+
+/* ---------------------------------------------------------------- uyarı */
+.fx-alert { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; border-radius: 11px; font-size: .85rem; margin-bottom: 16px; }
+.fx-alert--info { background: color-mix(in srgb, var(--info) 10%, transparent); color: var(--info); border: 1px solid color-mix(in srgb, var(--info) 26%, transparent); }
+.fx-alert--success { background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--success); border: 1px solid color-mix(in srgb, var(--success) 26%, transparent); }
+.fx-alert--warn { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent); }
+.fx-alert--danger { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 26%, transparent); }
+
+.fx-progress { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.fx-progress__bar { height: 100%; background: var(--primary); border-radius: 99px; transition: width .4s ease; }
+
+/* ---------------------------------------------------------------- rozet */
+.fx-pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px;
+    font-size: .75rem; font-weight: 700;
+    background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border-color);
+}
+.fx-pill--free { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
+.fx-pill--accent { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, transparent); }
+
+/* ---------------------------------------------------------------- boş durum */
+.fx-empty { text-align: center; padding: 64px 24px; }
+.fx-empty__icon {
+    width: 92px; height: 92px; border-radius: 50%; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center; font-size: 2.2rem;
+    background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
+}
+.fx-empty h2 { font-size: 1.3rem; font-weight: 700; color: var(--heading-color); margin: 0 0 8px; font-family: var(--font); }
+.fx-empty p { color: var(--text-secondary); font-size: .9rem; margin: 0 auto 22px; max-width: 420px; line-height: 1.6; }
+
+/* ---------------------------------------------------------------- hesap gezinme */
+.fx-account-nav { display: flex; flex-direction: column; gap: 4px; }
+.fx-account-nav a {
+    display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 10px;
+    color: var(--text-secondary); text-decoration: none; font-size: .88rem; font-weight: 600;
+    transition: background .15s ease, color .15s ease;
+}
+.fx-account-nav a:hover { background: var(--surface-2); color: var(--text-primary); }
+.fx-account-nav a.is-active { background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
+
+/* ---------------------------------------------------------------- istatistik */
+.fx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.fx-stat { background: var(--surface); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 18px; }
+.fx-stat__label { font-size: .74rem; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
+.fx-stat__value { font-size: 1.5rem; font-weight: 800; color: var(--heading-color); margin-top: 5px; font-family: var(--font); }
+
+/* ---------------------------------------------------------------- tablo */
+.fx-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.fx-table th {
+    text-align: left; padding: 12px 16px; font-size: .74rem; font-weight: 700;
+    letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted);
+    border-bottom: 1px solid var(--border-color);
+}
+.fx-table td { padding: 14px 16px; border-bottom: 1px solid var(--divider); color: var(--text-primary); }
+.fx-table tbody tr:last-child td { border-bottom: none; }
+
+/* ---------------------------------------------------------------- responsive */
+@media (max-width: 991px) {
+    .fx-grid--checkout { grid-template-columns: 1fr; }
+    .fx-summary--sticky { position: static; }
+}
+
+@media (max-width: 768px) {
+    .fx-page { padding: 20px 0 56px; }
+    .fx-page-head h1 { font-size: 1.45rem; }
+    .fx-row-2 { grid-template-columns: 1fr; }
+    .fx-line { grid-template-columns: 64px 1fr; gap: 12px; padding: 14px 16px; }
+    .fx-line__media { width: 64px; height: 64px; }
+    .fx-line__end { grid-column: 1 / -1; justify-content: space-between; padding-top: 4px; }
+    .fx-card__body { padding: 16px; }
+    .fx-card__head { padding: 14px 16px; }
+
+    /* Tablo → kart: hücreler data-title etiketiyle satıra döner */
+    .fx-table--stack thead { display: none; }
+    .fx-table--stack tr { display: block; border-bottom: 1px solid var(--divider); padding: 10px 0; }
+    .fx-table--stack td { display: flex; justify-content: space-between; gap: 12px; border: none; padding: 6px 16px; }
+    .fx-table--stack td::before { content: attr(data-title); font-weight: 700; color: var(--text-muted); font-size: .76rem; }
+}
+
+@media (max-width: 480px) {
+    .fx-page-head h1 { font-size: 1.3rem; }
+    .fx-btn { padding: 11px 18px; }
+    .fx-empty { padding: 44px 16px; }
+    .fx-empty__icon { width: 74px; height: 74px; font-size: 1.8rem; }
+}
+
+/* ---------------------------------------------------------------- uzun metin (yasal/kurumsal sayfalar) */
+.fx-prose { color: var(--text-primary); font-size: .95rem; line-height: 1.8; }
+.fx-prose h1, .fx-prose h2, .fx-prose h3, .fx-prose h4 {
+    color: var(--heading-color); font-family: var(--font); font-weight: 700;
+    margin: 1.6em 0 .6em; line-height: 1.3;
+}
+.fx-prose h1 { font-size: 1.6rem; } .fx-prose h2 { font-size: 1.35rem; }
+.fx-prose h3 { font-size: 1.15rem; } .fx-prose h4 { font-size: 1rem; }
+.fx-prose > *:first-child { margin-top: 0; }
+.fx-prose p { margin: 0 0 1em; }
+.fx-prose ul, .fx-prose ol { margin: 0 0 1em; padding-left: 1.4em; }
+.fx-prose li { margin-bottom: .4em; }
+.fx-prose a { color: var(--primary); text-decoration: underline; }
+.fx-prose img { max-width: 100%; height: auto; border-radius: 10px; }
+.fx-prose table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+.fx-prose th, .fx-prose td { border: 1px solid var(--border-color); padding: 9px 12px; }
+.fx-prose blockquote {
+    margin: 1em 0; padding: 10px 18px; background: var(--surface-2);
+    border-left: 3px solid var(--primary); color: var(--text-secondary);
+}
+.fx-prose hr { border: none; border-top: 1px solid var(--divider); margin: 1.6em 0; }
+
+/* Sayfa sonu iletişim çağrısı */
+.fx-cta-band { text-align: center; padding: 30px 22px; }
+.fx-cta-band__title { font-size: .78rem; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--text-muted); }
+.fx-cta-band__subtitle { font-size: 1.25rem; font-weight: 800; color: var(--heading-color); margin: 6px 0 16px; font-family: var(--font); }
+
+/* ---------------------------------------------------------------- marka ızgarası */
+.fx-brand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.fx-brand-card {
+    display: block; text-decoration: none; background: var(--surface);
+    border: 1px solid var(--border-color); border-radius: 14px; overflow: hidden;
+    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.fx-brand-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); border-color: var(--primary); }
+.fx-brand-card__media {
+    height: 170px; display: flex; align-items: center; justify-content: center;
+    background: var(--card-img-bg); padding: 20px;
+}
+.fx-brand-card__media img { max-width: 100%; max-height: 130px; object-fit: contain; }
+.fx-brand-card__name {
+    padding: 12px 14px; text-align: center; font-weight: 700; font-size: .88rem;
+    color: var(--text-primary); border-top: 1px solid var(--divider);
+}
+
+/* Sayfalama */
+.fx-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 26px; flex-wrap: wrap; }
+.fx-pager__info { font-size: .85rem; color: var(--text-secondary); font-weight: 600; }
+
+@media (max-width: 480px) {
+    .fx-brand-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .fx-brand-card__media { height: 130px; padding: 14px; }
+}

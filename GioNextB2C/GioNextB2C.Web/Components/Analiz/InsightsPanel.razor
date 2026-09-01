@@ -1,0 +1,248 @@
+@using GioNextB2C.Web.Sevices.Analytics
+@inject IAnalyticsService Analytics
+@inject IForecastService Forecast
+@inject IAiInsightService Insights
+
+<style>
+    .ip-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .ip-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: relative; overflow: hidden; }
+    .ip-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #667eea, #764ba2); }
+    .ip-stat-lbl { color: #64748b; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
+    .ip-stat-val { font-size: 1.3rem; font-weight: 800; color: #1a1d24; margin-top: 4px; }
+    .ip-stat-sub { font-size: .74rem; color: #94a3b8; margin-top: 2px; }
+
+    .ip-section { background: #fff; border-radius: 16px; padding: 22px 26px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .ip-section h3 { margin: 0 0 14px; font-size: 1rem; display: flex; align-items: center; gap: 8px; color: #1a1d24; }
+    .ip-section h3 .material-icons { color: #667eea; }
+
+    .ip-chart { width: 100%; height: 280px; }
+    .ip-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @@media (max-width: 900px) { .ip-grid2 { grid-template-columns: 1fr; } }
+
+    .ip-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .ip-table th { text-align: left; padding: 8px 10px; background: #f8fafc; color: #475569; font-weight: 700; font-size: .76rem; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1.5px solid #e2e8f0; }
+    .ip-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; }
+    .ip-table tbody tr:hover { background: #f8fafc; }
+
+    .ip-segment-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+    .ip-segment-Champions { background: #d1fae5; color: #065f46; }
+    .ip-segment-Loyal { background: #dbeafe; color: #1e40af; }
+    .ip-segment-Potential { background: #fef3c7; color: #92400e; }
+    .ip-segment-AtRisk { background: #fee2e2; color: #991b1b; }
+    .ip-segment-Lost { background: #f1f5f9; color: #475569; }
+    .ip-segment-Regular { background: #ede9fe; color: #5b21b6; }
+
+    .ip-ai-box { background: linear-gradient(135deg, #faf5ff, #f3e8ff); border-left: 4px solid #7c3aed; border-radius: 14px; padding: 20px 24px; line-height: 1.7; white-space: pre-wrap; font-size: .92rem; min-height: 120px; }
+    .ip-ai-btn { padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(124,58,237,.3); }
+</style>
+
+@if (loading)
+{
+    <div style="padding:60px;text-align:center;color:#94a3b8;">
+        <span class="material-icons" style="font-size:3rem;animation:spin 1s linear infinite;">sync</span>
+        <p style="margin-top:10px;">Analiz hazırlanıyor...</p>
+    </div>
+    <style>@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+}
+else
+{
+    <div class="ip-section">
+        <h3><span class="material-icons">trending_up</span> İstatistiksel Göstergeler (24 ay)</h3>
+        <div class="ip-stats">
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">Trend</div>
+                <div class="ip-stat-val">@forecast.TrendLabel</div>
+                <div class="ip-stat-sub">%@forecast.MonthlyChangePct aylık · R²=@forecast.R2.ToString("N3")</div>
+            </div>
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">Sonraki Ay Tahmini</div>
+                <div class="ip-stat-val">₺@forecast.NextMonthForecast.ToString("N0")</div>
+                <div class="ip-stat-sub">lineer regresyon</div>
+            </div>
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">YoY (Yıllık)</div>
+                <div class="ip-stat-val">@(forecast.YearOverYearPct > 0 ? "+" : "")%@forecast.YearOverYearPct.ToString("N1")</div>
+                <div class="ip-stat-sub">geçen yıl aynı ay</div>
+            </div>
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">CV (Düzenlilik)</div>
+                <div class="ip-stat-val">@forecast.Cv.ToString("N3")</div>
+                <div class="ip-stat-sub">@(forecast.Cv < 0.3 ? "düzenli" : forecast.Cv < 0.5 ? "değişken" : "yüksek değişken")</div>
+            </div>
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">HHI (Yoğunlaşma)</div>
+                <div class="ip-stat-val">@forecast.Hhi.ToString("N0")</div>
+                <div class="ip-stat-sub">@(forecast.Hhi > 2500 ? "yüksek" : forecast.Hhi > 1500 ? "orta" : "düşük")</div>
+            </div>
+            <div class="ip-stat">
+                <div class="ip-stat-lbl">DSO (Tahsil Süresi)</div>
+                <div class="ip-stat-val">@forecast.DsoDays.ToString("N1")g</div>
+                <div class="ip-stat-sub">ortalama gün</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ip-section">
+        <h3><span class="material-icons">show_chart</span> Aylık Ciro Trendi (24 ay)</h3>
+        <RadzenChart Style="height:280px;">
+            <RadzenAreaSeries Data="@timeseries" CategoryProperty="Period" ValueProperty="Revenue" Title="Ciro" Smooth="true">
+                <RadzenSeriesDataLabels Visible="false" />
+            </RadzenAreaSeries>
+            <RadzenValueAxis FormatString="₺{0:N0}"><RadzenGridLines Visible="true" /></RadzenValueAxis>
+        </RadzenChart>
+    </div>
+
+    <div class="ip-grid2">
+        <div class="ip-section">
+            <h3><span class="material-icons">pie_chart</span> Kategori Payı (son 90g)</h3>
+            <RadzenChart Style="height:260px;">
+                <RadzenDonutSeries Data="@categories" CategoryProperty="Category" ValueProperty="Revenue" Title="Ciro">
+                    <RadzenSeriesDataLabels Visible="false" />
+                </RadzenDonutSeries>
+            </RadzenChart>
+            <table class="ip-table">
+                <thead><tr><th>Kategori</th><th style="text-align:right;">Ciro</th><th style="text-align:right;">Pay</th></tr></thead>
+                <tbody>
+                    @foreach (var c in categories.Take(8))
+                    {
+                        <tr><td>@c.Category</td><td style="text-align:right;">₺@c.Revenue.ToString("N0")</td><td style="text-align:right;">%@((c.Share * 100).ToString("N1"))</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="ip-section">
+            <h3><span class="material-icons">groups</span> RFM Segment Dağılımı</h3>
+            @if (rfmGroups.Any())
+            {
+                <table class="ip-table">
+                    <thead><tr><th>Segment</th><th style="text-align:right;">Müşteri</th><th style="text-align:right;">Toplam Ciro</th><th style="text-align:right;">Ort. M</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in rfmGroups)
+                        {
+                            <tr>
+                                <td><span class="@($"ip-segment-pill ip-segment-{g.Segment}")">@g.Segment</span></td>
+                                <td style="text-align:right;">@g.Count</td>
+                                <td style="text-align:right;">₺@g.TotalM.ToString("N0")</td>
+                                <td style="text-align:right;">₺@g.AvgM.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div style="padding:30px;text-align:center;color:#94a3b8;">
+                    <span class="material-icons" style="font-size:3rem;">groups</span>
+                    <p>Henüz RFM hesaplanmadı.</p>
+                    <button @onclick="RecomputeRfm" disabled="@recomputing" style="margin-top:10px;padding:9px 18px;border-radius:10px;border:none;cursor:pointer;font-weight:700;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;">
+                        @if (recomputing) { <text>Hesaplanıyor...</text> } else { <text>📊 RFM Hesapla</text> }
+                    </button>
+                    <p style="font-size:.76rem;margin-top:6px;color:#cbd5e1;">@recomputeMsg</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="ip-grid2">
+        <div class="ip-section">
+            <h3><span class="material-icons">trending_down</span> Churn Riski (top 10)</h3>
+            <table class="ip-table">
+                <thead><tr><th>Müşteri</th><th>R</th><th>F</th><th style="text-align:right;">M</th></tr></thead>
+                <tbody>
+                    @foreach (var c in churnRisk.Take(10))
+                    {
+                        <tr><td><strong>@c.Name</strong><br /><small style="color:#94a3b8;">@c.Email</small></td><td>@c.Recency g</td><td>@c.Frequency</td><td style="text-align:right;">₺@c.Monetary.ToString("N0")</td></tr>
+                    }
+                    @if (!churnRisk.Any())
+                    {
+                        <tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">Risk altında müşteri yok</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="ip-section">
+            <h3><span class="material-icons">trending_up</span> Satın Almaya Yatkın (top 10)</h3>
+            <table class="ip-table">
+                <thead><tr><th>Müşteri</th><th style="text-align:right;">R</th><th style="text-align:right;">F</th><th>Sebep</th></tr></thead>
+                <tbody>
+                    @foreach (var c in likely.Take(10))
+                    {
+                        <tr><td><strong>@c.Name</strong></td><td style="text-align:right;">@c.Recency g</td><td style="text-align:right;">@c.Frequency</td><td><small style="color:#475569;">@c.Reason</small></td></tr>
+                    }
+                    @if (!likely.Any())
+                    {
+                        <tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">Yatkın müşteri yok</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="ip-section">
+        <h3><span class="material-icons">auto_awesome</span> AI İçgörüsü</h3>
+        <div class="ip-ai-box">@(string.IsNullOrEmpty(aiInsight) ? "AI içgörüsü henüz oluşturulmadı. \"Üret\" butonuna bas." : aiInsight)</div>
+        <div style="margin-top:14px;">
+            <button class="ip-ai-btn" @onclick="GenerateAiInsight" disabled="@aiLoading">
+                @if (aiLoading) { <span class="material-icons" style="font-size:16px;animation:spin 1s linear infinite;">sync</span> <text>Üretiliyor...</text> }
+                else { <span class="material-icons" style="font-size:16px;">auto_awesome</span> <text>AI İçgörüsünü Yenile</text> }
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool loading = true;
+    private bool aiLoading = false;
+    private bool recomputing = false;
+    private string aiInsight = "";
+    private string recomputeMsg = "";
+
+    private List<TimeseriesPoint> timeseries = new();
+    private List<CategorySharePoint> categories = new();
+    private List<RfmSegmentRow> rfm = new();
+    private List<CustomerLite> churnRisk = new();
+    private List<CustomerLite> likely = new();
+    private ForecastResult forecast = new();
+    private List<(string Segment, int Count, decimal TotalM, decimal AvgM)> rfmGroups = new();
+
+    [Inject] GioNextB2C.Web.Sevices.Analytics.ICustomerSegmentJobService SegmentJob { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        timeseries = await Analytics.GetSalesTimeseriesAsync(24);
+        categories = await Analytics.GetCategoryShareAsync(90);
+        rfm = await Analytics.GetRfmSegmentsAsync(500);
+        churnRisk = await Analytics.GetChurnRiskCustomersAsync(20);
+        likely = await Analytics.GetPurchaseLikelyCustomersAsync(20);
+        forecast = await Forecast.ComputeFromTimeseriesAsync();
+
+        rfmGroups = rfm.GroupBy(r => r.Segment ?? "Regular")
+            .Select(g => (Segment: g.Key, Count: g.Count(), TotalM: g.Sum(x => x.Monetary), AvgM: g.Any() ? g.Average(x => x.Monetary) : 0))
+            .OrderByDescending(g => g.TotalM)
+            .ToList();
+        loading = false;
+    }
+
+    private async Task GenerateAiInsight()
+    {
+        aiLoading = true;
+        try { aiInsight = await Insights.GenerateBusinessInsightAsync(); }
+        catch (Exception ex) { aiInsight = "Hata: " + ex.Message; }
+        aiLoading = false;
+    }
+
+    private async Task RecomputeRfm()
+    {
+        recomputing = true;
+        recomputeMsg = "Hesaplanıyor...";
+        var r = await SegmentJob.RecomputeAllAsync();
+        recomputeMsg = r.msg;
+        rfm = await Analytics.GetRfmSegmentsAsync(500);
+        rfmGroups = rfm.GroupBy(rg => rg.Segment ?? "Regular")
+            .Select(g => (Segment: g.Key, Count: g.Count(), TotalM: g.Sum(x => x.Monetary), AvgM: g.Any() ? g.Average(x => x.Monetary) : 0))
+            .OrderByDescending(g => g.TotalM)
+            .ToList();
+        recomputing = false;
+    }
+}

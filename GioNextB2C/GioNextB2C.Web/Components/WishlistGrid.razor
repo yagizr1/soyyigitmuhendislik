@@ -1,0 +1,219 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+
+<style>
+    .wl-page { padding: 0; }
+    .wl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .wl-stat-card { background: #fff; border: 1px solid #ececec; border-radius: 12px; padding: 18px 20px 18px 25px; display: flex; align-items: center; gap: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: relative; overflow: hidden; }
+    .wl-stat-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .wl-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+    .wl-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .wl-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .wl-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #a18cd1, #fbc2eb); }
+    .wl-stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; flex-shrink: 0; }
+    .wl-stat-icon.red { background: linear-gradient(135deg, #ff5e62, #ff2d55); }
+    .wl-stat-icon.blue { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .wl-stat-icon.orange { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .wl-stat-icon.purple { background: linear-gradient(135deg, #a18cd1, #fbc2eb); }
+    .wl-stat-val { font-size: 1.6rem; font-weight: 800; line-height: 1; color: #1a1a1a; }
+    .wl-stat-lbl { font-size: .78rem; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+    .wl-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+    .wl-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: #1a1a1a; }
+    .wl-search-wrap { position: relative; min-width: 320px; }
+    .wl-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .wl-search-input { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .wl-search-input:focus { outline: none; border-color: #ff2d55; box-shadow: 0 0 0 3px rgba(255,45,85,.12); }
+
+    .wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .wl-card { background: #fff; border: 1px solid #f0f0f0; border-radius: 14px; overflow: hidden; transition: all .25s ease; position: relative; display: flex; flex-direction: column; }
+    .wl-card:hover { transform: translateY(-4px); box-shadow: 0 14px 32px rgba(0,0,0,.08); border-color: #ff5e62; }
+    .wl-card-img { aspect-ratio: 1/1; background: linear-gradient(135deg, #ffe5e8, #fff0f0); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+    .wl-card-img img { width: 100%; height: 100%; object-fit: cover; }
+    .wl-card-img .wl-emoji { font-size: 3.4rem; opacity: .35; }
+    .wl-card-badge { position: absolute; top: 10px; right: 10px; background: linear-gradient(135deg, #ff5e62, #ff2d55); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: .78rem; font-weight: 700; display: flex; align-items: center; gap: 4px; box-shadow: 0 3px 10px rgba(255,46,85,.35); }
+    .wl-card-rank { position: absolute; top: 10px; left: 10px; background: rgba(26,26,26,.85); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; backdrop-filter: blur(4px); }
+    .wl-card-body { padding: 14px 16px 16px; flex: 1; display: flex; flex-direction: column; }
+    .wl-card-id { font-size: .68rem; color: #999; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
+    .wl-card-name { font-weight: 600; font-size: .92rem; color: #1a1a1a; margin: 0 0 6px; line-height: 1.4; min-height: 38px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .wl-card-price { font-size: 1rem; font-weight: 700; color: #ff2d55; margin-bottom: 10px; }
+    .wl-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: .76rem; color: #888; border-top: 1px solid #f4f4f4; padding-top: 10px; margin-top: auto; }
+    .wl-card-meta .wl-meta-time { display: inline-flex; align-items: center; gap: 4px; }
+
+    .wl-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .wl-empty-icon { font-size: 4rem; color: #d0d0d0; margin-bottom: 12px; }
+    .wl-empty h4 { color: #555; margin: 0 0 6px; }
+    .wl-empty p { color: #999; margin: 0; }
+</style>
+
+<div class="wl-page">
+    <div class="wl-stats">
+        <div class="wl-stat-card">
+            <div class="wl-stat-icon red"><span class="material-icons">favorite</span></div>
+            <div>
+                <div class="wl-stat-val">@totalFavorites.ToString("N0")</div>
+                <div class="wl-stat-lbl">Toplam Favori</div>
+            </div>
+        </div>
+        <div class="wl-stat-card">
+            <div class="wl-stat-icon blue"><span class="material-icons">people</span></div>
+            <div>
+                <div class="wl-stat-val">@uniqueUsers.ToString("N0")</div>
+                <div class="wl-stat-lbl">Müşteri</div>
+            </div>
+        </div>
+        <div class="wl-stat-card">
+            <div class="wl-stat-icon orange"><span class="material-icons">inventory_2</span></div>
+            <div>
+                <div class="wl-stat-val">@aggregates.Count.ToString("N0")</div>
+                <div class="wl-stat-lbl">Farklı Ürün</div>
+            </div>
+        </div>
+        <div class="wl-stat-card">
+            <div class="wl-stat-icon purple"><span class="material-icons">trending_up</span></div>
+            <div>
+                <div class="wl-stat-val">@(topProduct?.Count.ToString("N0") ?? "0")</div>
+                <div class="wl-stat-lbl">En Popüler</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="wl-toolbar">
+        <h3><span class="material-icons" style="color:#ff2d55;">favorite</span> En Çok Favorilenen Ürünler</h3>
+        <div class="wl-search-wrap">
+            <span class="material-icons">search</span>
+            <input class="wl-search-input" @bind="searchText" @bind:event="oninput" placeholder="Ürün adı, stok kodu veya ID ara..." />
+        </div>
+    </div>
+
+    @if (filtered.Any())
+    {
+        <div class="wl-grid">
+            @{ int rank = 0; }
+            @foreach (var a in filtered)
+            {
+                rank++;
+                <RadzenCard class="wl-card" Style="padding:0;">
+                    <div class="wl-card-img">
+                        @if (!string.IsNullOrEmpty(a.ImageUrl))
+                        {
+                            <img src="@a.ImageUrl" alt="@a.ProductName" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                            <span class="wl-emoji" style="display:none;">🛍️</span>
+                        }
+                        else
+                        {
+                            <span class="wl-emoji">🛍️</span>
+                        }
+                        <div class="wl-card-rank">#@rank</div>
+                        <div class="wl-card-badge"><span class="material-icons" style="font-size:14px;">favorite</span> @a.Count</div>
+                    </div>
+                    <div class="wl-card-body">
+                        <div class="wl-card-id">@(string.IsNullOrEmpty(a.StokKodu) ? $"ID #{a.ProductId}" : a.StokKodu)</div>
+                        <div class="wl-card-name" title="@a.ProductName">@(string.IsNullOrEmpty(a.ProductName) ? $"Ürün #{a.ProductId}" : a.ProductName)</div>
+                        @if (a.Price > 0)
+                        {
+                            <div class="wl-card-price">@a.Price.ToString("N2") ₺</div>
+                        }
+                        <div class="wl-card-meta">
+                            <span class="wl-meta-time"><span class="material-icons" style="font-size:14px;">schedule</span> @FormatDate(a.LastAddedDate)</span>
+                            <a href="/urun/@a.ProductId" target="_blank" style="color:#3498db;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:2px;">
+                                <span class="material-icons" style="font-size:14px;">open_in_new</span> Gör
+                            </a>
+                        </div>
+                    </div>
+                </RadzenCard>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="wl-empty">
+            <div class="wl-empty-icon"><span class="material-icons" style="font-size:4rem;">favorite_border</span></div>
+            <h4>Henüz favoriye eklenen ürün yok</h4>
+            <p>Müşteriler ürünleri favorilemeye başladığında burada listelenecek.</p>
+        </div>
+    }
+</div>
+
+<RadzenNotification />
+
+@code {
+    private List<WishlistAggregate> aggregates = new();
+    private int totalFavorites;
+    private int uniqueUsers;
+    private WishlistAggregate topProduct;
+    private string searchText = "";
+
+    private IEnumerable<WishlistAggregate> filtered =>
+        string.IsNullOrWhiteSpace(searchText)
+            ? aggregates
+            : aggregates.Where(a =>
+                (a.ProductName ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                || (a.StokKodu ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                || a.ProductId.ToString().Contains(searchText));
+
+    public class WishlistAggregate
+    {
+        public int ProductId { get; set; }
+        public int Count { get; set; }
+        public DateTime LastAddedDate { get; set; }
+        public string ProductName { get; set; }
+        public string StokKodu { get; set; }
+        public decimal Price { get; set; }
+        public string ImageUrl { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.Run(() => Load());
+    }
+
+    private void Load()
+    {
+        var groups = Db.Wishlist
+            .GroupBy(w => w.ProductId)
+            .Select(g => new { ProductId = g.Key, Count = g.Count(), Last = g.Max(w => w.AddedDate) })
+            .OrderByDescending(x => x.Count)
+            .ToList();
+
+        var productIds = groups.Select(g => g.ProductId).ToList();
+        var products = Db.Products.Where(p => productIds.Contains(p.ID))
+                                    .Select(p => new { p.ID, p.stokAciklamasi, p.StokAciklamaB2C, p.stokKodu, p.B2Csatisfiyati })
+                                    .ToList();
+        var stokKodlari = products.Select(p => p.stokKodu).Where(s => !string.IsNullOrEmpty(s)).ToList();
+        var images = Db.ProductImages.Where(i => stokKodlari.Contains(i.StockCode))
+                                       .GroupBy(i => i.StockCode)
+                                       .Select(g => new { StokKodu = g.Key, Url = g.Select(x => x.ImageUrl).FirstOrDefault() })
+                                       .ToList();
+
+        aggregates = groups.Select(g =>
+        {
+            var p = products.FirstOrDefault(x => x.ID == g.ProductId);
+            var img = p != null ? images.FirstOrDefault(x => x.StokKodu == p.stokKodu)?.Url : null;
+            return new WishlistAggregate
+            {
+                ProductId = g.ProductId,
+                Count = g.Count,
+                LastAddedDate = g.Last,
+                ProductName = p?.StokAciklamaB2C ?? p?.stokAciklamasi ?? "",
+                StokKodu = p?.stokKodu,
+                Price = p?.B2Csatisfiyati ?? 0,
+                ImageUrl = img
+            };
+        }).ToList();
+
+        totalFavorites = Db.Wishlist.Count();
+        uniqueUsers = Db.Wishlist.Select(w => w.UserId).Distinct().Count();
+        topProduct = aggregates.FirstOrDefault();
+    }
+
+    private string FormatDate(DateTime d)
+    {
+        var diff = DateTime.Now - d;
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes} dk önce";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours} sa önce";
+        if (diff.TotalDays < 7) return $"{(int)diff.TotalDays} gün önce";
+        return d.ToString("dd.MM.yyyy");
+    }
+}

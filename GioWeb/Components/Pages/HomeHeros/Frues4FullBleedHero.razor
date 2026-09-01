@@ -1,0 +1,55 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+
+@*
+   Frues Home-4 hero: full-bleed dramatic dark image + center overlay büyük başlık + outlined buton.
+*@
+
+@if (Sliders?.Any() == true)
+{
+    var current = Sliders[_index % Sliders.Count];
+    <section class="frues4-hero" style="background-image: url('@current.ImageUrl');">
+        <div class="frues4-hero-overlay">
+            <div class="frues4-hero-content">
+                <h1 class="frues4-hero-title">@L.GetLocalizedProperty(current, "Title")</h1>
+                <p class="frues4-hero-sub">@L.GetLocalizedProperty(current, "Subtitle")</p>
+                <a class="frues4-hero-cta" href="@(string.IsNullOrEmpty(current.Link) ? "/urunler" : current.Link)">SHOP NOW</a>
+            </div>
+        </div>
+        @if (Sliders.Count > 1)
+        {
+            <div class="frues4-dots">
+                @for (int i = 0; i < Sliders.Count; i++)
+                {
+                    var idx = i;
+                    <button class="frues4-dot @(idx == _index % Sliders.Count ? "active" : "")" @onclick="@(() => _index = idx)" aria-label="@($"Slide {idx+1}")"></button>
+                }
+            </div>
+        }
+    </section>
+}
+
+<style>
+    .frues4-hero { position: relative; min-height: 640px; background-size: cover; background-position: center; }
+    .frues4-hero-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 100%); display: flex; align-items: center; justify-content: center; }
+    .frues4-hero-content { text-align: center; color: #fff; max-width: 720px; padding: 40px; }
+    .frues4-hero-title { font-size: 4.5rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: #fff; margin: 0 0 18px; font-family: var(--font); text-shadow: 0 2px 16px rgba(0,0,0,0.4); line-height: 1.1; }
+    .frues4-hero-sub { font-size: 1.05rem; color: rgba(255,255,255,0.92); margin: 0 0 36px; max-width: 520px; margin-left: auto; margin-right: auto; line-height: 1.5; }
+    .frues4-hero-cta { display: inline-block; padding: 14px 36px; background: transparent; color: #fff !important; font-size: 0.82rem; font-weight: 800; letter-spacing: 2px; text-decoration: none; border: 2px solid #fff; border-radius: 0; transition: 0.25s; text-transform: uppercase; }
+    .frues4-hero-cta:hover { background: #fff; color: #1a1a1a !important; }
+    .frues4-dots { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+    .frues4-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.4); border: none; cursor: pointer; transition: 0.2s; padding: 0; }
+    .frues4-dot.active { width: 32px; border-radius: 6px; background: #fff; }
+
+    @@media (max-width: 991px) {
+        .frues4-hero { min-height: 460px; }
+        .frues4-hero-title { font-size: 2.4rem; letter-spacing: 2px; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Slider> Sliders { get; set; } = new();
+    private int _index = 0;
+}

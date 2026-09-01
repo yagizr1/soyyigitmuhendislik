@@ -1,0 +1,347 @@
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Models
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@model CategoryViewsModel
+@{CategoryViewsModel cats = new CategoryViewsModel();}
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "")
+              .Replace("/", "-");
+    }
+}
+
+@{ NatraDbContext themedb = new NatraDbContext(); }
+@{
+    GioNextB2C.Web.Models.SettingsViewModel themesettings = new GioNextB2C.Web.Models.SettingsViewModel();
+    themesettings.SettingsList = (from i in themedb.Settings select i).ToList();
+}
+<style>
+    @@media (min-width:1200px) {
+        .main-menu__list {
+            background: #ededed;
+            height: auto;
+        }
+
+        .main-menu__item {
+            position: initial;
+            margin: 0px 10px;
+        }
+
+        .main-menu__item--submenu--megamenu .main-menu__submenu {
+            width: 100%;
+            left: 0 !important;
+        }
+
+        [dir=ltr] .main-menu__item--has-submenu .main-menu__link {
+            width: 100%;
+            padding: 10px 15px 10px;
+        }
+
+        .megamenu-links:not(.megamenu-links--root) .megamenu-links__item-link::after {
+            content: ',';
+            margin-left: 2px;
+            float: right;
+        }
+
+        .megamenu .megamenu__links .megamenu-links__item .megamenu-links .megamenu-links__item:last-child .megamenu-links__item-link:after {
+            content: '';
+        }
+
+        .megamenu-links:not(.megamenu-links--root) .megamenu-links__item {
+            line-height: initial;
+            display: inline-block;
+        }
+
+        .main-menu .main-menu__item:hover .main-menu__link {
+            background-color: #efa318;
+            color: #ffffff;
+        }
+
+        [dir=ltr] .main-menu__item--has-submenu .main-menu__link svg {
+            right: 3px;
+        }
+
+        .main-menu .main-menu__item--has-submenu:hover .main-menu__link svg {
+            color: #ffffff;
+        }
+    }
+</style>
+@foreach (var itheme in themesettings.SettingsList)
+{
+    if (itheme.MenuDesign == "menuv1")
+    {
+        <div class="header__navbar">
+            <div class="container">
+                <div class="header__navbar-departments">
+                    <div class="header__navbar-menu">
+                        <div class="main-menu">
+                            <ul class="main-menu__list" style="width:25%;float:left">
+                                @{ int menulimit = Convert.ToInt32(ViewBag.MenuLimit);}
+                                @{
+                                    <li class="main-menu__item main-menu__item--submenu--megamenu main-menu__item--has-submenu" style="margin-right:auto">
+                                        <a href="#" class="main-menu__link">
+                                            Tüm Kategoriler
+                                            <svg width="7px" height="5px">
+                                                <path d="M0.280,0.282 C0.645,-0.084 1.238,-0.077 1.596,0.297 L3.504,2.310 L5.413,0.297 C5.770,-0.077 6.363,-0.084 6.728,0.282 C7.080,0.634 7.088,1.203 6.746,1.565 L3.504,5.007 L0.262,1.565 C-0.080,1.203 -0.072,0.634 0.280,0.282 Z"></path>
+                                            </svg>
+                                        </a>
+
+                                        <div class="main-menu__submenu" style="left: 74.3125px;">
+                                            <div class="main-menu__megamenu">
+                                                <!--main-menu__megamenu--size--nl-->
+                                                <div class="megamenu">
+                                                    <div class="row">
+                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == 0).Where(x => x.Sira > 0).Take(menulimit).OrderBy(o => o.Sira))
+                                                        {
+                                                            var subCategories = Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira).ToList();
+                                                            var hasSubCategories = subCategories.Any();
+                                                            var categoryId = $"cat-{cat2.Pr_id}";
+                                                            
+                                                            <div class="col-12" style="margin-left: 0px; margin-right: 0px; padding: 0px; color:#515151">
+                                                                <ul class="megamenu__links megamenu-links megamenu-links--root">
+                                                                    <li class="megamenu-links__item megamenu-links__item--has-submenu"
+                                                                        style="margin-top: 10px; border-bottom: 1px solid #eaeaea; padding-bottom:5px;">
+                                                                        <div style="display: flex; align-items: center;">
+                                                                            @if (hasSubCategories)
+                                                                            {
+                                                                                <button type="button" class="category-toggle-btn" data-category-id="@categoryId" 
+                                                                                        style="background: none; border: none; padding: 0; margin-right: 5px; cursor: pointer; color: #515151; font-size: 12px;">
+                                                                                    <i class="fas fa-chevron-right category-chevron" style="transition: transform 0.3s;"></i>
+                                                                                </button>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <span style="margin-right: 17px;"></span>
+                                                                            }
+                                                                            <a class="megamenu-links__item-link main-category-link"
+                                                                               style="font-size:16px; font-weight:700; flex: 1;"
+                                                                           href="/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
+                                                                        </div>
+
+                                                                        @if (hasSubCategories)
+                                                                        {
+                                                                            <ul class="megamenu-links category-submenu" id="@categoryId" style="display: none; padding-top:5px!important; padding-left:25px!important; margin-top: 5px;">
+                                                                                @foreach (var cat3 in subCategories)
+                                                                            {
+                                                                                    <li class="megamenu-links__item" style="list-style:none; margin-top:5px;">
+                                                                                        <a class="megamenu-links__item-link sub-category-link" style="font-size:14px; font-weight:500; color:#666;"
+                                                                                       href="/kategori/@ReplaceName(@cat3.Pr_name)/@cat3.Pr_id">@cat3.Pr_name</a>
+                                                                                </li>
+                                                                            }
+                                                                            </ul>
+                                                                        }
+
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                    <style>
+                                                        /* Ana kategori hover - Kırmızı */
+                                                        .main-category-link:hover {
+                                                            color: #dc3545 !important;
+                                                            text-decoration: none;
+                                                        }
+                                                        
+                                                        /* Alt kategori hover - Bootstrap mavisi */
+                                                        .sub-category-link:hover {
+                                                            color: #007bff !important;
+                                                            text-decoration: none;
+                                                        }
+                                                    </style>
+                                                    <script>
+                                                        $(document).ready(function() {
+                                                            $('.category-toggle-btn').on('click', function(e) {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                                var categoryId = $(this).data('category-id');
+                                                                var $submenu = $('#' + categoryId);
+                                                                var $chevron = $(this).find('.category-chevron');
+                                                                
+                                                                if ($submenu.is(':visible')) {
+                                                                    $submenu.slideUp(200);
+                                                                    $chevron.css('transform', 'rotate(0deg)');
+                                                                } else {
+                                                                    $submenu.slideDown(200);
+                                                                    $chevron.css('transform', 'rotate(90deg)');
+                                                                }
+                                                            });
+                                                        });
+                                                    </script>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </li>
+                                }
+                            </ul>
+                            <ul class="main-menu__list" style="width:75%;float:left;height:41px"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    if (itheme.MenuDesign == "menuv2")
+    {
+        <div class="header__navbar" style="display:none">
+            <div class="header__navbar-departments">
+                <div class="departments">
+                    <button class="departments__button" type="button">
+                        <span class="departments__button-icon">
+                            <svg width="16px" height="12px">
+                                <path d="M0,7L0,5L16,5L16,7L0,7ZM0,0L16,0L16,2L0,2L0,0ZM12,12L0,12L0,10L12,10L12,12Z"></path>
+                            </svg>
+                        </span>
+                        <span class="departments__button-title">Kategoriler</span>
+                        <span class="departments__button-arrow">
+                            <svg width="9px" height="6px">
+                                <path d="M0.2,0.4c0.4-0.4,1-0.5,1.4-0.1l2.9,3l2.9-3c0.4-0.4,1.1-0.4,1.4,0.1c0.3,0.4,0.3,0.9-0.1,1.3L4.5,6L0.3,1.6C-0.1,1.3-0.1,0.7,0.2,0.4z"></path>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="departments__menu">
+                        <div class="departments__arrow"></div>
+                        <div class="departments__body">
+                            <ul class="departments__list">
+                                <li class="departments__list-padding" role="presentation"></li>
+                                @foreach (var cat in Model.Categories.Where(x => x.Pr_parent == 0).OrderBy(o => o.Sira))
+                                {
+                                    <li class="departments__item departments__item--submenu--megamenu departments__item--has-submenu">
+                                        <a href="/kategori/@ReplaceName(@cat.Pr_name)/@cat.Pr_id" class="departments__item-link">
+                                            @cat.Pr_name
+                                            <span class="departments__item-arrow">
+                                                <svg width="7" height="11">
+                                                    <path d="M0.3,10.7L0.3,10.7c0.4,0.4,0.9,0.4,1.3,0L7,5.5L1.6,0.3C1.2-0.1,0.7,0,0.3,0.3l0,0c-0.4,0.4-0.4,1,0,1.3l4,3.9l-4,3.9
+    C-0.1,9.8-0.1,10.4,0.3,10.7z" />
+                                                </svg>
+                                            </span>
+                                        </a>
+                                        @{cats.Categories = (from i in Model.Categories where i.Pr_parent == cat.Pr_id select i).ToList();
+                                            var say = cats.Categories.Count();}
+                                        @if (say > 0)
+                                        {
+                                            <div class="departments__item-menu">
+                                                <div class="megamenu departments__megamenu departments__megamenu--size--xl">
+                                                    <div class="megamenu__image">
+                                                        <img src="~/Content/assets-frontend/jsdepartments/departments-2.jpg" alt="">
+                                                    </div>
+                                                    <div class="row">
+                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.Pr_id).OrderBy(o => o.Sira))
+                                                        {
+                                                            <div class="col-1of5">
+                                                                <ul class="megamenu__links megamenu-links megamenu-links--root">
+                                                                    <li class="megamenu-links__item megamenu-links__item--has-submenu">
+                                                                        <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
+                                                                        <ul class="megamenu-links">
+                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira))
+                                                                            {
+                                                                                <li class="megamenu-links__item">
+                                                                                    <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat3.Pr_name)/@cat3.Pr_id">@cat3.Pr_name</a>
+                                                                                </li>
+                                                                            }
+                                                                        </ul>
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }
+                                    </li>
+                                }
+                                <li class="departments__list-padding" role="presentation"></li>
+                            </ul>
+                            <div class="departments__menu-container"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="header__navbar-menu">
+                    <div class="main-menu">
+                        <ul class="main-menu__list">
+                            @{ int menulimit = Convert.ToInt32(0);}
+                            @foreach (var cat in Model.Categories.Where(x => x.Pr_parent == 0).Take(menulimit).OrderBy(o => o.Sira))
+                            {
+                                <li class="main-menu__item main-menu__item--submenu--megamenu main-menu__item--has-submenu">
+                                    <a href="/kategori/@ReplaceName(@cat.Pr_name)/@cat.Pr_id" class="main-menu__link">
+                                        @cat.Pr_name
+                                        <svg width="7px" height="5px">
+                                            <path d="M0.280,0.282 C0.645,-0.084 1.238,-0.077 1.596,0.297 L3.504,2.310 L5.413,0.297 C5.770,-0.077 6.363,-0.084 6.728,0.282 C7.080,0.634 7.088,1.203 6.746,1.565 L3.504,5.007 L0.262,1.565 C-0.080,1.203 -0.072,0.634 0.280,0.282 Z"></path>
+                                        </svg>
+                                    </a>
+                                    @{cats.Categories = (from i in Model.Categories where i.Pr_parent == cat.Pr_id select i).ToList();
+                                        var say = cats.Categories.Count();}
+
+                                    @if (say > 0)
+                                    {
+                                        <div class="main-menu__submenu" style="left: 74.3125px;">
+                                            <div class="main-menu__megamenu main-menu__megamenu--size--nl">
+                                                <div class="megamenu">
+                                                    <div class="row">
+                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.Pr_id).OrderBy(o => o.Sira))
+                                                        {
+                                                            <div class="col-6">
+                                                                <ul class="megamenu__links megamenu-links megamenu-links--root">
+                                                                    <li class="megamenu-links__item megamenu-links__item--has-submenu">
+                                                                        <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
+                                                                        <ul class="megamenu-links">
+                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira))
+                                                                            {
+                                                                                <li class="megamenu-links__item sagyasla"><a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat3.Pr_name)/@cat3.Pr_id">@cat3.Pr_name</a></li>
+
+                                                                            }
+                                                                        </ul>
+                                                                    </li>
+                                                                </ul>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                            <li class="menu__item">
+                                <a href="/" class="menu__link">
+                                    Anasayfa
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="header__navbar-phone phone">
+                <a href="" class="phone__body">
+                    <div class="phone__title">Müşteri Hizmetleri:</div>
+                    <div class="phone__number"><i class="fa fa-phone-alt"></i><span style="color:darkorange" class="header-tel"> @itheme.Mobile</span></div>
+                </a>
+            </div>
+        </div>
+    }
+}

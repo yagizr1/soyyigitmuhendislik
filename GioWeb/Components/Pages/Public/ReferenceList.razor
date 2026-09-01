@@ -1,0 +1,79 @@
+@page "/referanslar"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@implements IDisposable
+
+<PageTitle>@(SS.GetCached("company_name_tr", L["AppTitle"])) — @L["References"]</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@L["References"]" Subtitle="@L["ReferenceHeaderSubtitle"]"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(L["References"]) })" />
+}
+else
+{
+<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
+    <div class="pub-container" style="text-align: center;">
+        <RadzenText Text="@L["References"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
+        <RadzenText Text="@L["ReferenceHeaderSubtitle"]" TextStyle="TextStyle.Subtitle1" Style="color: #64748b; margin-bottom: 0;" />
+    </div>
+</section>
+}
+
+<section class="pub-section">
+    <div class="pub-container">
+        <div class="ref-grid">
+            @foreach (var r in _items)
+            {
+                <div class="ref-card">
+                    @if (!string.IsNullOrEmpty(r.WebUrl))
+                    {
+                        <a href="@r.WebUrl" target="_blank" rel="noopener">
+                            @if (!string.IsNullOrEmpty(r.LogoUrl))
+                            { <img src="@r.LogoUrl" alt="@r.CompanyName" /> }
+                            else
+                            { <span class="ref-name">@r.CompanyName</span> }
+                        </a>
+                    }
+                    else
+                    {
+                        @if (!string.IsNullOrEmpty(r.LogoUrl))
+                        { <img src="@r.LogoUrl" alt="@r.CompanyName" /> }
+                        else
+                        { <span class="ref-name">@r.CompanyName</span> }
+                    }
+                </div>
+            }
+        </div>
+        @if (!_items.Any())
+        { <p style="text-align:center;color:#999;padding:40px;">@L["NoReferencesYet"]</p> }
+    </div>
+</section>
+
+@code {
+    private List<Reference> _items = new();
+    private string _headerBg = "#fdf2e9";
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _pageVariant = await SS.GetProductsVariantAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { using var db = await DbFactory.CreateDbContextAsync(); _items = await db.References.Where(r => r.IsActive).OrderBy(r => r.SortOrder).ToListAsync(); StateHasChanged(); } catch { }
+        }
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+}

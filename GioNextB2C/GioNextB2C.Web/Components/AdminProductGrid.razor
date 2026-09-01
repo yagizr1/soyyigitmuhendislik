@@ -1,0 +1,823 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@using Microsoft.EntityFrameworkCore
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .gw-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+    .gw-search { flex:1; max-width:420px; padding:10px 14px; border-radius:8px; border:1px solid #ced4da; background:#fff; font-size:.95rem; }
+    .gw-view-toggle { display:inline-flex; background:#ecedef; border-radius:8px; padding:4px; }
+    .gw-view-toggle button { padding:8px 14px; background:transparent; border:none; cursor:pointer; border-radius:6px; font-size:.85rem; font-weight:600; color:#6c757d; display:flex; align-items:center; gap:6px; }
+    .gw-view-toggle button.active { background:#fff; color:#1a1d24; box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+    .gw-grid { background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow:hidden; }
+    .gw-thead, .gw-row { display:grid; grid-template-columns:60px 80px 100px 1.4fr 110px 130px 100px 100px 90px 80px 80px 130px; gap:10px; align-items:center; padding:12px 16px; }
+    .gw-thead { background:#f8f9fa; font-weight:600; font-size:.78rem; color:#495057; text-transform:uppercase; letter-spacing:.5px; }
+    .gw-row { border-top:1px solid #f1f3f5; transition:background .1s ease; font-size:.9rem; }
+    .gw-row:hover { background:#fafbfc; }
+    .id-cell { color:#6c757d; font-weight:500; }
+    .gw-thumb { width:56px; height:56px; object-fit:cover; border-radius:6px; border:1px solid #e9ecef; background:#f8f9fa; display:flex; align-items:center; justify-content:center; }
+    .gw-thumb-empty { color:#ced4da; font-size:1.5rem; }
+    .gw-name { font-weight:600; color:#1a1d24; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gw-sku { font-family:'Menlo', monospace; font-size:.78rem; color:#6c757d; background:#f8f9fa; padding:3px 8px; border-radius:4px; display:inline-block; }
+    .gw-price { font-weight:700; color:#28a745; }
+    .gw-stock { font-weight:600; }
+    .gw-stock.low { color:#dc3545; }
+    .gw-stock.ok { color:#28a745; }
+    .gw-toggle { width:44px; height:24px; background:#ced4da; border-radius:999px; position:relative; cursor:pointer; transition:background .2s ease; border:none; }
+    .gw-toggle.on { background:#5a4dd1; }
+    .gw-toggle::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s ease; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+    .gw-toggle.on::after { transform:translateX(20px); }
+    .gw-actions { display:flex; gap:6px; }
+    .gw-btn-edit, .gw-btn-del { width:32px; height:32px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+    .gw-btn-edit { background:#2374ab; }
+    .gw-btn-del { background:#c0392b; }
+    .gw-btn-edit:hover { background:#1c5e8c; }
+    .gw-btn-del:hover { background:#a32a1f; }
+
+    .gw-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:16px; }
+    .gw-card { background:#fff; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,.05); overflow:hidden; transition:transform .15s ease; }
+    .gw-card:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.08); }
+    .gw-card-img { width:100%; height:200px; object-fit:contain; background:#f8f9fa; padding:8px; }
+    .gw-card-body { padding:14px; }
+    .gw-card-title { font-weight:700; margin:0 0 4px; font-size:.95rem; }
+    .gw-card-meta { font-size:.8rem; color:#6c757d; margin-bottom:8px; }
+    .gw-card-footer { display:flex; align-items:center; justify-content:space-between; padding-top:8px; border-top:1px solid #f1f3f5; }
+
+    .gw-pager { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; background:#f8f9fa; }
+    .gw-pager button { padding:6px 12px; background:#fff; border:1px solid #ced4da; border-radius:6px; cursor:pointer; }
+    .gw-pager button:disabled { opacity:.4; cursor:not-allowed; }
+    .gw-empty { padding:60px 20px; text-align:center; color:#adb5bd; }
+</style>
+
+<div class="gw-toolbar">
+    <input type="text" class="gw-search" placeholder="Stok kodu, ad, marka veya kategori ara..." @bind="searchText" @bind:event="oninput" @bind:after="Filter" />
+    <div style="display:flex;gap:8px;align-items:center;">
+        <select class="form-select form-select-sm" style="width:auto;" @bind="filterB2C" @bind:after="Filter">
+            <option value="all">Tüm ürünler</option>
+            <option value="active">Sadece aktif (B2C)</option>
+            <option value="inactive">Pasif</option>
+            <option value="featured">Öne çıkan</option>
+            <option value="lowstock">Düşük stok</option>
+        </select>
+        <div class="gw-view-toggle">
+            <button class="@(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons" style="font-size:18px;">view_module</span> Kart</button>
+            <button class="@(viewMode == "list" ? "active" : "")" @onclick='() => viewMode = "list"'><span class="material-icons" style="font-size:18px;">view_list</span> Tablo</button>
+        </div>
+        <button class="btn-add" style="background:#c0392b;color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" @onclick="OpenAdd"><span class="material-icons" style="font-size:18px;">add</span> Yeni Ürün</button>
+    </div>
+</div>
+
+@{ var page = Math.Max(1, currentPage); var total = filtered?.Count ?? 0; var pageSize = 30; var pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize)); var pageItems = (filtered ?? new()).Skip((page-1)*pageSize).Take(pageSize).ToList(); }
+
+@if (filtered == null || !filtered.Any())
+{
+    <div class="gw-grid"><div class="gw-empty">Ürün bulunamadı.</div></div>
+}
+else if (viewMode == "list")
+{
+    <div class="gw-grid">
+        <div class="gw-thead">
+            <div>ID</div><div>GÖRSEL</div><div>STOK KODU</div><div>AD</div><div>KATEGORİ</div><div>MARKA</div><div style="text-align:right;">LİSTE FİY.</div><div style="text-align:right;">B2C FİYAT</div><div style="text-align:right;">STOK</div><div style="text-align:center;">B2C</div><div style="text-align:center;">VİTRİN</div><div style="text-align:center;">İŞLEM</div>
+        </div>
+        @foreach (var p in pageItems)
+        {
+            <div class="gw-row">
+                <div class="id-cell">@p.ID</div>
+                <div>
+                    @if (!string.IsNullOrEmpty(p.resim))
+                    { <img src="@(p.resim.StartsWith("/") ? p.resim : "/" + p.resim.TrimStart('/'))" class="gw-thumb" alt="@p.stokAciklamasi" /> }
+                    else
+                    { <div class="gw-thumb gw-thumb-empty"><span class="material-icons">image</span></div> }
+                </div>
+                <div><span class="gw-sku">@p.stokKodu</span></div>
+                <div class="gw-name" title="@p.stokAciklamasi">@p.stokAciklamasi</div>
+                <div style="font-size:.85rem;color:#6c757d;">@p.KategoriAdi</div>
+                <div style="font-size:.85rem;">@p.marka</div>
+                <div style="text-align:right;color:#6c757d;">₺@p.satisFiyati1.ToString("N2")</div>
+                <div class="gw-price" style="text-align:right;">₺@p.B2Csatisfiyati.ToString("N2")</div>
+                <div class="gw-stock @(p.StokBakiye < 5 ? "low" : "ok")" style="text-align:right;">@p.StokBakiye.ToString("N0")</div>
+                <div style="text-align:center;"><button class="gw-toggle @(p.B2C ? "on" : "")" @onclick="() => ToggleB2C(p)"></button></div>
+                <div style="text-align:center;"><button class="gw-toggle @(p.Vitrinurun == 1 ? "on" : "")" @onclick="() => ToggleVitrin(p)"></button></div>
+                <div class="gw-actions" style="justify-content:center;">
+                    <button class="gw-btn-edit" title="Düzenle" @onclick="() => Edit(p)"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                    <button class="gw-btn-del" title="Sil" @onclick="() => Delete(p)"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                </div>
+            </div>
+        }
+        <div class="gw-pager">
+            <span>Toplam: <strong>@total</strong> ürün · Sayfa @(page) / @pageCount</span>
+            <div style="display:flex;gap:6px;">
+                <button @onclick="() => currentPage = 1" disabled="@(page == 1)">⟪ İlk</button>
+                <button @onclick="() => currentPage = page - 1" disabled="@(page == 1)">‹ Önceki</button>
+                <button @onclick="() => currentPage = page + 1" disabled="@(page >= pageCount)">Sonraki ›</button>
+                <button @onclick="() => currentPage = pageCount" disabled="@(page >= pageCount)">Son ⟫</button>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="gw-cards">
+        @foreach (var p in pageItems)
+        {
+            <div class="gw-card">
+                @if (!string.IsNullOrEmpty(p.resim))
+                { <img src="@(p.resim.StartsWith("/") ? p.resim : "/" + p.resim.TrimStart('/'))" class="gw-card-img" alt="@p.stokAciklamasi" /> }
+                else
+                { <div class="gw-card-img" style="display:flex;align-items:center;justify-content:center;color:#ced4da;"><span class="material-icons" style="font-size:3rem;">image</span></div> }
+                <div class="gw-card-body">
+                    <h6 class="gw-card-title" title="@p.stokAciklamasi">@(p.stokAciklamasi?.Length > 60 ? p.stokAciklamasi.Substring(0, 60) + "..." : p.stokAciklamasi)</h6>
+                    <div class="gw-card-meta"><span class="gw-sku">@p.stokKodu</span> · @p.marka</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <span>
+                            <span class="gw-price">B2C: ₺@p.B2Csatisfiyati.ToString("N2")</span>
+                            <span style="display:block;font-size:.78rem;color:#6c757d;">Liste: ₺@p.satisFiyati1.ToString("N2")</span>
+                        </span>
+                        <span class="gw-stock @(p.StokBakiye < 5 ? "low" : "ok")">Stok: @p.StokBakiye.ToString("N0")</span>
+                    </div>
+                    <div class="gw-card-footer">
+                        <button class="gw-toggle @(p.B2C ? "on" : "")" @onclick="() => ToggleB2C(p)" title="B2C"></button>
+                        <div class="gw-actions">
+                            <button class="gw-btn-edit" @onclick="() => Edit(p)"><span class="material-icons" style="font-size:14px;">edit</span></button>
+                            <button class="gw-btn-del" @onclick="() => Delete(p)"><span class="material-icons" style="font-size:14px;">delete</span></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="gw-pager" style="background:transparent;margin-top:16px;">
+        <span>Toplam: <strong>@total</strong> ürün · Sayfa @(page) / @pageCount</span>
+        <div style="display:flex;gap:6px;">
+            <button @onclick="() => currentPage = 1" disabled="@(page == 1)">⟪ İlk</button>
+            <button @onclick="() => currentPage = page - 1" disabled="@(page == 1)">‹ Önceki</button>
+            <button @onclick="() => currentPage = page + 1" disabled="@(page >= pageCount)">Sonraki ›</button>
+            <button @onclick="() => currentPage = pageCount" disabled="@(page >= pageCount)">Son ⟫</button>
+        </div>
+    </div>
+}
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal lg" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">inventory_2</span> @(editing.ID == 0 ? "Yeni Ürün" : $"Ürün Düzenle — #{editing.ID}")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <!-- Üst tab bar: Genel / Çoklu Dil / Görsel & Stok / Varyantlar / SEO -->
+                <div class="lang-tabs" style="margin-bottom:14px;">
+                    <button class="lang-tab @(activeTab == "general" ? "active" : "")" @onclick='@(() => activeTab = "general")'><span class="material-icons" style="font-size:16px;">tune</span> Genel</button>
+                    <button class="lang-tab @(activeTab == "lang" ? "active" : "")" @onclick='@(() => activeTab = "lang")'><span class="material-icons" style="font-size:16px;">language</span> Çoklu Dil</button>
+                    <button class="lang-tab @(activeTab == "media" ? "active" : "")" @onclick='@(() => activeTab = "media")'><span class="material-icons" style="font-size:16px;">image</span> Görsel & Stok</button>
+                    <button class="lang-tab @(activeTab == "variants" ? "active" : "")" @onclick='@(() => activeTab = "variants")'><span class="material-icons" style="font-size:16px;">tune</span> Varyantlar (@(productVariants?.Count ?? 0))</button>
+                    <button class="lang-tab @(activeTab == "seo" ? "active" : "")" @onclick='@(() => activeTab = "seo")'><span class="material-icons" style="font-size:16px;">search</span> SEO</button>
+                </div>
+
+                @if (activeTab == "general")
+                {
+                    <div class="row2">
+                        <div><label>Stok Kodu *</label><input @bind="editing.stokKodu" placeholder="örn. PRD-001" /></div>
+                        <div><label>Marka</label>
+                            <select @bind="editing.marka">
+                                <option value="">— Seçiniz —</option>
+                                @if (brands != null) { foreach (var b in brands) { <option value="@b.MarkaID">@b.MarkaID</option> } }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row2">
+                        <div><label>Kategori</label>
+                            <select @bind="editing.KategoriID">
+                                <option value="">— Seçiniz —</option>
+                                @if (categories != null) { foreach (var c in categories) { <option value="@c.ID">@c.Pr_name</option> } }
+                            </select>
+                        </div>
+                        <div><label>Varsayılan Varyant Tipi</label>
+                            <select @bind="editing.DefaultVariantKind">
+                                <option value="Furniture">🪑 Mobilya / Endüstriyel</option>
+                                <option value="Apparel">👕 Giysi / Tekstil</option>
+                                <option value="Footwear">👟 Ayakkabı</option>
+                                <option value="Other">📦 Diğer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row2">
+                        <div><label>Satış Fiyatı (B2B/Liste) *</label><input type="number" step="0.01" @bind="editing.satisFiyati1" /></div>
+                        <div><label>B2C Satış Fiyatı *</label><input type="number" step="0.01" @bind="editing.B2Csatisfiyati" /></div>
+                    </div>
+                    <div class="row2">
+                        <div><label>Stok Bakiyesi</label><input type="number" step="0.01" @bind="editing.StokBakiye" /></div>
+                        <div><label>B2C Maks. Sipariş Adedi</label><input type="number" @bind="editing.B2CMaxMiktar" placeholder="0 = sınırsız" /></div>
+                    </div>
+                    <div class="row2">
+                        <div><label>Ölçü Birimi</label><input @bind="editing.olcuBirimi1" placeholder="ADET, KG, LT vb." /></div>
+                        <div><label>Barkod</label><input @bind="editing.barkod1" /></div>
+                    </div>
+                    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+                        <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@editing.B2C" @onchange="@((ChangeEventArgs e) => editing.B2C = (bool)e.Value)" /> B2C'de Aktif</label>
+                        <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@(editing.Vitrinurun == 1)" @onchange="@((ChangeEventArgs e) => editing.Vitrinurun = (bool)e.Value ? 1 : 0)" /> Vitrin'de Göster</label>
+                        <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" checked="@editing.IsFeatured" @onchange="@((ChangeEventArgs e) => editing.IsFeatured = (bool)e.Value)" /> Öne Çıkan</label>
+                    </div>
+                }
+
+                @if (activeTab == "lang")
+                {
+                    <div class="lang-tabs">
+                        <button class="lang-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => activeLang = "Tr")'>🇹🇷 TR</button>
+                        <button class="lang-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => activeLang = "En")'>🇬🇧 EN</button>
+                        <button class="lang-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => activeLang = "Ar")'>🇸🇦 AR</button>
+                        <button class="lang-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => activeLang = "De")'>🇩🇪 DE</button>
+                        <button class="lang-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => activeLang = "Fr")'>🇫🇷 FR</button>
+                        <button class="lang-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => activeLang = "Ru")'>🇷🇺 RU</button>
+                        <button class="lang-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => activeLang = "Es")'>🇪🇸 ES</button>
+                        <button class="lang-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => activeLang = "It")'>🇮🇹 IT</button>
+                    </div>
+                    @switch (activeLang)
+                    {
+                        case "Tr":
+                            <div><label>Ürün Adı (TR)</label><input @bind="editing.stokAciklamasi" /></div>
+                            <div><label>B2C Açıklama (TR — kart/detay)</label><textarea @bind="editing.StokAciklamaB2C" style="min-height:100px;"></textarea></div>
+                            <div><label>Detaylı Açıklama (TR)</label><textarea @bind="editing.Aciklama" style="min-height:200px;"></textarea></div>
+                            break;
+                        case "En":
+                            <div><label>Ürün Adı (EN)</label><input @bind="editing.stokAciklamasiEn" /></div>
+                            <div><label>B2C Açıklama (EN)</label><textarea @bind="editing.StokAciklamaB2CEn" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "Ar":
+                            <div><label>Ürün Adı (AR)</label><input @bind="editing.stokAciklamasiAr" dir="rtl" /></div>
+                            <div><label>B2C Açıklama (AR)</label><textarea @bind="editing.StokAciklamaB2CAr" dir="rtl" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "De":
+                            <div><label>Ürün Adı (DE)</label><input @bind="editing.stokAciklamasiDe" /></div>
+                            <div><label>B2C Açıklama (DE)</label><textarea @bind="editing.StokAciklamaB2CDe" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "Fr":
+                            <div><label>Ürün Adı (FR)</label><input @bind="editing.stokAciklamasiFr" /></div>
+                            <div><label>B2C Açıklama (FR)</label><textarea @bind="editing.StokAciklamaB2CFr" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "Ru":
+                            <div><label>Ürün Adı (RU)</label><input @bind="editing.stokAciklamasiRu" /></div>
+                            <div><label>B2C Açıklama (RU)</label><textarea @bind="editing.StokAciklamaB2CRu" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "Es":
+                            <div><label>Ürün Adı (ES)</label><input @bind="editing.stokAciklamasiEs" /></div>
+                            <div><label>B2C Açıklama (ES)</label><textarea @bind="editing.StokAciklamaB2CEs" style="min-height:100px;"></textarea></div>
+                            break;
+                        case "It":
+                            <div><label>Ürün Adı (IT)</label><input @bind="editing.stokAciklamasiIt" /></div>
+                            <div><label>B2C Açıklama (IT)</label><textarea @bind="editing.StokAciklamaB2CIt" style="min-height:100px;"></textarea></div>
+                            break;
+                    }
+                }
+
+                @if (activeTab == "media")
+                {
+                    <div><label>Ana Ürün Görseli</label><ImagePicker @bind-Value="editing.resim" Folder="products" Aspect="1:1" /></div>
+                    <div style="background:#fff8e1;border-left:3px solid #f39c12;padding:10px 12px;border-radius:4px;font-size:.82rem;margin-top:14px;">
+                        ℹ️ <strong>Galeri:</strong> Birden fazla görseli `ProductImages` tablosuna eklemek için ürün kaydedildikten sonra `/admin/products` listesinde edit'i tekrar açın. (Faz 13.B'de inline galeri düzenleyici eklenecek.)
+                    </div>
+                    <div style="margin-top:14px;"><label>İndirim (%)</label><input type="number" step="0.01" @bind="editing.satisIskonto" placeholder="0 = indirim yok" /></div>
+                }
+
+                @if (activeTab == "variants")
+                {
+                    @if (editing.ID == 0)
+                    {
+                        <div style="background:#e3f2fd;border-left:3px solid #2196f3;padding:14px 18px;border-radius:6px;font-size:.88rem;">
+                            ℹ️ Varyant eklemek için önce ürünü kaydedin. Kaydettikten sonra bu sekmeden varyantları ekleyebilirsiniz.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <strong style="font-size:.95rem;">Bu ürünün varyantları (@(productVariants?.Count ?? 0))</strong>
+                            <button class="gn-btn gn-btn-primary" @onclick="OpenAddVariant"><span class="material-icons">add</span> Yeni Varyant</button>
+                        </div>
+                        @if (productVariants == null || !productVariants.Any())
+                        {
+                            <div style="text-align:center;padding:30px;color:#94a3b8;background:#f8f9fa;border-radius:8px;">Henüz varyant yok. "Yeni Varyant" ile beden/numara/renk ekleyin.</div>
+                        }
+                        else
+                        {
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;">
+                                @foreach (var v in productVariants)
+                                {
+                                    <div style="background:#fff;border:1px solid #e9ecef;border-radius:8px;padding:12px;">
+                                        <div style="font-weight:700;font-size:.88rem;margin-bottom:4px;">@(v.Sku ?? v.SizeLabel ?? "Varyant #" + v.ProductVariantId)</div>
+                                        <div style="font-size:.78rem;color:#6c757d;">
+                                            @switch (v.VariantKind)
+                                            {
+                                                case "Apparel": <span>👕 @v.ApparelSize @v.Gender</span> break;
+                                                case "Footwear": <span>👟 No: @v.ShoeSize @v.ShoeWidth</span> break;
+                                                default: <span>📐 @v.Width × @v.Height × @v.Depth @v.DimensionUnit</span> break;
+                                            }
+                                        </div>
+                                        <div style="margin-top:6px;font-size:.78rem;">Stok: <strong>@v.StockQuantity.ToString("N2")</strong> · @(v.AbsolutePrice.HasValue ? $"₺{v.AbsolutePrice:N2}" : v.PriceDelta.HasValue ? $"+₺{v.PriceDelta:N2}" : "—")</div>
+                                        <div style="margin-top:8px;display:flex;gap:6px;">
+                                            <button style="flex:1;padding:5px 10px;border:1px solid #3498db;background:#fff;color:#3498db;border-radius:4px;cursor:pointer;font-size:.75rem;" @onclick="@(() => OpenEditVariant(v))">Düzenle</button>
+                                            <button style="padding:5px 10px;border:none;background:#c0392b;color:#fff;border-radius:4px;cursor:pointer;font-size:.75rem;" @onclick="@(() => DeleteVariant(v))">Sil</button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                }
+
+                @if (activeTab == "seo")
+                {
+                    <div><label>Slug (URL parça)</label><input @bind="editing.Slug" placeholder="otomatik oluşturulur" /></div>
+                    <div><label>Meta Başlık</label><input @bind="editing.MetaTitle" /></div>
+                    <div><label>Meta Açıklama</label><textarea @bind="editing.MetaDescription" style="min-height:80px;"></textarea></div>
+                }
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="Product" EntityId="@editing.ID" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Name"] = () => editing.stokAciklamasi,
+                            ["Description"] = () => editing.StokAciklamaB2C
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Name"] = (l, v) => SetProductNameLang(l, v),
+                            ["Description"] = (l, v) => SetProductDescLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (variantDialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseVariantDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">tune</span> @(editingVariant.ProductVariantId == 0 ? "Yeni Varyant" : "Varyant Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseVariantDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>SKU</label><input @bind="editingVariant.Sku" /></div>
+                    <div><label>Tip</label>
+                        <select @bind="editingVariant.VariantKind">
+                            <option value="Furniture">Mobilya</option>
+                            <option value="Apparel">Giysi</option>
+                            <option value="Footwear">Ayakkabı</option>
+                            <option value="Other">Diğer</option>
+                        </select>
+                    </div>
+                </div>
+                @switch (editingVariant.VariantKind)
+                {
+                    case "Apparel":
+                        <div class="row2">
+                            <div><label>Beden</label>
+                                <select @bind="editingVariant.ApparelSize">
+                                    <option value="">—</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>XXXL</option>
+                                </select>
+                            </div>
+                            <div><label>Cinsiyet</label>
+                                <select @bind="editingVariant.Gender">
+                                    <option value="">—</option><option>Erkek</option><option>Kadin</option><option>Cocuk</option><option>Unisex</option>
+                                </select>
+                            </div>
+                        </div>
+                        break;
+                    case "Footwear":
+                        <div class="row2">
+                            <div><label>Numara</label><input type="number" step="0.5" @bind="editingVariant.ShoeSize" /></div>
+                            <div><label>Genişlik</label>
+                                <select @bind="editingVariant.ShoeWidth">
+                                    <option value="">—</option><option value="Narrow">Dar</option><option value="Regular">Normal</option><option value="Wide">Geniş</option>
+                                </select>
+                            </div>
+                        </div>
+                        break;
+                    default:
+                        <div class="row2">
+                            <div><label>Boyut Etiketi</label><input @bind="editingVariant.SizeLabel" /></div>
+                            <div><label>Birim</label><select @bind="editingVariant.DimensionUnit"><option>cm</option><option>mm</option></select></div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                            <div><label>Genişlik</label><input type="number" step="0.01" @bind="editingVariant.Width" /></div>
+                            <div><label>Yükseklik</label><input type="number" step="0.01" @bind="editingVariant.Height" /></div>
+                            <div><label>Derinlik</label><input type="number" step="0.01" @bind="editingVariant.Depth" /></div>
+                        </div>
+                        break;
+                }
+                <div class="row2">
+                    <div><label>Stok</label><input type="number" step="0.01" @bind="editingVariant.StockQuantity" /></div>
+                    <div><label>Mutlak Fiyat (₺)</label><input type="number" step="0.01" @bind="editingVariant.AbsolutePrice" placeholder="boş = ana fiyat" /></div>
+                </div>
+                <div><label>Görsel</label><ImagePicker @bind-Value="editingVariant.ImagePath" Folder="variants" Aspect="1:1" /></div>
+                <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="vActive" checked="@editingVariant.IsActive" @onchange="@((ChangeEventArgs e) => editingVariant.IsActive = (bool)e.Value)" /><label for="vActive" style="margin:0;">Aktif</label></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseVariantDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="SaveVariant"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Ürün Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;">
+                    <strong>@(string.IsNullOrEmpty(deleteTarget.stokAciklamasi) ? (deleteTarget.stokKodu ?? $"#{deleteTarget.ID}") : deleteTarget.stokAciklamasi)</strong>
+                    <span style="color:#6b7280;font-size:.85rem;">(Stok: @deleteTarget.stokKodu)</span><br/>
+                    adlı ürünü silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Ürüne bağlı varyantlar, görseller ve sipariş kayıtları etkilenebilir.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Products> all;
+    private List<Products> filtered;
+    private string viewMode = "card";
+    private string searchText = "";
+    private string filterB2C = "active";
+    private int currentPage = 1;
+
+    // Modal state
+    private bool dialogOpen = false;
+    private string activeTab = "general";
+    private string activeLang = "Tr";
+    private Products editing = new();
+    private List<Branding> brands;
+    private List<Category> categories;
+    private List<ProductVariant> productVariants;
+
+    // Variant dialog state
+    private bool variantDialogOpen = false;
+    private ProductVariant editingVariant = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        all = await Task.Run(() => Db.Products.OrderByDescending(p => p.ID).Take(2000).ToList());
+        Filter();
+    }
+
+    private void Filter()
+    {
+        var q = (all ?? new()).AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var t = searchText.ToLower();
+            q = q.Where(p => (p.stokKodu ?? "").ToLower().Contains(t)
+                          || (p.stokAciklamasi ?? "").ToLower().Contains(t)
+                          || (p.marka ?? "").ToLower().Contains(t)
+                          || (p.KategoriAdi ?? "").ToLower().Contains(t));
+        }
+        q = filterB2C switch
+        {
+            "active" => q.Where(p => p.B2C),
+            "inactive" => q.Where(p => !p.B2C),
+            "featured" => q.Where(p => p.B2C && (p.IsFeatured || p.Vitrinurun == 1)),
+            "lowstock" => q.Where(p => p.B2C && p.StokBakiye < 5),
+            _ => q
+        };
+        filtered = q.ToList();
+        if (currentPage > Math.Ceiling(filtered.Count / 30.0)) currentPage = 1;
+        StateHasChanged();
+    }
+
+    private async Task ToggleB2C(Products p)
+    {
+        try
+        {
+            var e = await Db.Products.FindAsync(p.ID);
+            if (e == null) return;
+            e.B2C = !e.B2C; e.mrecdate = DateTime.Now;
+            await Db.SaveChangesAsync();
+            p.B2C = e.B2C;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[ToggleB2C] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+    private async Task ToggleVitrin(Products p)
+    {
+        try
+        {
+            var e = await Db.Products.FindAsync(p.ID);
+            if (e == null) return;
+            e.Vitrinurun = (e.Vitrinurun == 1) ? 0 : 1; e.mrecdate = DateTime.Now;
+            await Db.SaveChangesAsync();
+            p.Vitrinurun = e.Vitrinurun;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            Console.WriteLine($"[ToggleVitrin] {inner.GetType().Name}: {inner.Message}");
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    private async Task LoadLookups()
+    {
+        if (brands == null)
+        {
+            try
+            {
+                // Projection ile sadece kullanılan kolonları çek — Branding tablosundaki NULL int kolonları Pomelo crash'ini önle
+                brands = await Db.Branding
+                    .AsNoTracking()
+                    .OrderBy(b => b.MarkaID)
+                    .Select(b => new Branding { ID = b.ID, MarkaID = b.MarkaID, MarkaKodu = b.MarkaKodu })
+                    .ToListAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LoadLookups.Brands] {ex.Message}");
+                brands = new List<Branding>();
+            }
+        }
+        if (categories == null)
+        {
+            try
+            {
+                categories = await Db.Categories
+                    .AsNoTracking()
+                    .OrderBy(c => c.Pr_name)
+                    .Select(c => new Category { ID = c.ID, Pr_name = c.Pr_name })
+                    .ToListAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LoadLookups.Categories] {ex.Message}");
+                categories = new List<Category>();
+            }
+        }
+    }
+
+    private async Task OpenAdd()
+    {
+        await LoadLookups();
+        editing = new Products
+        {
+            B2C = true,
+            Vitrinurun = 1,
+            DefaultVariantKind = "Furniture",
+            stokKodu = "",
+            recdate = DateTime.Now,
+            mrecdate = DateTime.Now
+        };
+        productVariants = new List<ProductVariant>();
+        activeTab = "general";
+        activeLang = "Tr";
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private async Task Edit(Products p)
+    {
+        await LoadLookups();
+        // Tracking-free clone — direct entity'i editing'e atayıp Db'de takip etmesin
+        editing = await Db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.ID == p.ID) ?? new Products();
+        productVariants = await Db.ProductVariant.Where(v => v.ProductId == editing.ID).OrderBy(v => v.SortOrder).ToListAsync();
+        activeTab = "general";
+        activeLang = "Tr";
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.stokKodu))
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Stok kodu zorunlu.", Duration = 2500 });
+            return;
+        }
+        try
+        {
+            // Slug otomatik
+            if (string.IsNullOrWhiteSpace(editing.Slug) && !string.IsNullOrEmpty(editing.stokAciklamasi))
+                editing.Slug = SlugifyName(editing.stokAciklamasi);
+
+            // Marka/Kategori isimleri otomatik
+            if (categories != null && editing.KategoriID.HasValue)
+            {
+                var cat = categories.FirstOrDefault(c => c.ID == editing.KategoriID.Value);
+                if (cat != null) editing.KategoriAdi = cat.Pr_name;
+            }
+
+            if (editing.ID == 0)
+            {
+                editing.recdate = DateTime.Now;
+                editing.mrecdate = DateTime.Now;
+                Db.Products.Add(editing);
+            }
+            else
+            {
+                var entity = await Db.Products.FindAsync(editing.ID);
+                if (entity != null)
+                {
+                    entity.stokKodu = editing.stokKodu;
+                    entity.stokAciklamasi = editing.stokAciklamasi;
+                    entity.stokAciklamasiEn = editing.stokAciklamasiEn;
+                    entity.stokAciklamasiAr = editing.stokAciklamasiAr;
+                    entity.stokAciklamasiDe = editing.stokAciklamasiDe;
+                    entity.stokAciklamasiFr = editing.stokAciklamasiFr;
+                    entity.stokAciklamasiRu = editing.stokAciklamasiRu;
+                    entity.stokAciklamasiEs = editing.stokAciklamasiEs;
+                    entity.stokAciklamasiIt = editing.stokAciklamasiIt;
+                    entity.StokAciklamaB2C = editing.StokAciklamaB2C;
+                    entity.StokAciklamaB2CEn = editing.StokAciklamaB2CEn;
+                    entity.StokAciklamaB2CAr = editing.StokAciklamaB2CAr;
+                    entity.StokAciklamaB2CDe = editing.StokAciklamaB2CDe;
+                    entity.StokAciklamaB2CFr = editing.StokAciklamaB2CFr;
+                    entity.StokAciklamaB2CRu = editing.StokAciklamaB2CRu;
+                    entity.StokAciklamaB2CEs = editing.StokAciklamaB2CEs;
+                    entity.StokAciklamaB2CIt = editing.StokAciklamaB2CIt;
+                    entity.Aciklama = editing.Aciklama;
+                    entity.marka = editing.marka;
+                    entity.KategoriID = editing.KategoriID;
+                    entity.KategoriAdi = editing.KategoriAdi;
+                    entity.satisFiyati1 = editing.satisFiyati1;
+                    entity.B2Csatisfiyati = editing.B2Csatisfiyati;
+                    entity.satisIskonto = editing.satisIskonto;
+                    entity.StokBakiye = editing.StokBakiye;
+                    entity.B2CMaxMiktar = editing.B2CMaxMiktar;
+                    entity.olcuBirimi1 = editing.olcuBirimi1;
+                    entity.barkod1 = editing.barkod1;
+                    entity.B2C = editing.B2C;
+                    entity.Vitrinurun = editing.Vitrinurun;
+                    entity.IsFeatured = editing.IsFeatured;
+                    entity.resim = editing.resim;
+                    entity.Slug = editing.Slug;
+                    entity.MetaTitle = editing.MetaTitle;
+                    entity.MetaDescription = editing.MetaDescription;
+                    entity.DefaultVariantKind = editing.DefaultVariantKind;
+                    entity.mrecdate = DateTime.Now;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
+        }
+    }
+
+    private static string SlugifyName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var s = name.ToLowerInvariant()
+            .Replace("ç","c").Replace("ğ","g").Replace("ı","i").Replace("ö","o").Replace("ş","s").Replace("ü","u");
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in s) sb.Append(char.IsLetterOrDigit(ch) ? ch : '-');
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
+    }
+
+    // ─── Variant inline yönetim (modal içinde) ──────────────────────────
+    private void OpenAddVariant()
+    {
+        editingVariant = new ProductVariant
+        {
+            ProductId = editing.ID,
+            VariantKind = editing.DefaultVariantKind ?? "Furniture",
+            DimensionUnit = "cm",
+            IsActive = true,
+            StockQuantity = 0
+        };
+        variantDialogOpen = true;
+        StateHasChanged();
+    }
+    private void OpenEditVariant(ProductVariant v)
+    {
+        editingVariant = new ProductVariant
+        {
+            ProductVariantId = v.ProductVariantId, ProductId = v.ProductId, VariantKind = v.VariantKind ?? "Furniture",
+            ApparelSize = v.ApparelSize, ShoeSize = v.ShoeSize, ShoeWidth = v.ShoeWidth, Gender = v.Gender,
+            SizeLabel = v.SizeLabel, Width = v.Width, Height = v.Height, Depth = v.Depth, DimensionUnit = v.DimensionUnit,
+            Sku = v.Sku, ImagePath = v.ImagePath, AbsolutePrice = v.AbsolutePrice, PriceDelta = v.PriceDelta,
+            StockQuantity = v.StockQuantity, IsActive = v.IsActive, SortOrder = v.SortOrder, CreatedAt = v.CreatedAt
+        };
+        variantDialogOpen = true;
+        StateHasChanged();
+    }
+    private void CloseVariantDialog() => variantDialogOpen = false;
+
+    private async Task SaveVariant()
+    {
+        if (editingVariant.ProductId <= 0) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Önce ürünü kaydedin", Duration = 2500 }); return; }
+        try
+        {
+            if (editingVariant.ProductVariantId == 0)
+            {
+                editingVariant.CreatedAt = DateTime.Now;
+                Db.ProductVariant.Add(editingVariant);
+            }
+            else
+            {
+                var entity = await Db.ProductVariant.FindAsync(editingVariant.ProductVariantId);
+                if (entity != null)
+                {
+                    entity.VariantKind = editingVariant.VariantKind;
+                    entity.ApparelSize = editingVariant.ApparelSize; entity.ShoeSize = editingVariant.ShoeSize; entity.ShoeWidth = editingVariant.ShoeWidth; entity.Gender = editingVariant.Gender;
+                    entity.SizeLabel = editingVariant.SizeLabel; entity.Width = editingVariant.Width; entity.Height = editingVariant.Height; entity.Depth = editingVariant.Depth; entity.DimensionUnit = editingVariant.DimensionUnit;
+                    entity.Sku = editingVariant.Sku; entity.ImagePath = editingVariant.ImagePath; entity.AbsolutePrice = editingVariant.AbsolutePrice; entity.PriceDelta = editingVariant.PriceDelta;
+                    entity.StockQuantity = editingVariant.StockQuantity; entity.IsActive = editingVariant.IsActive; entity.SortOrder = editingVariant.SortOrder;
+                }
+            }
+            await Db.SaveChangesAsync();
+            variantDialogOpen = false;
+            // Listeyi yeniden yükle
+            productVariants = await Db.ProductVariant.Where(v => v.ProductId == editing.ID).OrderBy(v => v.SortOrder).ToListAsync();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Varyant kaydedildi", Duration = 2000 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task DeleteVariant(ProductVariant v)
+    {
+        var entity = await Db.ProductVariant.FindAsync(v.ProductVariantId);
+        if (entity != null) { Db.ProductVariant.Remove(entity); await Db.SaveChangesAsync(); }
+        productVariants = await Db.ProductVariant.Where(x => x.ProductId == editing.ID).OrderBy(x => x.SortOrder).ToListAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Varyant silindi", Duration = 1500 });
+    }
+
+    private Products deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Products p) { deleteTarget = p; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var p = deleteTarget;
+        deleteConfirmOpen = false;
+        if (p == null) return;
+        var name = string.IsNullOrEmpty(p.stokAciklamasi) ? p.stokKodu ?? $"#{p.ID}" : p.stokAciklamasi;
+        var entity = await Db.Products.FindAsync(p.ID);
+        if (entity == null) return;
+        Db.Products.Remove(entity);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = name, Duration = 2000 });
+        await Load();
+    }
+
+    private void SetProductNameLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.stokAciklamasiEn = val; break;
+            case "ar": editing.stokAciklamasiAr = val; break;
+            case "de": editing.stokAciklamasiDe = val; break;
+            case "fr": editing.stokAciklamasiFr = val; break;
+            case "ru": editing.stokAciklamasiRu = val; break;
+            case "es": editing.stokAciklamasiEs = val; break;
+            case "it": editing.stokAciklamasiIt = val; break;
+        }
+    }
+    private void SetProductDescLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.StokAciklamaB2CEn = val; break;
+            case "ar": editing.StokAciklamaB2CAr = val; break;
+            case "de": editing.StokAciklamaB2CDe = val; break;
+            case "fr": editing.StokAciklamaB2CFr = val; break;
+            case "ru": editing.StokAciklamaB2CRu = val; break;
+            case "es": editing.StokAciklamaB2CEs = val; break;
+            case "it": editing.StokAciklamaB2CIt = val; break;
+        }
+    }
+}

@@ -1,0 +1,409 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .cp-page { padding: 0; }
+    .cp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .cp-stat-card { background: #fff; border: 1px solid #ececec; border-radius: 12px; padding: 16px 18px 16px 22px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: relative; overflow: hidden; }
+    .cp-stat-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .cp-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #a18cd1, #fbc2eb); }
+    .cp-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .cp-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #f093fb, #f5576c); }
+    .cp-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .cp-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .cp-stat-ico.purple { background: linear-gradient(135deg, #a18cd1, #fbc2eb); }
+    .cp-stat-ico.ok { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .cp-stat-ico.pink { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .cp-stat-ico.blue { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .cp-stat-val { font-size: 1.5rem; font-weight: 800; line-height: 1; color: #1a1a1a; }
+    .cp-stat-lbl { font-size: .76rem; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+    .cp-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+    .cp-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; color: #1a1a1a; }
+    .cp-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .cp-search { padding: 8px 14px; border: 1px solid #ced4da; border-radius: 8px; font-size: .88rem; min-width: 220px; }
+    .cp-btn-add { padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .cp-btn-add:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(192,57,43,.35); }
+    .cp-btn-add .material-icons { font-size: 18px; }
+
+    .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .cp-card {
+        background: #fff; border-radius: 14px; padding: 0; transition: all .25s; display: flex; flex-direction: column; overflow: hidden; position: relative;
+        border: 1px solid #f0f0f0;
+    }
+    .cp-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.1); }
+    .cp-card.inactive { opacity: .55; }
+    .cp-card.expired { background: #fafafa; }
+    .cp-card-head { padding: 18px 18px 14px; background: linear-gradient(135deg, #c0392b, #8b1f15); color: #fff; position: relative; }
+    .cp-card-head::before, .cp-card-head::after { content: ''; position: absolute; bottom: -10px; width: 20px; height: 20px; background: #f5f5f7; border-radius: 50%; }
+    .cp-card-head::before { left: -10px; }
+    .cp-card-head::after { right: -10px; }
+    .cp-card-code { font-family: 'Menlo', 'Courier New', monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: 2px; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .cp-card-copy { background: rgba(255,255,255,.15); border: none; color: #fff; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: .72rem; display: inline-flex; align-items: center; gap: 4px; }
+    .cp-card-copy:hover { background: rgba(255,255,255,.28); }
+    .cp-card-desc { font-size: .82rem; opacity: .9; margin: 6px 0 0; }
+
+    .cp-discount-bar { background: #fff8e1; border-top: 2px dashed #ffd180; border-bottom: 2px dashed #ffd180; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cp-discount-val { font-size: 1.8rem; font-weight: 800; color: #e65100; line-height: 1; }
+    .cp-discount-type { font-size: .74rem; color: #b26500; text-transform: uppercase; letter-spacing: .8px; margin-top: 4px; }
+    .cp-min { text-align: right; font-size: .78rem; color: #666; }
+    .cp-min strong { color: #1a1a1a; font-weight: 700; }
+
+    .cp-card-body { padding: 14px 18px 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .cp-row { display: flex; justify-content: space-between; align-items: center; font-size: .82rem; color: #555; }
+    .cp-row .label { color: #888; display: flex; align-items: center; gap: 4px; }
+    .cp-row strong { color: #1a1a1a; }
+    .cp-usage-bar { height: 6px; background: #f0f0f0; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+    .cp-usage-fill { height: 100%; background: linear-gradient(90deg, #4facfe, #00f2fe); transition: width .3s; }
+    .cp-usage-fill.full { background: linear-gradient(90deg, #f093fb, #f5576c); }
+
+    .cp-status-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .cp-pill { padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 3px; }
+    .cp-pill.active { background: #d4edda; color: #155724; }
+    .cp-pill.inactive { background: #f5c6cb; color: #721c24; }
+    .cp-pill.expired { background: #ffeaa7; color: #856404; }
+    .cp-pill.scheduled { background: #d1ecf1; color: #0c5460; }
+
+    .cp-actions { display: flex; gap: 6px; border-top: 1px solid #f4f4f4; padding: 12px 18px; background: #fafafa; }
+    .cp-btn { flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-size: .82rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; background: #fff; }
+    .cp-btn.edit { color: #3498db; border-color: #3498db; }
+    .cp-btn.edit:hover { background: #3498db; color: #fff; }
+    .cp-btn.toggle { color: #6c757d; border-color: #6c757d; }
+    .cp-btn.toggle:hover { background: #6c757d; color: #fff; }
+    .cp-btn.del { color: #c0392b; border-color: #c0392b; flex: 0 0 auto; padding: 8px 12px; }
+    .cp-btn.del:hover { background: #c0392b; color: #fff; }
+
+    .cp-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .cp-empty-icon { color: #d0d0d0; margin-bottom: 12px; }
+    .cp-empty h4 { color: #555; margin: 0 0 6px; }
+    .cp-empty p { color: #999; margin: 0 0 16px; }
+</style>
+
+<div class="cp-page">
+    <div class="cp-stats">
+        <div class="cp-stat-card">
+            <div class="cp-stat-ico purple"><span class="material-icons">confirmation_number</span></div>
+            <div>
+                <div class="cp-stat-val">@allCount</div>
+                <div class="cp-stat-lbl">Toplam Kupon</div>
+            </div>
+        </div>
+        <div class="cp-stat-card">
+            <div class="cp-stat-ico ok"><span class="material-icons">check_circle</span></div>
+            <div>
+                <div class="cp-stat-val">@activeCount</div>
+                <div class="cp-stat-lbl">Aktif Kupon</div>
+            </div>
+        </div>
+        <div class="cp-stat-card">
+            <div class="cp-stat-ico pink"><span class="material-icons">redeem</span></div>
+            <div>
+                <div class="cp-stat-val">@totalUsage</div>
+                <div class="cp-stat-lbl">Toplam Kullanım</div>
+            </div>
+        </div>
+        <div class="cp-stat-card">
+            <div class="cp-stat-ico blue"><span class="material-icons">event</span></div>
+            <div>
+                <div class="cp-stat-val">@expiringSoon</div>
+                <div class="cp-stat-lbl">7 Gün İçinde Biten</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cp-toolbar">
+        <h3><span class="material-icons" style="color:#c0392b;">confirmation_number</span> Kupon Yönetimi</h3>
+        <div class="cp-toolbar-right">
+            <div class="cp-search-wrap">
+                <span class="material-icons">search</span>
+                <input type="text" class="cp-search" placeholder="Kupon kodu veya açıklama ara..." @bind="searchText" @bind:event="oninput" />
+            </div>
+            <button class="cp-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Kupon</button>
+        </div>
+    </div>
+
+    @if (filtered.Any())
+    {
+        <div class="cp-grid">
+            @foreach (var c in filtered)
+            {
+                var isExpired = c.ValidUntil < DateTime.Today;
+                var isScheduled = c.ValidFrom > DateTime.Today;
+                var usagePct = c.UsageLimit > 0 ? Math.Min(100, (int)((double)c.UsedCount / c.UsageLimit * 100)) : 0;
+                var isFull = c.UsageLimit > 0 && c.UsedCount >= c.UsageLimit;
+                var cardClass = "cp-card";
+                if (!c.IsActive) cardClass += " inactive";
+                if (isExpired) cardClass += " expired";
+
+                <RadzenCard class="@cardClass" Style="padding:0;">
+                    <div class="cp-card-head">
+                        <h4 class="cp-card-code">
+                            🎟️ @c.Code
+                            <button class="cp-card-copy" @onclick="@(() => Copy(c.Code))" title="Kopyala">
+                                <span class="material-icons" style="font-size:14px;">content_copy</span>
+                            </button>
+                        </h4>
+                        @if (!string.IsNullOrEmpty(c.Description))
+                        {
+                            <p class="cp-card-desc">@c.Description</p>
+                        }
+                    </div>
+
+                    <div class="cp-discount-bar">
+                        <div>
+                            <div class="cp-discount-val">@(c.DiscountType == 0 ? $"%{c.DiscountValue:N0}" : $"₺{c.DiscountValue:N0}")</div>
+                            <div class="cp-discount-type">@(c.DiscountType == 0 ? "Yüzde İndirim" : "Sabit İndirim")</div>
+                        </div>
+                        <div class="cp-min">
+                            <div>Min. Sepet</div>
+                            <strong>₺@c.MinBasketTotal.ToString("N2")</strong>
+                            @if (c.MaxDiscount > 0)
+                            {
+                                <div style="font-size:.7rem;margin-top:2px;">Max ₺@c.MaxDiscount.ToString("N0")</div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="cp-card-body">
+                        <div class="cp-row">
+                            <span class="label"><span class="material-icons" style="font-size:14px;">date_range</span> Geçerlilik</span>
+                            <strong>@c.ValidFrom.ToString("dd.MM.yy") → @c.ValidUntil.ToString("dd.MM.yy")</strong>
+                        </div>
+                        <div class="cp-row">
+                            <span class="label"><span class="material-icons" style="font-size:14px;">redeem</span> Kullanım</span>
+                            <strong>@c.UsedCount / @(c.UsageLimit > 0 ? c.UsageLimit.ToString() : "∞")</strong>
+                        </div>
+                        @if (c.UsageLimit > 0)
+                        {
+                            <div class="cp-usage-bar">
+                                <div class="cp-usage-fill @(isFull ? "full" : "")" style="width:@(usagePct)%"></div>
+                            </div>
+                        }
+                        <div class="cp-status-row">
+                            @if (c.IsActive && !isExpired && !isScheduled && !isFull)
+                            {
+                                <span class="cp-pill active"><span class="material-icons" style="font-size:13px;">check_circle</span> Aktif</span>
+                            }
+                            else if (!c.IsActive)
+                            {
+                                <span class="cp-pill inactive"><span class="material-icons" style="font-size:13px;">pause_circle</span> Pasif</span>
+                            }
+                            @if (isExpired)
+                            {
+                                <span class="cp-pill expired"><span class="material-icons" style="font-size:13px;">event_busy</span> Süresi Bitti</span>
+                            }
+                            else if (isScheduled)
+                            {
+                                <span class="cp-pill scheduled"><span class="material-icons" style="font-size:13px;">schedule</span> Planlandı</span>
+                            }
+                            @if (isFull)
+                            {
+                                <span class="cp-pill expired"><span class="material-icons" style="font-size:13px;">block</span> Kontenjan Dolu</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="cp-actions">
+                        <button class="cp-btn edit" @onclick="@(() => OpenEdit(c))"><span class="material-icons" style="font-size:16px;">edit</span> Düzenle</button>
+                        <button class="cp-btn toggle" @onclick="@(() => Toggle(c))">
+                            <span class="material-icons" style="font-size:16px;">@(c.IsActive ? "pause" : "play_arrow")</span>
+                            @(c.IsActive ? "Pasif" : "Aktif")
+                        </button>
+                        <button class="cp-btn del" @onclick="@(() => Delete(c))" title="Sil"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                    </div>
+                </RadzenCard>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="cp-empty">
+            <div class="cp-empty-icon"><span class="material-icons" style="font-size:4rem;">confirmation_number</span></div>
+            <h4>Henüz kupon eklenmemiş</h4>
+            <p>Yeni Kupon butonu ile başlayabilirsin — yüzde veya sabit indirim ekle, geçerlilik tarihi tanımla.</p>
+            <button class="cp-btn-add" @onclick="AddNew"><span class="material-icons">add</span> İlk Kuponu Oluştur</button>
+        </div>
+    }
+</div>
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">confirmation_number</span> @(editing.CouponId == 0 ? "Yeni Kupon" : "Kupon Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Kupon Kodu *</label><input @bind="editing.Code" placeholder="INDIRIM10" /></div>
+                    <div><label>Açıklama</label><input @bind="editing.Description" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>İndirim Tipi</label>
+                        <select @bind="editing.DiscountType">
+                            <option value="0">Yüzde (%)</option>
+                            <option value="1">Sabit (₺)</option>
+                        </select>
+                    </div>
+                    <div><label>İndirim Değeri</label><input type="number" step="0.01" @bind="editing.DiscountValue" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Min. Sepet Tutarı (₺)</label><input type="number" step="0.01" @bind="editing.MinBasketTotal" /></div>
+                    <div><label>Maks. İndirim (₺)</label><input type="number" step="0.01" @bind="editing.MaxDiscount" placeholder="0 = sınırsız" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Geçerlilik Başlangıcı</label><input type="date" value="@editing.ValidFrom.ToString("yyyy-MM-dd")" @onchange="@((ChangeEventArgs e) => editing.ValidFrom = DateTime.Parse(e.Value.ToString()))" /></div>
+                    <div><label>Geçerlilik Bitişi</label><input type="date" value="@editing.ValidUntil.ToString("yyyy-MM-dd")" @onchange="@((ChangeEventArgs e) => editing.ValidUntil = DateTime.Parse(e.Value.ToString()))" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Kullanım Limiti (0 = sınırsız)</label><input type="number" @bind="editing.UsageLimit" /></div>
+                    <div style="padding-bottom:8px;"><label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" style="background:@(editing.IsActive ? "#16a34a" : "#cbd5e1");" /><span style="font-weight:600;color:@(editing.IsActive ? "#16a34a" : "#6b7280");">@(editing.IsActive ? "✓ Aktif" : "○ Pasif")</span></label></div>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Kupon Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;">
+                    <strong>@(deleteTarget.Code ?? $"#{deleteTarget.CouponId}")</strong> kuponunu silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Bu kuponu kullanan müşteri kayıtları etkilenebilir.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Coupon> items;
+    private bool dialogOpen = false;
+    private Coupon editing = new();
+    private string searchText = "";
+
+    private int allCount, activeCount, totalUsage, expiringSoon;
+
+    private IEnumerable<Coupon> filtered =>
+        string.IsNullOrWhiteSpace(searchText)
+            ? items ?? Enumerable.Empty<Coupon>()
+            : (items ?? Enumerable.Empty<Coupon>()).Where(c =>
+                (c.Code ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                || (c.Description ?? "").Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        items = await Task.Run(() => Db.Coupon.OrderByDescending(c => c.CreatedAt).ToList());
+        allCount = items.Count;
+        activeCount = items.Count(c => c.IsActive && c.ValidUntil >= DateTime.Today && c.ValidFrom <= DateTime.Today);
+        totalUsage = items.Sum(c => c.UsedCount);
+        var weekFromNow = DateTime.Today.AddDays(7);
+        expiringSoon = items.Count(c => c.IsActive && c.ValidUntil >= DateTime.Today && c.ValidUntil <= weekFromNow);
+        StateHasChanged();
+    }
+
+    private void AddNew()
+    {
+        editing = new Coupon { Code = "INDIRIM" + (new Random().Next(1000, 9999)), DiscountType = 0, DiscountValue = 10, MinBasketTotal = 0, MaxDiscount = 0, ValidFrom = DateTime.Today, ValidUntil = DateTime.Today.AddMonths(1), UsageLimit = 100, IsActive = true, CreatedAt = DateTime.Now };
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void OpenEdit(Coupon c)
+    {
+        editing = new Coupon { CouponId = c.CouponId, Code = c.Code, Description = c.Description, DiscountType = c.DiscountType, DiscountValue = c.DiscountValue, MinBasketTotal = c.MinBasketTotal, MaxDiscount = c.MaxDiscount, ValidFrom = c.ValidFrom, ValidUntil = c.ValidUntil, UsageLimit = c.UsageLimit, UsedCount = c.UsedCount, IsActive = c.IsActive, CreatedAt = c.CreatedAt };
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.Code))
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Kupon kodu zorunlu.", Duration = 2500 });
+            return;
+        }
+        try
+        {
+            if (editing.CouponId == 0) Db.Coupon.Add(editing);
+            else
+            {
+                var entity = await Db.Coupon.FindAsync(editing.CouponId);
+                if (entity != null)
+                {
+                    entity.Code = editing.Code; entity.Description = editing.Description; entity.DiscountType = editing.DiscountType; entity.DiscountValue = editing.DiscountValue; entity.MinBasketTotal = editing.MinBasketTotal; entity.MaxDiscount = editing.MaxDiscount; entity.ValidFrom = editing.ValidFrom; entity.ValidUntil = editing.ValidUntil; entity.UsageLimit = editing.UsageLimit; entity.IsActive = editing.IsActive;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(Coupon c)
+    {
+        var entity = await Db.Coupon.FindAsync(c.CouponId);
+        if (entity == null) return;
+        entity.IsActive = !entity.IsActive;
+        await Db.SaveChangesAsync();
+        await Load();
+    }
+
+    private Coupon deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Coupon c) { deleteTarget = c; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var c = deleteTarget;
+        deleteConfirmOpen = false;
+        if (c == null) return;
+        try
+        {
+            var entity = await Db.Coupon.FindAsync(c.CouponId);
+            if (entity == null) return;
+            Db.Coupon.Remove(entity);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = c.Code, Duration = 2000 });
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message);
+        }
+    }
+
+    [Inject] IJSRuntime JS { get; set; }
+    private async Task Copy(string text)
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", text); NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "📋 Kopyalandı", Detail = text, Duration = 1500 }); }
+        catch { }
+    }
+}

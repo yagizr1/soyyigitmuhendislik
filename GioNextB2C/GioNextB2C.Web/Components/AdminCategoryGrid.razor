@@ -1,0 +1,349 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .gw-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .gw-search { flex: 1; max-width: 420px; padding: 10px 14px; border-radius: 8px; border: 1px solid #ced4da; background: #fff; font-size: 0.95rem; }
+    .gw-view-toggle { display: inline-flex; background: #ecedef; border-radius: 8px; padding: 4px; }
+    .gw-view-toggle button { padding: 8px 14px; background: transparent; border: none; cursor: pointer; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #6c757d; display: flex; align-items: center; gap: 6px; }
+    .gw-view-toggle button.active { background: #fff; color: #1a1d24; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+    /* List view: header */
+    .gw-grid { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.04); overflow: hidden; }
+    .gw-thead { background: #f8f9fa; padding: 14px 20px; display: grid; grid-template-columns: 60px 80px 1fr 1.2fr 80px 80px 140px; gap: 12px; align-items: center; font-weight: 600; font-size: 0.85rem; color: #495057; text-transform: uppercase; letter-spacing: 0.5px; }
+    .gw-row { padding: 14px 20px; display: grid; grid-template-columns: 60px 80px 1fr 1.2fr 80px 80px 140px; gap: 12px; align-items: center; border-top: 1px solid #f1f3f5; transition: background .1s ease; }
+    .gw-row:hover { background: #fafbfc; }
+    .gw-row .id-cell { color: #6c757d; font-weight: 500; }
+    .gw-thumb { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid #e9ecef; background: #f8f9fa; display:flex; align-items:center; justify-content:center; }
+    .gw-thumb-empty { color: #ced4da; font-size: 1.5rem; }
+    .gw-name { font-weight: 600; color: #1a1d24; }
+    .gw-slug { font-family: 'Menlo', monospace; font-size: 0.85rem; color: #6c757d; background: #f8f9fa; padding: 4px 8px; border-radius: 4px; display: inline-block; }
+    .gw-toggle { width: 44px; height: 24px; background: #ced4da; border-radius: 999px; position: relative; cursor: pointer; transition: background .2s ease; border: none; }
+    .gw-toggle.on { background: #5a4dd1; }
+    .gw-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .gw-toggle.on::after { transform: translateX(20px); }
+    .gw-actions { display: flex; gap: 6px; }
+    .gw-btn-edit, .gw-btn-del { width: 36px; height: 36px; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+    .gw-btn-edit { background: #2374ab; }
+    .gw-btn-del { background: #c0392b; }
+    .gw-btn-edit:hover { background: #1c5e8c; }
+    .gw-btn-del:hover { background: #a32a1f; }
+
+    /* Card view */
+    .gw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .gw-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.05); overflow: hidden; transition: transform .15s ease; }
+    .gw-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); }
+    .gw-card-img { width: 100%; height: 160px; object-fit: contain; background: #fff; padding: 8px; }
+    .gw-card-body { padding: 14px; }
+    .gw-card-title { font-weight: 700; margin: 0 0 4px; }
+    .gw-card-meta { font-size: 0.85rem; color: #6c757d; margin-bottom: 12px; }
+    .gw-card-actions { display: flex; justify-content: space-between; align-items: center; }
+
+    .gw-empty { padding: 60px 20px; text-align: center; color: #adb5bd; }
+</style>
+
+<div class="gw-toolbar">
+    <input type="text" class="gw-search" placeholder="Tüm alanlarda ara..." @bind="searchText" @bind:event="oninput" @bind:after="Filter" />
+    <button class="btn-add" style="background:#c0392b;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;" @onclick="OpenAdd"><span class="material-icons" style="font-size:18px;">add</span> Yeni Kategori</button>
+    <div class="gw-view-toggle">
+        <button class="@(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons" style="font-size:18px;">view_module</span> Kart</button>
+        <button class="@(viewMode == "list" ? "active" : "")" @onclick='() => viewMode = "list"'><span class="material-icons" style="font-size:18px;">view_list</span> Tablo</button>
+    </div>
+</div>
+
+@if (filtered == null || !filtered.Any())
+{
+    <div class="gw-grid"><div class="gw-empty">Kategori yok. Yeni eklemek için yukarıdaki + EKLE butonuna tıklayın.</div></div>
+}
+else if (viewMode == "list")
+{
+    <div class="gw-grid">
+        <div class="gw-thead">
+            <div>ID</div>
+            <div>GÖRSEL</div>
+            <div>İSİM</div>
+            <div>URL UZANTISI</div>
+            <div style="text-align:center;">SIRA</div>
+            <div style="text-align:center;">AKTİF</div>
+            <div style="text-align:center;">İŞLEMLER</div>
+        </div>
+        @foreach (var c in filtered)
+        {
+            <div class="gw-row">
+                <div class="id-cell">@c.ID</div>
+                <div>
+                    @if (!string.IsNullOrEmpty(c.ImagePath))
+                    { <img src="@c.ImagePath" class="gw-thumb" alt="@c.Pr_name" /> }
+                    else
+                    { <div class="gw-thumb gw-thumb-empty"><span class="material-icons">image</span></div> }
+                </div>
+                <div class="gw-name">@c.Pr_name</div>
+                <div><span class="gw-slug">@(GenerateSlug(c.Pr_name))</span></div>
+                <div style="text-align:center;">@(c.Sira ?? 0)</div>
+                <div style="text-align:center;">
+                    <button class="gw-toggle @(c.Pr_view == 1 ? "on" : "")" @onclick="() => Toggle(c)"></button>
+                </div>
+                <div class="gw-actions" style="justify-content:center;">
+                    <button class="gw-btn-edit" title="Düzenle" @onclick="() => Edit(c)"><span class="material-icons" style="font-size:18px;">edit</span></button>
+                    <button class="gw-btn-del" title="Sil" @onclick="() => Delete(c)"><span class="material-icons" style="font-size:18px;">delete</span></button>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="gw-cards">
+        @foreach (var c in filtered)
+        {
+            <div class="gw-card">
+                @if (!string.IsNullOrEmpty(c.ImagePath))
+                { <img src="@c.ImagePath" class="gw-card-img" alt="@c.Pr_name" /> }
+                else
+                { <div class="gw-card-img" style="display:flex; align-items:center; justify-content:center; color:#ced4da; font-size:2.5rem;"><span class="material-icons" style="font-size:3rem;">image</span></div> }
+                <div class="gw-card-body">
+                    <h5 class="gw-card-title">@c.Pr_name</h5>
+                    <div class="gw-card-meta">ID: @c.ID · Sıra: @(c.Sira ?? 0)</div>
+                    <div class="gw-card-actions">
+                        <button class="gw-toggle @(c.Pr_view == 1 ? "on" : "")" @onclick="() => Toggle(c)"></button>
+                        <div class="gw-actions">
+                            <button class="gw-btn-edit" @onclick="() => Edit(c)"><span class="material-icons" style="font-size:16px;">edit</span></button>
+                            <button class="gw-btn-del" @onclick="() => Delete(c)"><span class="material-icons" style="font-size:16px;">delete</span></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="@(() => dialogOpen = false)">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">category</span> @(editing.ID == 0 ? "Yeni Kategori" : "Kategori Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="@(() => dialogOpen = false)" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;">
+                    <button class="lang-tab @(catLang == "Tr" ? "active" : "")" type="button" @onclick='@(() => catLang = "Tr")'>🇹🇷 TR</button>
+                    <button class="lang-tab @(catLang == "En" ? "active" : "")" type="button" @onclick='@(() => catLang = "En")'>🇬🇧 EN</button>
+                    <button class="lang-tab @(catLang == "Ar" ? "active" : "")" type="button" @onclick='@(() => catLang = "Ar")'>🇸🇦 AR</button>
+                    <button class="lang-tab @(catLang == "De" ? "active" : "")" type="button" @onclick='@(() => catLang = "De")'>🇩🇪 DE</button>
+                    <button class="lang-tab @(catLang == "Fr" ? "active" : "")" type="button" @onclick='@(() => catLang = "Fr")'>🇫🇷 FR</button>
+                    <button class="lang-tab @(catLang == "Ru" ? "active" : "")" type="button" @onclick='@(() => catLang = "Ru")'>🇷🇺 RU</button>
+                    <button class="lang-tab @(catLang == "Es" ? "active" : "")" type="button" @onclick='@(() => catLang = "Es")'>🇪🇸 ES</button>
+                    <button class="lang-tab @(catLang == "It" ? "active" : "")" type="button" @onclick='@(() => catLang = "It")'>🇮🇹 IT</button>
+                </div>
+                @switch (catLang)
+                {
+                    case "Tr": <div><label>Kategori Adı (TR) *</label><input @bind="editing.Pr_name" /></div> break;
+                    case "En": <div><label>Kategori Adı (EN)</label><input @bind="editing.Pr_nameEn" /></div> break;
+                    case "Ar": <div><label>Kategori Adı (AR)</label><input @bind="editing.Pr_nameAr" dir="rtl" /></div> break;
+                    case "De": <div><label>Kategori Adı (DE)</label><input @bind="editing.Pr_nameDe" /></div> break;
+                    case "Fr": <div><label>Kategori Adı (FR)</label><input @bind="editing.Pr_nameFr" /></div> break;
+                    case "Ru": <div><label>Kategori Adı (RU)</label><input @bind="editing.Pr_nameRu" /></div> break;
+                    case "Es": <div><label>Kategori Adı (ES)</label><input @bind="editing.Pr_nameEs" /></div> break;
+                    case "It": <div><label>Kategori Adı (IT)</label><input @bind="editing.Pr_nameIt" /></div> break;
+                }
+                <div><label>Üst Kategori</label>
+                    <select @bind="editing.Pr_parent">
+                        <option value="">— Yok (Ana Kategori) —</option>
+                        @if (all != null)
+                        {
+                            foreach (var p in all.Where(x => x.ID != editing.ID))
+                            {
+                                <option value="@p.ID">@p.Pr_name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div><label>Sıra No</label><input type="number" @bind="editing.Sira" /></div>
+                <div><label>Banner Görseli</label><ImagePicker @bind-Value="editing.BannerPath" Folder="categories" Aspect="16:9" /></div>
+                <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" checked="@(editing.Pr_view == 1)" @onchange="@((ChangeEventArgs e) => editing.Pr_view = (bool)e.Value ? 1 : 0)" style="background:@(editing.Pr_view == 1 ? "#16a34a" : "#cbd5e1");" /><span style="font-weight:600;color:@(editing.Pr_view == 1 ? "#16a34a" : "#6b7280");">@(editing.Pr_view == 1 ? "✓ Aktif (frontend'de göster)" : "○ Pasif")</span></label>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="Category" EntityId="@editing.ID" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{ ["Name"] = () => editing.Pr_name })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{ ["Name"] = (l, v) => SetCategoryNameLang(l, v) })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="@(() => dialogOpen = false)">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:440px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 10px;font-size:.95rem;">
+                    <strong>@deleteTarget.Pr_name</strong> adlı kategoriyi silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Kategoriye bağlı ürünler etkilenebilir.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Category> all;
+    private List<Category> filtered;
+    private string viewMode = "card";
+    private string searchText = "";
+    private bool dialogOpen = false;
+    private Category editing = new();
+    private string catLang = "Tr";
+
+    private void SetCategoryNameLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.Pr_nameEn = val; break;
+            case "ar": editing.Pr_nameAr = val; break;
+            case "de": editing.Pr_nameDe = val; break;
+            case "fr": editing.Pr_nameFr = val; break;
+            case "ru": editing.Pr_nameRu = val; break;
+            case "es": editing.Pr_nameEs = val; break;
+            case "it": editing.Pr_nameIt = val; break;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        // IgnoreQueryFilters: veritabanı GioWeb ile paylaşıldığında mağaza tarafına
+        // kapalı kategoriler de listelensin ki buradan kanala açılabilsinler.
+        all = await Task.Run(() => Db.Categories.IgnoreQueryFilters()
+                                                .OrderBy(c => c.Sira ?? 999999).ToList());
+        Filter();
+    }
+    private void Filter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) filtered = all;
+        else { var t = searchText.ToLower(); filtered = all.Where(c => (c.Pr_name ?? "").ToLower().Contains(t)).ToList(); }
+        StateHasChanged();
+    }
+    private void OnSearchChange(ChangeEventArgs e) { searchText = e.Value?.ToString() ?? ""; Filter(); }
+
+    private async Task Toggle(Category c) { c.Pr_view = (c.Pr_view == 1) ? 0 : 1; await Db.SaveChangesAsync(); StateHasChanged(); }
+
+    private void OpenAdd()
+    {
+        var nextSira = (all != null && all.Any()) ? ((all.Max(c => c.Sira) ?? 0) + 1) : 1;
+        editing = new Category { Pr_view = 1, Sira = nextSira };
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    private void Edit(Category c)
+    {
+        editing = new Category
+        {
+            ID = c.ID,
+            Pr_name = c.Pr_name,
+            Pr_nameEn = c.Pr_nameEn,
+            Pr_nameAr = c.Pr_nameAr,
+            Pr_nameDe = c.Pr_nameDe,
+            Pr_nameFr = c.Pr_nameFr,
+            Pr_nameRu = c.Pr_nameRu,
+            Pr_nameEs = c.Pr_nameEs,
+            Pr_nameIt = c.Pr_nameIt,
+            Pr_parent = c.Pr_parent,
+            Sira = c.Sira,
+            BannerPath = c.BannerPath,
+            Pr_view = c.Pr_view,
+            Tipi = c.Tipi,
+            Seviye = c.Seviye
+        };
+        catLang = "Tr";
+        dialogOpen = true;
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.Pr_name))
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Kategori adı zorunlu.", Duration = 2500 });
+            return;
+        }
+        if (editing.ID == 0)
+        {
+            Db.Categories.Add(editing);
+        }
+        else
+        {
+            var entity = await Db.Categories.IgnoreQueryFilters()
+                                            .FirstOrDefaultAsync(x => x.ID == editing.ID);
+            if (entity != null)
+            {
+                entity.Pr_name = editing.Pr_name;
+                entity.Pr_nameEn = editing.Pr_nameEn;
+                entity.Pr_nameAr = editing.Pr_nameAr;
+                entity.Pr_nameDe = editing.Pr_nameDe;
+                entity.Pr_nameFr = editing.Pr_nameFr;
+                entity.Pr_nameRu = editing.Pr_nameRu;
+                entity.Pr_nameEs = editing.Pr_nameEs;
+                entity.Pr_nameIt = editing.Pr_nameIt;
+                entity.Pr_parent = editing.Pr_parent;
+                entity.Sira = editing.Sira;
+                entity.BannerPath = editing.BannerPath;
+                entity.Pr_view = editing.Pr_view;
+            }
+        }
+        await Db.SaveChangesAsync();
+        dialogOpen = false;
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2000 });
+        await Load();
+    }
+
+    private Category deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Category c) { deleteTarget = c; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var c = deleteTarget;
+        deleteConfirmOpen = false;
+        if (c == null) return;
+        var entity = await Db.Categories.IgnoreQueryFilters()
+                                        .FirstOrDefaultAsync(x => x.ID == c.ID);
+        if (entity == null) return;
+        Db.Categories.Remove(entity);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Silindi", Detail = c.Pr_name, Duration = 2000 });
+        await Load();
+    }
+
+    private static string GenerateSlug(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var s = name.ToLower()
+            .Replace("ç","c").Replace("ğ","g").Replace("ı","i").Replace("ö","o").Replace("ş","s").Replace("ü","u")
+            .Replace("İ","i").Replace("Ç","c").Replace("Ğ","g").Replace("Ö","o").Replace("Ş","s").Replace("Ü","u");
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in s) sb.Append(char.IsLetterOrDigit(ch) ? ch : '-');
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
+    }
+}

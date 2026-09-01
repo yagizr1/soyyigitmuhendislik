@@ -1,0 +1,6 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Yorumlar"; }
+<div class="page-header">
+    <h1>⭐ Yorumlar</h1>
+</div>
+<component type="typeof(GioNextB2C.Web.Components.ProductReviewGrid)" render-mode="Server" />

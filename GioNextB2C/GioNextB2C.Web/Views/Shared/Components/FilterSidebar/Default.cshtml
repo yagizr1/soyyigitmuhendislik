@@ -1,0 +1,185 @@
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Models
+@using GioNextB2C.Db.DataAccess.Concrete
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@model CategoryViewsModel
+@{CategoryViewsModel cats = new CategoryViewsModel();
+    NatraDbContext db = new NatraDbContext();}
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp");
+    }
+}
+<form action="@ViewBag.url" method="get">
+    <div class="block-split__item block-split__item-sidebar col-auto">
+        <div class="sidebar sidebar--offcanvas--mobile">
+            <div class="sidebar__backdrop"></div>
+            <div class="sidebar__body">
+                <div class="sidebar__header">
+                    <div class="sidebar__title">Filtre</div>
+                    <button class="sidebar__close" type="button">
+                        <svg width="12" height="12">
+                            <path d="M10.8,10.8L10.8,10.8c-0.4,0.4-1,0.4-1.4,0L6,7.4l-3.4,3.4c-0.4,0.4-1,0.4-1.4,0l0,0c-0.4-0.4-0.4-1,0-1.4L4.6,6L1.2,2.6
+	c-0.4-0.4-0.4-1,0-1.4l0,0c0.4-0.4,1-0.4,1.4,0L6,4.6l3.4-3.4c0.4-0.4,1-0.4,1.4,0l0,0c0.4,0.4,0.4,1,0,1.4L7.4,6l3.4,3.4
+	C11.2,9.8,11.2,10.4,10.8,10.8z" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="sidebar__content">
+                    <div class="widget widget-filters widget-filters--offcanvas--mobile" data-collapse data-collapse-opened-class="filter--opened">
+                        <div class="widget__header widget-filters__header">
+                            <h4>Filtre</h4>
+                        </div>
+                        <div class="widget-filters__list">
+                            <div class="widget-filters__item">
+                                <div class="filter filter--opened" data-collapse-item>
+                                    <button type="button" class="filter__title" data-collapse-trigger>
+                                        Kategoriler
+                                        <span class="filter__arrow">
+                                            <svg width="12px" height="7px">
+                                                <path d="M0.286,0.273 L0.286,0.273 C-0.070,0.629 -0.075,1.204 0.276,1.565 L5.516,6.993 L10.757,1.565 C11.108,1.204 11.103,0.629 10.747,0.273 L10.747,0.273 C10.385,-0.089 9.796,-0.086 9.437,0.279 L5.516,4.296 L1.596,0.279 C1.237,-0.086 0.648,-0.089 0.286,0.273 Z" />
+                                            </svg>
+                                        </span>
+                                    </button>
+                                    <div class="filter__body" data-collapse-content>
+                                        <div class="filter__container">
+                                            <div class="filter-categories">
+                                                <ul class="filter-categories__list">
+                                                    @foreach (var cat in Model.Categories.Where(x => x.Pr_id == @ViewBag.kont))
+                                                    {
+                                                        <li class="filter-categories__item filter-categories__item--current">
+                                                            <a href="~/kategori/@ReplaceName(@cat.Pr_name)/@cat.Pr_id">@cat.Pr_name</a>
+                                                            <div class="filter-categories__counter"></div>
+                                                        </li>
+                                                        cats.Categories = (from i in Model.Categories where i.Pr_parent == cat.Pr_id select i).ToList();
+                                                        var say = cats.Categories.Count();
+
+                                                        @if (say > 0)
+                                                        {
+                                                            @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.Pr_id))
+                                                            {
+                                                                <li class="filter-categories__item filter-categories__item--child">
+                                                                    <a href="~/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
+                                                                    <div class="filter-categories__counter"></div>
+                                                                </li>
+                                                            }
+                                                        }
+                                                    }
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- <div class="widget-filters__item">
+                                    <div class="filter filter--opened" data-collapse-item>
+                                        <button type="button" class="filter__title" data-collapse-trigger>
+                                            Araç
+                                            <span class="filter__arrow">
+                                                <svg width="12px" height="7px">
+                                                    <path d="M0.286,0.273 L0.286,0.273 C-0.070,0.629 -0.075,1.204 0.276,1.565 L5.516,6.993 L10.757,1.565 C11.108,1.204 11.103,0.629 10.747,0.273 L10.747,0.273 C10.385,-0.089 9.796,-0.086 9.437,0.279 L5.516,4.296 L1.596,0.279 C1.237,-0.086 0.648,-0.089 0.286,0.273 Z" />
+                                                </svg>
+                                            </span>
+                                        </button>
+                                        <div class="filter__body" data-collapse-content>
+                                            <div class="filter__container" style=" transform: translate(0, 0);height: 250px;overflow: auto;">
+                                                <div class="filter-vehicle">
+                                                    <ul class="filter-vehicle__list">
+                                                        @foreach (var c in Model.ModelList)
+                                                        {
+                                                            <li class="filter-vehicle__item ">
+                                                                <label class="filter-vehicle__item-label">
+                                                                    <span class="filter-list__input input-radio">
+                                                                        <span class="input-radio__body">
+                                                                            <input class="input-radio__input" name="model" type="radio" value="@c.ModelKodu">
+                                                                            <span class="input-radio__circle"></span>
+                                                                        </span>
+                                                                    </span>
+                                                                    <span class="filter-vehicle__item-title">
+                                                                        @c.ModelKodu
+                                                                    </span>
+
+                                                                </label>
+                                                            </li>
+                                                        }
+                                                    </ul>
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            -->
+                            <div class="widget-filters__item">
+                                <div class="filter filter--opened" data-collapse-item>
+                                    <button type="button" class="filter__title" data-collapse-trigger>
+                                        Marka
+                                        <span class="filter__arrow">
+                                            <svg width="12px" height="7px">
+                                                <path d="M0.286,0.273 L0.286,0.273 C-0.070,0.629 -0.075,1.204 0.276,1.565 L5.516,6.993 L10.757,1.565 C11.108,1.204 11.103,0.629 10.747,0.273 L10.747,0.273 C10.385,-0.089 9.796,-0.086 9.437,0.279 L5.516,4.296 L1.596,0.279 C1.237,-0.086 0.648,-0.089 0.286,0.273 Z" />
+                                            </svg>
+                                        </span>
+                                    </button>
+                                    <div class="filter__body" data-collapse-content>
+                                        <div class="filter__container">
+                                            <div class="filter-list">
+                                                <div class="filter-list__list">
+                                                    @{
+                                                        // Markaları tekrarsız olarak al - sadece ürünü olan markaları göster
+                                                        var uniqueBrands = db.Products
+                                                            .Where(x => !string.IsNullOrWhiteSpace(x.marka))
+                                                            .GroupBy(x => x.marka)
+                                                            .Select(g => g.Key)
+                                                            .OrderBy(m => m)
+                                                            .ToList();
+                                                    }
+                                                    @foreach (var markaName in uniqueBrands)
+                                                        {
+                                                            <label class="filter-vehicle__item-label">
+                                                                <span class="filter-list__input input-radio">
+                                                                    <span class="input-radio__body">
+                                                                    <input class="input-radio__input" name="marka" type="radio" value="@markaName">
+                                                                        <span class="input-radio__circle"></span>
+                                                                    </span>
+                                                                </span>
+                                                                <span class="filter-vehicle__item-title">
+                                                                @markaName
+                                                                </span>
+                                                            </label>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="widget-filters__actions d-flex">
+                            <button class="btn btn-primary btn-sm">Filtrele</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>

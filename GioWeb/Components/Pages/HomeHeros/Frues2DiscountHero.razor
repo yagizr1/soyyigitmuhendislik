@@ -1,0 +1,62 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+
+@*
+   Frues Home-2 hero: sol "DISCOUNT %X" üst etiket + büyük başlık + 2 satır + BLACK buton.
+   Sliders.Description'ı discount kupon metni gibi kullanır.
+*@
+
+@if (Sliders?.Any() == true)
+{
+    var current = Sliders[_index % Sliders.Count];
+    <section class="frues2-hero">
+        <div class="pub-container frues2-hero-grid">
+            <div class="frues2-hero-text">
+                <div class="frues2-hero-eyebrow">DISCOUNT 20%</div>
+                <h1 class="frues2-hero-title">@L.GetLocalizedProperty(current, "Title")</h1>
+                <p class="frues2-hero-sub">@L.GetLocalizedProperty(current, "Subtitle")</p>
+                <a class="frues2-hero-cta" href="@(string.IsNullOrEmpty(current.Link) ? "/urunler" : current.Link)">SHOP NOW</a>
+            </div>
+            <div class="frues2-hero-image">
+                <img src="@current.ImageUrl" alt="@L.GetLocalizedProperty(current, "Title")" />
+            </div>
+        </div>
+        @if (Sliders.Count > 1)
+        {
+            <div class="frues2-dots">
+                @for (int i = 0; i < Sliders.Count; i++)
+                {
+                    var idx = i;
+                    <button class="frues2-dot @(idx == _index % Sliders.Count ? "active" : "")" @onclick="@(() => _index = idx)" aria-label="@($"Slide {idx+1}")"></button>
+                }
+            </div>
+        }
+    </section>
+}
+
+<style>
+    .frues2-hero { background: #fff; padding: 50px 0 70px; }
+    .frues2-hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 50px; align-items: center; min-height: 480px; }
+    .frues2-hero-eyebrow { font-size: 0.82rem; font-weight: 800; letter-spacing: 2px; color: var(--primary, #6b8e5a); margin-bottom: 18px; }
+    .frues2-hero-title { font-size: 3.6rem; font-weight: 800; line-height: 1.05; letter-spacing: -1.5px; color: #0f172a; margin: 0 0 22px; font-family: var(--font); }
+    .frues2-hero-sub { font-size: 1rem; color: #555; line-height: 1.65; margin: 0 0 30px; max-width: 440px; }
+    .frues2-hero-cta { display: inline-block; padding: 14px 36px; background: #1a1a1a; color: #fff !important; font-size: 0.82rem; font-weight: 800; letter-spacing: 2px; text-decoration: none; border-radius: 999px; transition: 0.25s; text-transform: uppercase; }
+    .frues2-hero-cta:hover { background: var(--primary, #6b8e5a); }
+    .frues2-hero-image img { max-width: 100%; max-height: 520px; object-fit: contain; display: block; margin-left: auto; }
+    .frues2-dots { display: flex; gap: 8px; justify-content: center; margin-top: 32px; }
+    .frues2-dot { width: 10px; height: 10px; border-radius: 50%; background: #e5e5df; border: none; cursor: pointer; transition: 0.2s; padding: 0; }
+    .frues2-dot.active { width: 32px; border-radius: 6px; background: var(--primary, #6b8e5a); }
+
+    @@media (max-width: 991px) {
+        .frues2-hero-grid { grid-template-columns: 1fr; gap: 24px; min-height: auto; }
+        .frues2-hero-title { font-size: 2.2rem; letter-spacing: -1px; }
+        .frues2-hero { padding: 30px 0 50px; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Slider> Sliders { get; set; } = new();
+    private int _index = 0;
+}

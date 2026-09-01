@@ -1,0 +1,8 @@
+@using GioNextB2C.Web.Helpers
+@{
+    // Tema-tutarlı default layout: Settings.Theme veya ActiveThemeProfile Frues ise
+    // tüm sayfalar Frues layout kullanır. Aksi halde mevcut _view.cshtml.
+    // View dosyaları kendi içlerinde Layout override edebilir.
+    // Sorgu ThemeHelper'da önbelleklendiği için istek başına DB bağlantısı açılmaz.
+    Layout = ThemeHelper.ResolveLayout();
+}

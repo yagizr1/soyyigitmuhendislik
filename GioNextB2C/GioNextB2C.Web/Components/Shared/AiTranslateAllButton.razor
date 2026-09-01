@@ -1,0 +1,117 @@
+@inject NotificationService NotificationService
+@inject GioNextB2C.Web.Services.Ai.IAiContentService AiContent
+
+<button type="button" @onclick="TranslateAll" disabled="@_loading" class="@CssClass"
+        style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;border:none;padding:9px 18px;border-radius:10px;font-weight:700;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 10px rgba(124,58,237,.32);transition:all .15s;@(_loading ? "opacity:.65;cursor:wait;" : "")">
+    @if (_loading)
+    {
+        <span class="material-icons" style="font-size:16px;animation:tbspin 1s linear infinite;">sync</span>
+        <span>Çeviriliyor @(_total > 0 ? $"({_progress}/{_total})" : "")</span>
+    }
+    else
+    {
+        <span class="material-icons" style="font-size:16px;">translate</span>
+        <span>🌐 @ButtonText</span>
+    }
+</button>
+
+@if (!string.IsNullOrEmpty(_lastResultMsg))
+{
+    <span style="margin-left:10px;font-size:.82rem;color:@(_lastSuccess ? "#16a34a" : "#dc2626");font-weight:600;">@_lastResultMsg</span>
+}
+
+<style>@@keyframes tbspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+
+@code {
+    [Parameter] public string EntityType { get; set; } = "Generic";
+    [Parameter] public int EntityId { get; set; } = 0;
+    [Parameter] public string SourceLang { get; set; } = "tr";
+    [Parameter] public string ButtonText { get; set; } = "AI ile Tümünü Çevir";
+    [Parameter] public string CssClass { get; set; } = "";
+    [Parameter] public Dictionary<string, Func<string>> FieldMap { get; set; }
+    [Parameter] public Dictionary<string, Action<string, string>> Setters { get; set; }
+    [Parameter] public EventCallback OnComplete { get; set; }
+
+    private bool _loading = false;
+    private int _progress = 0;
+    private int _total = 0;
+    private string _lastResultMsg = "";
+    private bool _lastSuccess = false;
+
+    private async Task TranslateAll()
+    {
+        _lastResultMsg = "";
+        if (FieldMap == null || FieldMap.Count == 0)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Çevrilecek alan tanımlanmamış.");
+            return;
+        }
+
+        var nonEmpty = FieldMap.Where(kv => !string.IsNullOrWhiteSpace(kv.Value?.Invoke())).ToList();
+        if (nonEmpty.Count == 0)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", $"Önce {SourceLang.ToUpper()} alanlarını doldurun.");
+            return;
+        }
+
+        _loading = true;
+        _total = nonEmpty.Count;
+        _progress = 0;
+        StateHasChanged();
+
+        try
+        {
+            var fields = new Dictionary<string, string>();
+            foreach (var kv in nonEmpty) fields[kv.Key] = kv.Value();
+
+            // In-process AI çağrısı (HTTP yok, BaseAddress sorunu yok)
+            var translations = await AiContent.TranslateBulkAsync(fields, SourceLang ?? "tr", EntityType ?? "Generic", EntityId);
+
+            if (translations == null || translations.Count == 0)
+            {
+                _lastSuccess = false;
+                _lastResultMsg = "❌ AI yanıtı boş — Groq/OpenAI API anahtarı yapılandırılmamış olabilir";
+                NotificationService.Notify(NotificationSeverity.Error, "Çeviri hatası", "AI yanıtı boş");
+                return;
+            }
+
+            int writeCount = 0;
+            foreach (var kv in nonEmpty)
+            {
+                var fieldName = kv.Key;
+                if (!translations.TryGetValue(fieldName, out var langs)) continue;
+                if (Setters != null && Setters.TryGetValue(fieldName, out var setter))
+                {
+                    foreach (var lang in langs)
+                    {
+                        var code = lang.Key?.ToLowerInvariant();
+                        var val = lang.Value;
+                        if (string.IsNullOrWhiteSpace(val) || string.IsNullOrEmpty(code)) continue;
+                        setter(code, val);
+                        writeCount++;
+                    }
+                }
+                _progress++;
+                StateHasChanged();
+            }
+
+            _lastSuccess = true;
+            _lastResultMsg = $"✓ {writeCount} çeviri yazıldı";
+            NotificationService.Notify(NotificationSeverity.Success, "Çeviri tamam", $"{writeCount} alan dolduruldu");
+            if (OnComplete.HasDelegate) await OnComplete.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            _lastSuccess = false;
+            _lastResultMsg = "❌ " + ex.Message;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+            _total = 0;
+            _progress = 0;
+            StateHasChanged();
+        }
+    }
+}

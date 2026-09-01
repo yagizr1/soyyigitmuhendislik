@@ -1,0 +1,32 @@
+@*
+    Faz 6 — 8 dilli dil seçici dropdown'u.
+    Layout dosyasına şu şekilde dahil edilebilir: @await Html.PartialAsync("_LanguageSelector")
+*@
+@{
+    var current = System.Threading.Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
+    var langs = new[] {
+        ("tr", "🇹🇷", "Türkçe"),
+        ("en", "🇬🇧", "English"),
+        ("ar", "🇸🇦", "العربية"),
+        ("de", "🇩🇪", "Deutsch"),
+        ("fr", "🇫🇷", "Français"),
+        ("ru", "🇷🇺", "Русский"),
+        ("es", "🇪🇸", "Español"),
+        ("it", "🇮🇹", "Italiano"),
+    };
+    var currentLang = System.Linq.Enumerable.FirstOrDefault(langs, l => l.Item1 == current);
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="language-selector dropdown" style="display:inline-block;">
+    <button class="btn btn-sm btn-light dropdown-toggle" type="button" data-toggle="dropdown" aria-expanded="false" style="border:1px solid #dee2e6; background: var(--surface);">
+        @currentLang.Item2 <span style="margin-left: 4px;">@currentLang.Item3</span>
+    </button>
+    <div class="dropdown-menu dropdown-menu-right" style="min-width: 180px;">
+        @foreach (var (code, flag, name) in langs)
+        {
+            <a class="dropdown-item @(code == current ? "active" : "")" href="/culture/set?culture=@code&returnUrl=@(System.Net.WebUtility.UrlEncode(returnUrl))">
+                <span style="margin-right: 8px;">@flag</span> @name
+            </a>
+        }
+    </div>
+</div>

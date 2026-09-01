@@ -1,0 +1,215 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>NatraERP.Core</name>
+    </assembly>
+    <members>
+        <member name="T:NatraERP.Core.Enum.LogType">
+            <summary>
+            Database Log Types
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.LogType.None">
+            <summary>
+            None
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.LogType.Warning">
+            <summary>
+            Warning Level Log
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.LogType.Info">
+            <summary>
+            Info Level Log
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.LogType.Error">
+            <summary>
+            Error Level Log
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Enum.MarketPlace">
+            <summary>
+            Pazaryerleri enum sınıfı
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.None">
+            <summary>
+            Tanımsız
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.B2C">
+            <summary>
+            B2C
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.Trendyol">
+            <summary>
+            Trendyol
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.Gittigidiyor">
+            <summary>
+            Gittigidiyor
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.Hepsiburada">
+            <summary>
+            Hepsiburada
+            </summary>
+        </member>
+        <member name="F:NatraERP.Core.Enum.MarketPlace.N11">
+            <summary>
+            N11
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Helper.ConnectionHelper">
+            <summary>
+            Mysql connection helper class
+            </summary>
+        </member>
+        <member name="M:NatraERP.Core.Helper.ConnectionHelper.GetMySqlConnectionInstance(Microsoft.Extensions.Configuration.IConfiguration,System.String)">
+            <summary>
+            Get new connection instance, the connection status will be open
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="T:NatraERP.Core.Helper.ImageHelper">
+            <summary>
+            Resim işlemleri yardımcı sınıfı
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Helper.Logger">
+            <summary>
+            Logger class
+            </summary>
+        </member>
+        <member name="M:NatraERP.Core.Helper.Logger.#ctor(MySql.Data.MySqlClient.MySqlConnection)">
+            <summary>
+            Cntor
+            </summary>
+            <param name="mySqlConnection"></param>
+        </member>
+        <member name="M:NatraERP.Core.Helper.Logger.Log(System.String,NatraERP.Core.Enum.LogType)">
+            <summary>
+            Insert Log
+            </summary>
+            <param name="message"></param>
+            <param name="logType">Default param is Info</param>
+        </member>
+        <member name="M:NatraERP.Core.Helper.Logger.Log(System.String,System.String,NatraERP.Core.Enum.LogType)">
+            <summary>
+            Insert log
+            </summary>
+            <param name="message"></param>
+            <param name="guid"></param>
+            <param name="logType">Default param is Info</param>
+        </member>
+        <member name="M:NatraERP.Core.Helper.Logger.LogException(System.String,System.Exception,System.String)">
+            <summary>
+            Insert exception log
+            </summary>
+            <param name="message"></param>
+            <param name="exception"></param>
+            <param name="guid"></param>
+        </member>
+        <member name="T:NatraERP.Core.Models.DTO.OrderDetailDTO">
+            <summary>
+            Sipariş kalemleri sınıfı
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Models.DTO.OrderDTO">
+            <summary>
+            Sipariş sınıfı
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Models.DTO.StockDTO">
+            <summary>
+            Stok sınıfı
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Models.Request.OrderRequest">
+            <summary>
+            Şipariş ekleme sınıfı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Request.OrderRequest.CustomerEmail">
+            <summary>
+            Müşteri eposta adresi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Request.OrderRequest.CustomerPhoneNumber">
+            <summary>
+            Müşteri telefon numarası
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Request.OrderRequest.CustomerName">
+            <summary>
+            Müşteri adı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Request.OrderRequest.CustomerSurname">
+            <summary>
+            Müşteri soyadı
+            </summary>
+        </member>
+        <member name="M:NatraERP.Core.Models.Request.OrderRequest.#ctor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Request.OrderRequest.OrderDetailList">
+            <summary>
+            Sipariş kalemleri
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Models.Response.ResponseBase">
+            <summary>
+            ResponseBase
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Response.ResponseBase.HasError">
+            <summary>
+            Hata var mı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Response.ResponseBase.HasNextPage">
+            <summary>
+            Sonraki sayfa var mı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Response.ResponseBase.ItemCount">
+            <summary>
+            Kayıt sayısı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Response.ResponseBase.ErrorMessage">
+            <summary>
+            Var ise hata mesajı
+            </summary>
+        </member>
+        <member name="T:NatraERP.Core.Models.Response.StockResponse">
+            <summary>
+            Stok response sınıfı
+            </summary>
+        </member>
+        <member name="M:NatraERP.Core.Models.Response.StockResponse.#ctor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:NatraERP.Core.Models.Response.StockResponse.Stock">
+            <summary>
+            Stoklar
+            </summary>
+        </member>
+        <member name="M:NatraERP.Core.Repository.CustomerRepository.CheckByCode(System.String)">
+            <summary>
+            Müşteri var mı kontrolü yapar
+            </summary>
+            <param name="customerCode"></param>
+            <returns></returns>
+        </member>
+    </members>
+</doc>

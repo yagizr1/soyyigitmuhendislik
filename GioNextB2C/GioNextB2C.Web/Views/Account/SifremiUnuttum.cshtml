@@ -1,0 +1,99 @@
+@model GioNextB2C.Web.Models.CartSummaryViewModel
+<style>
+    .gn-forgot-page { padding: 50px 0 80px; background: #f7f8fa; min-height: 70vh; position: relative; }
+    .gn-forgot-page::before {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(700px 300px at 50% 0%, color-mix(in srgb, var(--theme-primary) 6%, transparent), transparent 70%);
+    }
+    .gn-forgot-card {
+        position: relative; z-index: 1;
+        max-width: 460px; margin: 20px auto;
+        background: var(--surface); border-radius: 18px; padding: 36px 32px 30px;
+        box-shadow: 0 24px 56px rgba(15,23,42,.08);
+        border-top: 4px solid var(--theme-primary);
+    }
+    .gn-forgot-icon {
+        width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 18px;
+        background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
+        color: #fff; font-size: 22px;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 10px 20px color-mix(in srgb, var(--theme-primary) 30%, transparent);
+    }
+    .gn-forgot-card h1 { font-size: 22px; font-weight: 800; text-align: center; color: var(--theme-text); margin: 0 0 6px; }
+    .gn-forgot-card .lead { text-align: center; color: #6b7280; font-size: 13.5px; margin: 0 0 24px; line-height: 1.55; }
+
+    .gn-fld { margin-bottom: 14px; position: relative; }
+    .gn-fld label { display: block; font-size: 12px; font-weight: 700; color: #4b5563; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+    .gn-fld input {
+        width: 100% !important; height: 46px !important;
+        background: #f7f8fa !important; border: 1px solid #e3e6ea !important;
+        border-radius: 999px !important; padding: 0 18px 0 44px !important;
+        font-size: 14px !important; color: var(--theme-text) !important;
+        transition: all .18s ease; box-shadow: none !important;
+    }
+    .gn-fld input:focus {
+        background: var(--surface) !important; border-color: var(--theme-primary) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent) !important; outline: none !important;
+    }
+    .gn-fld__icon { position: absolute; left: 18px; bottom: 14px; color: #9ca3af; font-size: 14px; pointer-events: none; }
+    .gn-fld input:focus ~ .gn-fld__icon { color: var(--theme-primary); }
+
+    .gn-forgot-btn {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        width: 100%; height: 48px; margin-top: 14px;
+        border-radius: 999px !important; border: none !important;
+        background: var(--theme-primary) !important; color: #fff !important;
+        font-size: 14px !important; font-weight: 700 !important; letter-spacing: .3px;
+        cursor: pointer;
+        box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-primary) 30%, transparent) !important;
+        transition: all .18s ease;
+    }
+    .gn-forgot-btn:hover { background: var(--theme-primary) !important; filter: brightness(0.9); color: #fff !important; transform: translateY(-2px); }
+
+    .gn-back-link { text-align: center; margin-top: 18px; font-size: 13px; }
+    .gn-back-link a { color: var(--theme-primary); font-weight: 600; text-decoration: none !important; }
+
+    .alert { border-radius: 12px !important; padding: 12px 16px !important; font-size: 13.5px !important; border: none !important; margin-bottom: 14px !important; }
+    .alert-danger { background: #fef2f2 !important; color: #b91c1c !important; }
+    .alert-success { background: #ecfdf5 !important; color: #065f46 !important; }
+</style>
+
+<div class="fx-page">
+    <div class="fx-card">
+        <div class="gn-forgot-icon"><i class="fa fa-key"></i></div>
+        <h1>Şifremi Unuttum</h1>
+        <p class="lead">E-posta ve telefon numaranızı girin, yeni şifre belirleyin.</p>
+
+        @if (TempData["mesaj2"] != null)
+        {
+            <div class="alert alert-danger"><i class="fa fa-exclamation-circle" style="margin-right:6px;"></i> @TempData["mesaj2"]</div>
+        }
+        @if (TempData["mesaj1"] != null)
+        {
+            <div class="alert alert-success"><i class="fa fa-check-circle" style="margin-right:6px;"></i> @TempData["mesaj1"]</div>
+        }
+
+        <form action="/passwordchange" method="post">
+            <div class="fx-field">
+                <label>E-posta</label>
+                <input type="email" name="UserEmail" placeholder="ornek@mail.com" required>
+                <i class="fa fa-envelope gn-fld__icon"></i>
+            </div>
+            <div class="fx-field">
+                <label>Telefon Numaranız</label>
+                <input id="phone" type="text" name="UserPhone" placeholder="05551112233 (boşluksuz)" required>
+                <i class="fa fa-phone gn-fld__icon"></i>
+            </div>
+            <div class="fx-field">
+                <label>Yeni Şifre</label>
+                <input type="password" name="UserPassword" placeholder="En az 6 karakter" required minlength="6">
+                <i class="fa fa-lock gn-fld__icon"></i>
+            </div>
+            <button type="submit" class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg"><i class="fa fa-key"></i> Şifreyi Sıfırla</button>
+        </form>
+
+        <div class="gn-back-link">
+            <a href="/uyeol"><i class="fa fa-arrow-left"></i> Giriş sayfasına dön</a>
+        </div>
+    </div>
+</div>

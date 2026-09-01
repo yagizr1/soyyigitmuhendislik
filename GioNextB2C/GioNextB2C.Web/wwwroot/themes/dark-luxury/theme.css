@@ -1,0 +1,63 @@
+/* Dark Luxury — koyu arka plan, altın aksanlı, premium */
+:root {
+  --primary: #d4af37;
+  --secondary: #0a0a0a;
+  --accent: #c0a065;
+  --text: #f5f5f5;
+  --bg: #0a0a0a;
+  --bg-alt: #141414;
+  --muted: #8c8c8c;
+  --border: #2a2a2a;
+  --radius: 999px;
+  --container: 1280px;
+  --font-sans: 'Inter', -apple-system, sans-serif;
+  --font-display: 'Playfair Display', 'Georgia', serif;
+}
+
+body {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4, .section-title, .display-1, .display-2, .display-3 {
+  font-family: var(--font-display);
+  color: var(--primary);
+  letter-spacing: 0.02em;
+  font-weight: 400;
+}
+
+a, .text-primary { color: var(--primary) !important; }
+a:hover { color: #f0c869 !important; }
+
+.btn-primary, .btn--primary {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: #0a0a0a !important;
+  border-radius: var(--radius) !important;
+  padding: 12px 32px !important;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+}
+.btn-primary:hover { background: #f0c869 !important; }
+
+.product-card { background: var(--bg-alt) !important; border: 1px solid var(--border) !important; border-radius: 8px; }
+.product-card .card-title, .product-name { color: var(--text) !important; font-family: var(--font-display); font-weight: 400; }
+.product-price { color: var(--primary) !important; font-weight: 600; }
+
+.site-header, .header { background: var(--bg) !important; border-bottom: 1px solid var(--border) !important; }
+.site-header a, .navbar a { color: var(--text) !important; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; font-weight: 500; }
+
+.hero, .banner-main { background: var(--bg-alt); padding: 100px 0; }
+
+footer { background: var(--bg) !important; color: var(--muted) !important; border-top: 1px solid var(--border); }
+
+input, .form-control, select, textarea {
+  background: var(--bg-alt) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+.card, .panel, .box { background: var(--bg-alt) !important; color: var(--text); border-color: var(--border) !important; }

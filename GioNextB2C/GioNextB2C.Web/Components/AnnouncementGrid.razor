@@ -1,0 +1,338 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .an-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .an-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .an-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .an-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .an-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .an-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .an-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #f093fb, #f5576c); }
+    .an-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .an-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .an-stat-ico.info { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .an-stat-ico.warn { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .an-stat-ico.camp { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .an-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .an-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .an-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .an-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .an-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .an-btn-add:hover { transform: translateY(-1px); }
+
+    .an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .an-card { background: #fff; border-radius: 14px; padding: 18px 18px 14px 22px; border: 1px solid #f0f0f0; position: relative; transition: all .2s; display: flex; flex-direction: column; gap: 10px; }
+    .an-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .an-card.t-0::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .an-card.t-1::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .an-card.t-2::before { background: linear-gradient(180deg, #f093fb, #f5576c); }
+    .an-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+    .an-card.inactive { opacity: .55; }
+
+    .an-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .an-card-title { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; }
+    .an-card-id { font-size: .72rem; color: #999; font-family: 'Menlo', monospace; }
+    .an-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+    .an-pill.t-0 { background: #cfe2ff; color: #0d6efd; }
+    .an-pill.t-1 { background: #fff3cd; color: #856404; }
+    .an-pill.t-2 { background: #f8d7da; color: #721c24; }
+    .an-pill.active { background: #d4edda; color: #155724; }
+    .an-pill.inactive { background: #e9ecef; color: #6c757d; }
+    .an-pill.location { background: #f1f5f9; color: #475569; }
+
+    .an-card-body { color: #555; font-size: .86rem; line-height: 1.5; max-height: 60px; overflow: hidden; }
+    .an-card-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+    .an-card-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #f4f4f4; font-size: .76rem; color: #888; }
+    .an-acts { display: flex; gap: 6px; }
+    .an-ic-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .an-ic-btn .material-icons { font-size: 15px; }
+    .an-ic-btn:hover { background: #f1f5f9; }
+    .an-ic-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .an-ic-btn.tog:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .an-ic-btn.sil { color: #dc2626; border-color: #fecaca; }
+    .an-ic-btn.sil:hover { background: #dc2626; color: #fff; }
+
+    .an-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="an-stats">
+    <div class="an-stat">
+        <div class="an-stat-ico total"><span class="material-icons">campaign</span></div>
+        <div><div class="an-stat-lbl">Toplam</div><div class="an-stat-val">@(items?.Count ?? 0)</div></div>
+    </div>
+    <div class="an-stat">
+        <div class="an-stat-ico info"><span class="material-icons">info</span></div>
+        <div><div class="an-stat-lbl">Bilgi</div><div class="an-stat-val">@(items?.Count(i => i.AnnouncementType == 0) ?? 0)</div></div>
+    </div>
+    <div class="an-stat">
+        <div class="an-stat-ico warn"><span class="material-icons">warning</span></div>
+        <div><div class="an-stat-lbl">Uyarı</div><div class="an-stat-val">@(items?.Count(i => i.AnnouncementType == 1) ?? 0)</div></div>
+    </div>
+    <div class="an-stat">
+        <div class="an-stat-ico camp"><span class="material-icons">redeem</span></div>
+        <div><div class="an-stat-lbl">Kampanya</div><div class="an-stat-val">@(items?.Count(i => i.AnnouncementType == 2) ?? 0)</div></div>
+    </div>
+</div>
+
+<div class="an-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">campaign</span> Duyuru Yönetimi</h3>
+    <button class="an-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Duyuru</button>
+</div>
+
+@if (items != null && items.Any())
+{
+    <div class="an-grid">
+        @foreach (var a in items)
+        {
+            var typeCls = $"t-{a.AnnouncementType}";
+            var typeLabel = a.AnnouncementType switch { 0 => "ℹ Bilgi", 1 => "⚠ Uyarı", 2 => "🎁 Kampanya", _ => "?" };
+            var locLabel = a.DisplayLocation switch { 0 => "🔝 Üst Bar", 1 => "🪟 Modal", 2 => "📰 Inline", _ => "?" };
+            var cardCls = a.IsActive ? $"an-card {typeCls}" : $"an-card {typeCls} inactive";
+            <RadzenCard class="@cardCls" Style="padding:18px 18px 14px 22px;">
+                <div class="an-card-head">
+                    <div>
+                        <h4 class="an-card-title">@(string.IsNullOrEmpty(a.TitleTr) ? "(Başlıksız)" : a.TitleTr)</h4>
+                        <div class="an-card-id">#@a.AnnouncementId · Sıra @a.SortOrder</div>
+                    </div>
+                    <span class="@($"an-pill {typeCls}")">@typeLabel</span>
+                </div>
+                @if (!string.IsNullOrEmpty(a.BodyTr))
+                {
+                    <div class="an-card-body">@a.BodyTr</div>
+                }
+                <div class="an-card-meta">
+                    <span class="an-pill location">@locLabel</span>
+                    @if (a.StartDate.HasValue || a.EndDate.HasValue)
+                    {
+                        <span class="an-pill location">📅 @(a.StartDate?.ToString("dd.MM.yy") ?? "—") → @(a.EndDate?.ToString("dd.MM.yy") ?? "—")</span>
+                    }
+                    <span class="@($"an-pill {(a.IsActive ? "active" : "inactive")}")">@(a.IsActive ? "✓ Aktif" : "Pasif")</span>
+                </div>
+                <div class="an-card-foot">
+                    <span><span class="material-icons" style="font-size:13px;">schedule</span> @a.CreatedAt.ToString("dd.MM.yyyy")</span>
+                    <div class="an-acts">
+                        <button class="an-ic-btn edit" title="Düzenle" @onclick="@(() => OpenEdit(a))"><span class="material-icons">edit</span></button>
+                        <button class="an-ic-btn tog" title="@(a.IsActive ? "Pasifleştir" : "Aktifleştir")" @onclick="@(() => Toggle(a))"><span class="material-icons">@(a.IsActive ? "visibility_off" : "visibility")</span></button>
+                        <button class="an-ic-btn sil" title="Sil" @onclick="@(() => Delete(a))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="an-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">campaign</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz duyuru yok</h4>
+        <p style="color:#999;margin:0;">Yeni Duyuru ile başla.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">campaign</span> @(editing.AnnouncementId == 0 ? "Yeni Duyuru" : "Duyuru Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs">
+                    <button class="lang-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => activeLang = "Tr")'>🇹🇷 TR</button>
+                    <button class="lang-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => activeLang = "En")'>🇬🇧 EN</button>
+                    <button class="lang-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => activeLang = "Ar")'>🇸🇦 AR</button>
+                    <button class="lang-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => activeLang = "De")'>🇩🇪 DE</button>
+                    <button class="lang-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => activeLang = "Fr")'>🇫🇷 FR</button>
+                    <button class="lang-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => activeLang = "Ru")'>🇷🇺 RU</button>
+                    <button class="lang-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => activeLang = "Es")'>🇪🇸 ES</button>
+                    <button class="lang-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => activeLang = "It")'>🇮🇹 IT</button>
+                </div>
+                <div>
+                    <label>Başlık</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <input @bind="editing.TitleTr" /> break;
+                        case "En": <input @bind="editing.TitleEn" /> break;
+                        case "Ar": <input @bind="editing.TitleAr" dir="rtl" /> break;
+                        case "De": <input @bind="editing.TitleDe" /> break;
+                        case "Fr": <input @bind="editing.TitleFr" /> break;
+                        case "Ru": <input @bind="editing.TitleRu" /> break;
+                        case "Es": <input @bind="editing.TitleEs" /> break;
+                        case "It": <input @bind="editing.TitleIt" /> break;
+                    }
+                </div>
+                <div>
+                    <label>İçerik (Body)</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <textarea @bind="editing.BodyTr"></textarea> break;
+                        case "En": <textarea @bind="editing.BodyEn"></textarea> break;
+                        case "Ar": <textarea @bind="editing.BodyAr" dir="rtl"></textarea> break;
+                        case "De": <textarea @bind="editing.BodyDe"></textarea> break;
+                        case "Fr": <textarea @bind="editing.BodyFr"></textarea> break;
+                        case "Ru": <textarea @bind="editing.BodyRu"></textarea> break;
+                        case "Es": <textarea @bind="editing.BodyEs"></textarea> break;
+                        case "It": <textarea @bind="editing.BodyIt"></textarea> break;
+                    }
+                </div>
+                <div class="row2">
+                    <div><label>Tip</label>
+                        <select @bind="editing.AnnouncementType">
+                            <option value="0">ℹ Bilgi</option>
+                            <option value="1">⚠ Uyarı</option>
+                            <option value="2">🎁 Kampanya</option>
+                        </select>
+                    </div>
+                    <div><label>Gösterim</label>
+                        <select @bind="editing.DisplayLocation">
+                            <option value="0">Üst Bar</option>
+                            <option value="1">Modal</option>
+                            <option value="2">Inline</option>
+                        </select>
+                    </div>
+                </div>
+                <div><label>Bağlantı (URL)</label><input @bind="editing.LinkUrl" /></div>
+                <div class="row2">
+                    <div><label>Başlangıç Tarihi</label><input type="date" value="@(editing.StartDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.StartDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                    <div><label>Bitiş Tarihi</label><input type="date" value="@(editing.EndDate?.ToString("yyyy-MM-dd"))" @onchange="@((ChangeEventArgs e) => editing.EndDate = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateTime.Parse(e.Value.ToString()))" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                    <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:8px;"><input type="checkbox" id="aActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" /><label for="aActive" style="margin:0;">Aktif</label></div>
+                </div>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="Announcement" EntityId="@editing.AnnouncementId" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Title"] = () => editing.TitleTr,
+                            ["Body"]  = () => editing.BodyTr
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Title"] = (l, v) => SetTitleLang(l, v),
+                            ["Body"]  = (l, v) => SetBodyLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Duyuru Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.TitleTr ?? $"Duyuru #{deleteTarget.AnnouncementId}")</strong> duyurusunu silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Announcement> items;
+    private bool dialogOpen = false;
+    private Announcement editing = new();
+    private string activeLang = "Tr";
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.Announcement.OrderBy(a => a.SortOrder).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new Announcement { IsActive = true, SortOrder = (items?.Count ?? 0) + 1, CreatedAt = DateTime.Now }; activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void OpenEdit(Announcement a) { editing = Clone(a); activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private Announcement Clone(Announcement a) => new Announcement { AnnouncementId = a.AnnouncementId, AnnouncementType = a.AnnouncementType, DisplayLocation = a.DisplayLocation, LinkUrl = a.LinkUrl, StartDate = a.StartDate, EndDate = a.EndDate, IsActive = a.IsActive, SortOrder = a.SortOrder, CreatedAt = a.CreatedAt, TitleTr = a.TitleTr, TitleEn = a.TitleEn, TitleAr = a.TitleAr, TitleDe = a.TitleDe, TitleFr = a.TitleFr, TitleRu = a.TitleRu, TitleEs = a.TitleEs, TitleIt = a.TitleIt, BodyTr = a.BodyTr, BodyEn = a.BodyEn, BodyAr = a.BodyAr, BodyDe = a.BodyDe, BodyFr = a.BodyFr, BodyRu = a.BodyRu, BodyEs = a.BodyEs, BodyIt = a.BodyIt };
+
+    private async Task Save()
+    {
+        try
+        {
+            if (editing.AnnouncementId == 0) Db.Announcement.Add(editing);
+            else
+            {
+                var entity = await Db.Announcement.FindAsync(editing.AnnouncementId);
+                if (entity != null)
+                {
+                    entity.AnnouncementType = editing.AnnouncementType; entity.DisplayLocation = editing.DisplayLocation; entity.LinkUrl = editing.LinkUrl; entity.StartDate = editing.StartDate; entity.EndDate = editing.EndDate; entity.IsActive = editing.IsActive; entity.SortOrder = editing.SortOrder;
+                    entity.TitleTr = editing.TitleTr; entity.TitleEn = editing.TitleEn; entity.TitleAr = editing.TitleAr; entity.TitleDe = editing.TitleDe; entity.TitleFr = editing.TitleFr; entity.TitleRu = editing.TitleRu; entity.TitleEs = editing.TitleEs; entity.TitleIt = editing.TitleIt;
+                    entity.BodyTr = editing.BodyTr; entity.BodyEn = editing.BodyEn; entity.BodyAr = editing.BodyAr; entity.BodyDe = editing.BodyDe; entity.BodyFr = editing.BodyFr; entity.BodyRu = editing.BodyRu; entity.BodyEs = editing.BodyEs; entity.BodyIt = editing.BodyIt;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(Announcement a) { a.IsActive = !a.IsActive; await Db.SaveChangesAsync(); await Load(); }
+    private Announcement deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(Announcement a) { deleteTarget = a; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var a = deleteTarget;
+        deleteConfirmOpen = false;
+        if (a == null) return;
+        try
+        {
+            var entity = await Db.Announcement.FindAsync(a.AnnouncementId);
+            if (entity == null) return;
+            Db.Announcement.Remove(entity); await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", a.TitleTr);
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private void SetTitleLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.TitleEn = val; break;
+            case "ar": editing.TitleAr = val; break;
+            case "de": editing.TitleDe = val; break;
+            case "fr": editing.TitleFr = val; break;
+            case "ru": editing.TitleRu = val; break;
+            case "es": editing.TitleEs = val; break;
+            case "it": editing.TitleIt = val; break;
+        }
+    }
+    private void SetBodyLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.BodyEn = val; break;
+            case "ar": editing.BodyAr = val; break;
+            case "de": editing.BodyDe = val; break;
+            case "fr": editing.BodyFr = val; break;
+            case "ru": editing.BodyRu = val; break;
+            case "es": editing.BodyEs = val; break;
+            case "it": editing.BodyIt = val; break;
+        }
+    }
+}

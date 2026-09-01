@@ -1,0 +1,434 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>NatraERP.Db.Entities</name>
+    </assembly>
+    <members>
+        <member name="T:NatraERP.Db.Entities.Concrete.CustomerEntity">
+            <summary>
+            Natra Cari tablosu sınıfı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.AccountCode">
+            <summary>
+            HesapKodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.AccountDescription">
+            <summary>
+            HesapAciklamasi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Email">
+            <summary>
+            EPosta
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.PhoneNumber">
+            <summary>
+            Telefon1
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.CreateDate">
+            <summary>
+            AcilisTarihi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.EInvoiceMailingAddress">
+            <summary>
+            EFaturaPostaAdresi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Name">
+            <summary>
+            Ad
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Surname">
+            <summary>
+            Soyad
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Type">
+            <summary>
+            Tipi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Status">
+            <summary>
+            Durumu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.City">
+            <summary>
+            Il
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.District">
+            <summary>
+            Ilce
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.Address">
+            <summary>
+            Adres
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.IdentificationNumber">
+            <summary>
+            TCKN no
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.CustomerEntity.RecDate">
+            <summary>
+            RecDate
+            </summary>
+        </member>
+        <member name="T:NatraERP.Db.Entities.Concrete.OrderDEntity">
+            <summary>
+            Natra siparis_d tablosu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.DocumentNumber">
+            <summary>
+            evrakNo
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.StockType">
+            <summary>
+            kalemTipi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.CustomerCode">
+            <summary>
+            hesapKodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.StockCode">
+            <summary>
+            stokKodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.StockDescription">
+            <summary>
+            stokAciklamasi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.Quantity">
+            <summary>
+            miktar
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.RemainingQuantity">
+            <summary>
+            kalan
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.UnitPrice">
+            <summary>
+            birimFiyat
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.NetUnitPrice">
+            <summary>
+            netBirimFiyat
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.CurrencyUnitPrice">
+            <summary>
+            dovizBirimFiyat
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.OrderStatus">
+            <summary>
+            siparisDurumu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.Multiplier">
+            <summary>
+            carpan
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.CurrencyRate">
+            <summary>
+            DovizKuru
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.QueueNo">
+            <summary>
+            siraNo
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.VATRate">
+            <summary>
+            KDV
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.NetAmount">
+            <summary>
+            netTutar
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.GrossAmount">
+            <summary>
+            BrutTutar
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.CurrencyGrossAmount">
+            <summary>
+            BrutTutarDvz
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.MeasurementUnit">
+            <summary>
+            olcuBirimi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.MeasurementUnit1">
+            <summary>
+            olcuBirimi1
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.OrderType">
+            <summary>
+            siparisTipi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.RecDate">
+            <summary>
+            recDate
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderDEntity.UserCode">
+            <summary>
+            user
+            </summary>
+        </member>
+        <member name="T:NatraERP.Db.Entities.Concrete.OrderHEntity">
+            <summary>
+            Natra siparis_h tablosu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.DocumentNumber">
+            <summary>
+            EvrakNo
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.Type">
+            <summary>
+            Tipi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.SerialNumber">
+            <summary>
+            Seri
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CustomerCode">
+            <summary>
+            HesapKodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CustomerDescription">
+            <summary>
+            Hesap Aciklamasi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.Status">
+            <summary>
+            Durumu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.Description">
+            <summary>
+            Aciklama
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.DocumentType">
+            <summary>
+            BelgeTuru
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CertificateNo">
+            <summary>
+            BelgeNo
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.Address">
+            <summary>
+            Adres
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.City">
+            <summary>
+            Il
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.District">
+            <summary>
+            Ilce
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CurrencyRate">
+            <summary>
+            DovizKuru
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.GrandTotal">
+            <summary>
+            GenelToplam
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.SubTotal">
+            <summary>
+            AraToplam
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.GrossAmount">
+            <summary>
+            BrutTutar
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.VATTotal">
+            <summary>
+            KDVToplam
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.VATStatus">
+            <summary>
+            KDV (Dahil-Haric)
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.DocumentDate">
+            <summary>
+            BelgeTarihi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.ExpriyDate">
+            <summary>
+            VadeTarihi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.DocumentTime">
+            <summary>
+            BelgeSaati
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.SparePartsTotal">
+            <summary>
+            YedekParcaToplam
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CurrencyVATTotal">
+            <summary>
+            KDVToplamDvz
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CurrencySubTotal">
+            <summary>
+            AraToplamDvz
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CurrencyGrandTotal">
+            <summary>
+            GenelToplamDvz
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.CurrencyGrossAmount">
+            <summary>
+            BrutTutarDvz
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.OrderUUID">
+            <summary>
+            SiparisHUUID
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.FromOnline">
+            <summary>
+            InternetSatis
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.DeliveryDate">
+            <summary>
+            TeslimatTarihi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.StoreCode">
+            <summary>
+            DepoKodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.IdentificationNumber">
+            <summary>
+            TCKN no
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.MarketPlaceOrderNo">
+            <summary>
+            PazarYeriSiparisNo
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.MarketPlaceType">
+            <summary>
+            PazarYeriTuru
+            MarketPlaceType enum sınıfı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.UserCode">
+            <summary>
+            User
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.OrderHEntity.RecDate">
+            <summary>
+            RecDate
+            </summary>
+        </member>
+        <member name="T:NatraERP.Db.Entities.Concrete.StockEntity">
+            <summary>
+            Stok tablosu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.StockCode">
+            <summary>
+            Stok kodu
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.Description">
+            <summary>
+            Stok açıklaması
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.UUID">
+            <summary>
+            Stok uuid bilgisi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.SalesVATRate">
+            <summary>
+            Satış KDV oranı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.Balance">
+            <summary>
+            Bakiye bilgisi
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.SalesPrice">
+            <summary>
+            Satış fiyatı
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.Barcode">
+            <summary>
+            Barkod
+            </summary>
+        </member>
+        <member name="P:NatraERP.Db.Entities.Concrete.StockEntity.MeasurementUnit">
+            <summary>
+            ölçü birimi
+            </summary>
+        </member>
+    </members>
+</doc>

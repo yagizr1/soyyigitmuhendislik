@@ -1,0 +1,352 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .hb-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .hb-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .hb-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .hb-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .hb-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 600; }
+    .hb-view-btn:hover { background: #f1f5f9; }
+    .hb-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .hb-view-btn .material-icons { font-size: 16px; }
+    .hb-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .hb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .hb-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .hb-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .hb-card.inactive { opacity: .6; }
+    .hb-cover { aspect-ratio: 16/9; background: linear-gradient(135deg, #fce7f3, #f5d0fe); overflow: hidden; position: relative; }
+    .hb-cover img { width: 100%; height: 100%; object-fit: contain; padding: 8px; background: #fff; }
+    .hb-cover .ph { color: #cbd5e1; font-size: 3.5rem; display:flex; align-items:center; justify-content:center; height:100%; }
+    .hb-cover-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .hb-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 700; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; }
+    .hb-pill.active { background: rgba(40,167,69,.92); color: #fff; }
+    .hb-pill.inactive { background: rgba(108,117,125,.85); color: #fff; }
+    .hb-pill.sort { background: rgba(255,255,255,.85); color: #1a1d24; }
+    .hb-pill.video { background: rgba(220,38,38,.92); color: #fff; }
+
+    .hb-body { padding: 14px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .hb-title { font-weight: 700; color: #1a1d24; margin: 0; font-size: 1rem; }
+    .hb-sub { font-size: .82rem; color: #64748b; margin: 0; }
+    .hb-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .hb-meta-chip { font-size: .72rem; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; display: inline-flex; align-items: center; gap: 4px; }
+    .hb-meta-chip .material-icons { font-size: 12px; }
+
+    .hb-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 6px; }
+    .hb-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .8rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .hb-btn .material-icons { font-size: 15px; }
+    .hb-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .hb-btn.toggle:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .hb-btn.del { color: #dc2626; border-color: #fecaca; flex: 0 0 auto; padding: 7px 12px; }
+    .hb-btn.del:hover { background: #dc2626; color: #fff; }
+
+    .hb-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .grid-container { padding: 0; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .img-preview { width: 80px; height: 40px; object-fit: cover; border-radius: 4px; }
+</style>
+
+<div class="hb-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">dashboard</span> Hero Block (@(items?.Count ?? 0))</h3>
+    <div class="hb-toolbar-right">
+        <div class="hb-view-toggle">
+            <button class="hb-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons">grid_view</span> Kart</button>
+            <button class="hb-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"'><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+        <button class="hb-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Hero</button>
+    </div>
+</div>
+
+@if (items == null || !items.Any())
+{
+    <div class="hb-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">dashboard</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz hero block yok</h4>
+        <p style="color:#999;margin:0;">Yeni Hero ile başla.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="hb-grid">
+        @foreach (var h in items)
+        {
+            var cardCls = h.IsActive ? "hb-card" : "hb-card inactive";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="hb-cover">
+                    @if (!string.IsNullOrEmpty(h.ImagePath))
+                    {
+                        <img src="@h.ImagePath" alt="@h.HeadlineTr" loading="lazy" />
+                    }
+                    else
+                    {
+                        <div class="ph"><span class="material-icons" style="font-size:3.5rem;">dashboard</span></div>
+                    }
+                    <div class="hb-cover-overlay">
+                        <span class="hb-pill sort">#@h.SortOrder</span>
+                        @if (!string.IsNullOrEmpty(h.VideoUrl))
+                        {
+                            <span class="hb-pill video"><span class="material-icons" style="font-size:13px;">play_circle</span> Video</span>
+                        }
+                        <span class="@($"hb-pill {(h.IsActive ? "active" : "inactive")}")">@(h.IsActive ? "✓ Aktif" : "Pasif")</span>
+                    </div>
+                </div>
+                <div class="hb-body">
+                    <h4 class="hb-title">@(string.IsNullOrEmpty(h.HeadlineTr) ? "(Başlıksız)" : h.HeadlineTr)</h4>
+                    @if (!string.IsNullOrEmpty(h.SubHeadlineTr))
+                    {
+                        <p class="hb-sub">@h.SubHeadlineTr</p>
+                    }
+                    <div class="hb-meta">
+                        @if (!string.IsNullOrEmpty(h.ThemeName))
+                        {
+                            <span class="hb-meta-chip"><span class="material-icons">palette</span> @h.ThemeName</span>
+                        }
+                        @if (!string.IsNullOrEmpty(h.CtaUrl))
+                        {
+                            <span class="hb-meta-chip"><span class="material-icons">smart_button</span> CTA</span>
+                        }
+                        @if (!string.IsNullOrEmpty(h.MobileImagePath))
+                        {
+                            <span class="hb-meta-chip"><span class="material-icons">smartphone</span> Mobil</span>
+                        }
+                    </div>
+                </div>
+                <div class="hb-foot">
+                    <button class="hb-btn edit" @onclick="@(() => OpenEdit(h))"><span class="material-icons">edit</span> Düzenle</button>
+                    <button class="hb-btn toggle" @onclick="@(() => Toggle(h))"><span class="material-icons">@(h.IsActive ? "visibility_off" : "visibility")</span> @(h.IsActive ? "Pasif" : "Aktif")</button>
+                    <button class="hb-btn del" title="Sil" @onclick="@(() => Delete(h))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@items" TItem="HeroBlock" AllowPaging="true" PageSize="10" AllowSorting="true" Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="HeroBlock" Property="HeroBlockId" Title="ID" Width="60px" />
+                <RadzenDataGridColumn TItem="HeroBlock" Title="Görsel" Width="100px" Sortable="false">
+                    <Template Context="h">@(string.IsNullOrEmpty(h.ImagePath) ? (MarkupString)"<span style='color:#adb5bd'>—</span>" : (MarkupString)$"<img src='{h.ImagePath}' class='img-preview' />")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HeroBlock" Title="Başlık (TR)">
+                    <Template Context="h">@h.HeadlineTr</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HeroBlock" Property="ThemeName" Title="Tema" Width="140px" />
+                <RadzenDataGridColumn TItem="HeroBlock" Property="VideoUrl" Title="Video URL" Width="180px" />
+                <RadzenDataGridColumn TItem="HeroBlock" Property="SortOrder" Title="Sıra" Width="70px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="HeroBlock" Title="Aktif" Width="80px" TextAlign="TextAlign.Center">
+                    <Template Context="h">@(h.IsActive ? "✅" : "❌")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="HeroBlock" Title="İşlem" Width="160px">
+                    <Template Context="h">
+                        <button class="hb-btn edit" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => OpenEdit(h))" title="Düzenle"><span class="material-icons" style="font-size:14px;">edit</span></button>
+                        <button class="hb-btn toggle" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => Toggle(h))" title="@(h.IsActive ? "Pasif" : "Aktif")"><span class="material-icons" style="font-size:14px;">@(h.IsActive ? "visibility_off" : "visibility")</span></button>
+                        <button class="hb-btn del" style="padding:5px 10px;display:inline-flex;width:auto;" @onclick="@(() => Delete(h))" title="Sil"><span class="material-icons" style="font-size:14px;">delete</span></button>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">dashboard</span> @(editing.HeroBlockId == 0 ? "Yeni Hero" : "Hero Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs">
+                    <button class="lang-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => activeLang = "Tr")'>🇹🇷 TR</button>
+                    <button class="lang-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => activeLang = "En")'>🇬🇧 EN</button>
+                    <button class="lang-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => activeLang = "Ar")'>🇸🇦 AR</button>
+                    <button class="lang-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => activeLang = "De")'>🇩🇪 DE</button>
+                    <button class="lang-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => activeLang = "Fr")'>🇫🇷 FR</button>
+                    <button class="lang-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => activeLang = "Ru")'>🇷🇺 RU</button>
+                    <button class="lang-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => activeLang = "Es")'>🇪🇸 ES</button>
+                    <button class="lang-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => activeLang = "It")'>🇮🇹 IT</button>
+                </div>
+                <div>
+                    <label>Başlık (Headline)</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <input @bind="editing.HeadlineTr" /> break;
+                        case "En": <input @bind="editing.HeadlineEn" /> break;
+                        case "Ar": <input @bind="editing.HeadlineAr" dir="rtl" /> break;
+                        case "De": <input @bind="editing.HeadlineDe" /> break;
+                        case "Fr": <input @bind="editing.HeadlineFr" /> break;
+                        case "Ru": <input @bind="editing.HeadlineRu" /> break;
+                        case "Es": <input @bind="editing.HeadlineEs" /> break;
+                        case "It": <input @bind="editing.HeadlineIt" /> break;
+                    }
+                </div>
+                <div>
+                    <label>Alt Başlık (SubHeadline)</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <input @bind="editing.SubHeadlineTr" /> break;
+                        case "En": <input @bind="editing.SubHeadlineEn" /> break;
+                        case "Ar": <input @bind="editing.SubHeadlineAr" dir="rtl" /> break;
+                        case "De": <input @bind="editing.SubHeadlineDe" /> break;
+                        case "Fr": <input @bind="editing.SubHeadlineFr" /> break;
+                        case "Ru": <input @bind="editing.SubHeadlineRu" /> break;
+                        case "Es": <input @bind="editing.SubHeadlineEs" /> break;
+                        case "It": <input @bind="editing.SubHeadlineIt" /> break;
+                    }
+                </div>
+                <div><label>Görsel</label><ImagePicker @bind-Value="editing.ImagePath" Folder="heroes" Aspect="16:9" /></div>
+                <div><label>Mobil Görsel</label><ImagePicker @bind-Value="editing.MobileImagePath" Folder="heroes" Aspect="9:16" /></div>
+                <div class="row2">
+                    <div><label>Video URL</label><input @bind="editing.VideoUrl" placeholder="opsiyonel" /></div>
+                    <div><label>CTA URL</label><input @bind="editing.CtaUrl" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Tema</label><input @bind="editing.ThemeName" placeholder="modern-fashion vb." /></div>
+                    <div><label>Sıra No</label><input type="number" @bind="editing.SortOrder" /></div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="hActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" /><label for="hActive" style="margin:0;">Aktif</label></div>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="HeroBlock" EntityId="@editing.HeroBlockId" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Headline"]    = () => editing.HeadlineTr,
+                            ["SubHeadline"] = () => editing.SubHeadlineTr
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Headline"]    = (l, v) => SetHeadlineLang(l, v),
+                            ["SubHeadline"] = (l, v) => SetSubHeadlineLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Hero Block Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.HeadlineTr ?? $"Hero #{deleteTarget.HeroBlockId}")</strong> hero block'unu silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<HeroBlock> items;
+    private bool dialogOpen = false;
+    private HeroBlock editing = new();
+    private string activeLang = "Tr";
+    private string viewMode = "card";
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.HeroBlock.OrderBy(h => h.SortOrder).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new HeroBlock { IsActive = true, SortOrder = (items?.Count ?? 0) + 1, CreatedAt = DateTime.Now }; activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void OpenEdit(HeroBlock h) { editing = Clone(h); activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private HeroBlock Clone(HeroBlock h) => new HeroBlock { HeroBlockId = h.HeroBlockId, ThemeName = h.ThemeName, ImagePath = h.ImagePath, MobileImagePath = h.MobileImagePath, VideoUrl = h.VideoUrl, CtaUrl = h.CtaUrl, SortOrder = h.SortOrder, IsActive = h.IsActive, CreatedAt = h.CreatedAt, HeadlineTr = h.HeadlineTr, HeadlineEn = h.HeadlineEn, HeadlineAr = h.HeadlineAr, HeadlineDe = h.HeadlineDe, HeadlineFr = h.HeadlineFr, HeadlineRu = h.HeadlineRu, HeadlineEs = h.HeadlineEs, HeadlineIt = h.HeadlineIt, SubHeadlineTr = h.SubHeadlineTr, SubHeadlineEn = h.SubHeadlineEn, SubHeadlineAr = h.SubHeadlineAr, SubHeadlineDe = h.SubHeadlineDe, SubHeadlineFr = h.SubHeadlineFr, SubHeadlineRu = h.SubHeadlineRu, SubHeadlineEs = h.SubHeadlineEs, SubHeadlineIt = h.SubHeadlineIt };
+
+    private async Task Save()
+    {
+        try
+        {
+            if (editing.HeroBlockId == 0) Db.HeroBlock.Add(editing);
+            else
+            {
+                var entity = await Db.HeroBlock.FindAsync(editing.HeroBlockId);
+                if (entity != null)
+                {
+                    entity.ThemeName = editing.ThemeName; entity.ImagePath = editing.ImagePath; entity.MobileImagePath = editing.MobileImagePath; entity.VideoUrl = editing.VideoUrl; entity.CtaUrl = editing.CtaUrl; entity.SortOrder = editing.SortOrder; entity.IsActive = editing.IsActive;
+                    entity.HeadlineTr = editing.HeadlineTr; entity.HeadlineEn = editing.HeadlineEn; entity.HeadlineAr = editing.HeadlineAr; entity.HeadlineDe = editing.HeadlineDe; entity.HeadlineFr = editing.HeadlineFr; entity.HeadlineRu = editing.HeadlineRu; entity.HeadlineEs = editing.HeadlineEs; entity.HeadlineIt = editing.HeadlineIt;
+                    entity.SubHeadlineTr = editing.SubHeadlineTr; entity.SubHeadlineEn = editing.SubHeadlineEn; entity.SubHeadlineAr = editing.SubHeadlineAr; entity.SubHeadlineDe = editing.SubHeadlineDe; entity.SubHeadlineFr = editing.SubHeadlineFr; entity.SubHeadlineRu = editing.SubHeadlineRu; entity.SubHeadlineEs = editing.SubHeadlineEs; entity.SubHeadlineIt = editing.SubHeadlineIt;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(HeroBlock h)
+    {
+        var entity = await Db.HeroBlock.FindAsync(h.HeroBlockId);
+        if (entity == null) return;
+        entity.IsActive = !entity.IsActive;
+        await Db.SaveChangesAsync();
+        await Load();
+    }
+    private HeroBlock deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(HeroBlock h) { deleteTarget = h; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var h = deleteTarget;
+        deleteConfirmOpen = false;
+        if (h == null) return;
+        try
+        {
+            var entity = await Db.HeroBlock.FindAsync(h.HeroBlockId);
+            if (entity == null) return;
+            Db.HeroBlock.Remove(entity);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", h.HeadlineTr);
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private void SetHeadlineLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.HeadlineEn = val; break;
+            case "ar": editing.HeadlineAr = val; break;
+            case "de": editing.HeadlineDe = val; break;
+            case "fr": editing.HeadlineFr = val; break;
+            case "ru": editing.HeadlineRu = val; break;
+            case "es": editing.HeadlineEs = val; break;
+            case "it": editing.HeadlineIt = val; break;
+        }
+    }
+    private void SetSubHeadlineLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.SubHeadlineEn = val; break;
+            case "ar": editing.SubHeadlineAr = val; break;
+            case "de": editing.SubHeadlineDe = val; break;
+            case "fr": editing.SubHeadlineFr = val; break;
+            case "ru": editing.SubHeadlineRu = val; break;
+            case "es": editing.SubHeadlineEs = val; break;
+            case "it": editing.SubHeadlineIt = val; break;
+        }
+    }
+}

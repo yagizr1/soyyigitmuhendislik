@@ -1,0 +1,4 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Toplu İşlemler"; }
+<div class="page-header"><h1>⚡ Toplu İşlemler</h1></div>
+<component type="typeof(GioNextB2C.Web.Components.BulkProductActions)" render-mode="Server" />

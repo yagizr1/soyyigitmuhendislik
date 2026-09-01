@@ -1,0 +1,310 @@
+@using Microsoft.AspNetCore.Components
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject IProductService ProductService
+@inject IOrderService OrderService
+@inject IOrdersHService OrdersHService
+@inject DialogService DialogService
+@inject NatraDbContext Db
+
+<style>
+    .dashboard-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 12px;
+        padding: 24px;
+        color: white;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        transition: transform 0.2s;
+    }
+    .dashboard-card:hover { transform: translateY(-2px); }
+    .dashboard-card.orders { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    .dashboard-card.products { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+    .dashboard-card.revenue { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+    .dashboard-card h3 { font-size: 2rem; margin: 0; font-weight: 700; }
+    .dashboard-card p { margin: 4px 0 0; opacity: 0.85; font-size: 0.95rem; }
+    .chart-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .chart-card h5 { color: #333; font-weight: 600; margin-bottom: 16px; }
+    .alert-strip { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .alert-pill { background: #fff; border-radius: 999px; padding: 10px 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+    .alert-pill.warn { background: #fff3cd; color: #856404; }
+    .alert-pill.danger { background: #f8d7da; color: #721c24; }
+    .alert-pill.info { background: #d1ecf1; color: #0c5460; }
+    .alert-pill.success { background: #d4edda; color: #155724; }
+    .top-product-row { display: flex; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #f1f3f5; }
+    .top-product-row:last-child { border-bottom: none; }
+    .top-product-row .name { flex: 1; font-weight: 500; color: #1a1a1a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+    .top-product-row .count { color: #667eea; font-weight: 700; }
+</style>
+
+<div class="container-fluid">
+    <!-- Hızlı uyarı bandı (Faz 4) -->
+    @if (alertStrip.Any())
+    {
+        <div class="alert-strip">
+            @foreach (var a in alertStrip)
+            {
+                <a href="@a.Link" class="alert-pill @a.Css" style="text-decoration:none;">
+                    <span>@a.Icon</span>
+                    <span>@a.Text</span>
+                </a>
+            }
+        </div>
+    }
+
+    <!-- Stat Cards Row -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="dashboard-card">
+                <p>Bugünkü Satış</p>
+                <h3>@todaySales.ToString("C", new System.Globalization.CultureInfo("tr-TR"))</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="dashboard-card orders">
+                <p>Toplam Sipariş · AOV ₺@avgOrderValue.ToString("N0")</p>
+                <h3>@totalOrders</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="dashboard-card products">
+                <p>Toplam Ürün</p>
+                <h3>@totalProducts</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="dashboard-card revenue">
+                <p>Aylık Gelir</p>
+                <h3>@monthlyRevenue.ToString("C", new System.Globalization.CultureInfo("tr-TR"))</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="chart-card">
+                <h5>📈 Aylık Satış Trendi</h5>
+                <RadzenChart Style="height: 320px;">
+                    <RadzenLineSeries Smooth="true" Data="@monthlySalesData" CategoryProperty="Month" Title="Satış (₺)" ValueProperty="Amount" LineType="LineType.Solid">
+                        <RadzenSeriesDataLabels Visible="false" />
+                    </RadzenLineSeries>
+                    <RadzenCategoryAxis Padding="20" />
+                    <RadzenValueAxis>
+                        <RadzenGridLines Visible="true" />
+                    </RadzenValueAxis>
+                </RadzenChart>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="chart-card">
+                <h5>🥧 Kategori Dağılımı</h5>
+                <RadzenChart Style="height: 320px;">
+                    <RadzenPieSeries Data="@categoryData" Title="Kategori" CategoryProperty="Category" ValueProperty="Count">
+                    </RadzenPieSeries>
+                </RadzenChart>
+            </div>
+        </div>
+    </div>
+
+    <!-- Second Charts Row -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5>📊 Son 7 Gün Sipariş Sayısı</h5>
+                <RadzenChart Style="height: 280px;">
+                    <RadzenBarSeries Data="@dailyOrdersData" CategoryProperty="Day" Title="Sipariş" ValueProperty="Count">
+                        <RadzenSeriesDataLabels Visible="true" />
+                    </RadzenBarSeries>
+                    <RadzenCategoryAxis Padding="20" />
+                    <RadzenValueAxis>
+                        <RadzenGridLines Visible="true" />
+                    </RadzenValueAxis>
+                </RadzenChart>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="chart-card">
+                <h5>🏆 En Çok Satan Ürünler (son 30 gün)</h5>
+                @if (topProducts.Any())
+                {
+                    @foreach (var p in topProducts)
+                    {
+                        <div class="top-product-row">
+                            <span class="name" title="@p.Name">@p.Name</span>
+                            <span class="count">@p.Count adet</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p style="color:#adb5bd;">Henüz satış kaydı yok.</p>
+                }
+            </div>
+        </div>
+        <div class="col-md-6" style="display:none;">
+            <div class="chart-card">
+                <h5>🛒 Son Siparişler</h5>
+                <RadzenDataGrid Data="@recentOrders" TItem="OrderSummary" AllowPaging="false" Style="height: 280px;" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="OrderSummary" Property="OrderNumber" Title="Sipariş No" Width="120px" />
+                        <RadzenDataGridColumn TItem="OrderSummary" Property="Date" Title="Tarih" Width="100px" FormatString="{0:dd.MM.yyyy}" />
+                        <RadzenDataGridColumn TItem="OrderSummary" Property="Total" Title="Tutar" Width="100px" FormatString="{0:C}" />
+                        <RadzenDataGridColumn TItem="OrderSummary" Property="StatusText" Title="Durum" Width="100px">
+                            <Template Context="order">
+                                <RadzenBadge BadgeStyle="@(order.Status == 1 ? BadgeStyle.Success : BadgeStyle.Warning)" Text="@order.StatusText" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    decimal todaySales;
+    int totalOrders;
+    int totalProducts;
+    decimal monthlyRevenue;
+    decimal avgOrderValue;
+
+    List<MonthlySales> monthlySalesData = new();
+    List<CategoryCount> categoryData = new();
+    List<DailyOrders> dailyOrdersData = new();
+    List<OrderSummary> recentOrders = new();
+    List<TopProduct> topProducts = new();
+    List<AlertItem> alertStrip = new();
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var allProducts = ProductService.GetAll();
+            var allOrders = OrderService.GetAll();
+
+            totalProducts = allProducts?.Count ?? 0;
+            totalOrders = allOrders?.Count ?? 0;
+
+            var today = DateTime.Today;
+            todaySales = allOrders?.Where(o => o.AddedDate.Date == today).Sum(o => o.Price * o.Quantiy) ?? 0;
+
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            monthlyRevenue = allOrders?.Where(o => o.AddedDate >= monthStart).Sum(o => o.Price * o.Quantiy) ?? 0;
+
+            // Monthly Sales Data (last 6 months)
+            monthlySalesData = Enumerable.Range(0, 6)
+                .Select(i => {
+                    var month = today.AddMonths(-5 + i);
+                    var start = new DateTime(month.Year, month.Month, 1);
+                    var end = start.AddMonths(1);
+                    return new MonthlySales
+                    {
+                        Month = start.ToString("MMM yy", new System.Globalization.CultureInfo("tr-TR")),
+                        Amount = allOrders?.Where(o => o.AddedDate >= start && o.AddedDate < end).Sum(o => o.Price * o.Quantiy) ?? 0
+                    };
+                }).ToList();
+
+            // Category Distribution (top 8)
+            categoryData = allProducts?
+                .Where(p => !string.IsNullOrEmpty(p.KategoriAdi))
+                .GroupBy(p => p.KategoriAdi)
+                .OrderByDescending(g => g.Count())
+                .Take(8)
+                .Select(g => new CategoryCount { Category = g.Key, Count = g.Count() })
+                .ToList() ?? new();
+
+            // Daily Orders (last 7 days)
+            dailyOrdersData = Enumerable.Range(0, 7)
+                .Select(i => {
+                    var day = today.AddDays(-6 + i);
+                    return new DailyOrders
+                    {
+                        Day = day.ToString("ddd", new System.Globalization.CultureInfo("tr-TR")),
+                        Count = allOrders?.Count(o => o.AddedDate.Date == day) ?? 0
+                    };
+                }).ToList();
+
+            // Recent Orders
+            recentOrders = allOrders?
+                .OrderByDescending(o => o.AddedDate)
+                .Take(8)
+                .Select(o => new OrderSummary
+                {
+                    OrderNumber = o.OrderNumber ?? $"#{o.OrderId}",
+                    Date = o.AddedDate,
+                    Total = o.Price * o.Quantiy,
+                    Status = o.Status,
+                    StatusText = o.Status == 1 ? "Tamamlandı" : o.Status == 0 ? "Bekliyor" : "İptal"
+                }).ToList() ?? new();
+
+            // Faz 4: AOV
+            avgOrderValue = totalOrders > 0 ? (allOrders.Sum(o => o.Price * o.Quantiy) / totalOrders) : 0;
+
+            // Faz 4: En çok satan 10 ürün (son 30 gün)
+            var since = today.AddDays(-30);
+            var productNameLookup = allProducts?.ToDictionary(p => p.ID, p => p.stokAciklamasi ?? p.stokKodu ?? $"#{p.ID}") ?? new();
+            topProducts = allOrders?
+                .Where(o => o.AddedDate >= since && o.ProductID > 0)
+                .GroupBy(o => o.ProductID)
+                .Select(g => new TopProduct
+                {
+                    Name = productNameLookup.TryGetValue(g.Key, out var n) ? n : $"#{g.Key}",
+                    Count = (int)g.Sum(o => o.Quantiy)
+                })
+                .OrderByDescending(p => p.Count)
+                .Take(10)
+                .ToList() ?? new();
+
+            // Faz 4: Hızlı uyarı bandı
+            alertStrip.Clear();
+            try
+            {
+                var lowStockCount = Db.Products.Count(p => p.B2C && p.StokBakiye < 5);
+                if (lowStockCount > 0)
+                    alertStrip.Add(new AlertItem { Icon = "⚠", Css = "warn", Text = $"{lowStockCount} ürün düşük stokta", Link = "/manager/urunler?page=1" });
+
+                var pendingReviewCount = Db.ProductReview.Count(r => !r.IsApproved);
+                if (pendingReviewCount > 0)
+                    alertStrip.Add(new AlertItem { Icon = "⏳", Css = "info", Text = $"{pendingReviewCount} yorum onay bekliyor", Link = "/manager/dynamic" });
+
+                var todayOrders = allOrders?.Count(o => o.AddedDate.Date == today) ?? 0;
+                if (todayOrders > 0)
+                    alertStrip.Add(new AlertItem { Icon = "🛒", Css = "success", Text = $"Bugün {todayOrders} yeni sipariş", Link = "/manager/siparisler?page=1&type=0&status=0" });
+
+                var expiringCoupons = Db.Coupon.Count(c => c.IsActive && c.ValidUntil > today && c.ValidUntil <= today.AddDays(7));
+                if (expiringCoupons > 0)
+                    alertStrip.Add(new AlertItem { Icon = "🎟", Css = "warn", Text = $"{expiringCoupons} kupon 7 gün içinde bitiyor", Link = "/manager/dynamic" });
+
+                var unreadNotifications = Db.AdminNotification.Count(n => !n.IsRead);
+                if (unreadNotifications > 0)
+                    alertStrip.Add(new AlertItem { Icon = "🔔", Css = "danger", Text = $"{unreadNotifications} okunmamış bildirim", Link = "/manager/audit" });
+            }
+            catch { /* dashboard her durumda yüklenir */ }
+        }
+        catch (Exception)
+        {
+            // Silently handle - dashboard will show zeros
+        }
+    }
+
+    class MonthlySales { public string Month { get; set; } public decimal Amount { get; set; } }
+    class CategoryCount { public string Category { get; set; } public int Count { get; set; } }
+    class DailyOrders { public string Day { get; set; } public int Count { get; set; } }
+    class TopProduct { public string Name { get; set; } public int Count { get; set; } }
+    class AlertItem { public string Icon { get; set; } public string Css { get; set; } public string Text { get; set; } public string Link { get; set; } }
+    class OrderSummary
+    {
+        public string OrderNumber { get; set; }
+        public DateTime Date { get; set; }
+        public decimal Total { get; set; }
+        public int Status { get; set; }
+        public string StatusText { get; set; }
+    }
+}

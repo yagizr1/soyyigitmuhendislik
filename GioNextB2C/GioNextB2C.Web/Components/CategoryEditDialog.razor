@@ -1,0 +1,107 @@
+@using Microsoft.AspNetCore.Components
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<div style="padding:20px;">
+    <RadzenTemplateForm TItem="Category" Data="@CategoryEntity" Submit="@OnSubmit">
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-8">
+                <RadzenLabel Text="Kategori Adı" />
+                <RadzenTextBox Style="width:100%" @bind-Value="CategoryEntity.Pr_name" Name="Pr_name" />
+            </div>
+            <div class="col-md-4">
+                <RadzenLabel Text="Sıra (opsiyonel)" />
+                <RadzenNumeric TValue="int?" Style="width:100%" @bind-Value="CategoryEntity.Sira" Name="Sira" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-8">
+                <RadzenLabel Text="Üst Kategori (opsiyonel)" />
+                <RadzenDropDown @bind-Value="CategoryEntity.Pr_parent"
+                                Data="@parentOptions"
+                                TextProperty="Text"
+                                ValueProperty="Value"
+                                Style="width:100%"
+                                AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Placeholder="Üst kategori ara..." />
+            </div>
+            <div class="col-md-4">
+                <RadzenLabel Text="🎁 Puan Oranı (%)" />
+                <RadzenNumeric TValue="decimal?" Style="width:100%" @bind-Value="CategoryEntity.PuanOrani" Name="PuanOrani" Placeholder="Boş = Genel oran" />
+                <small style="color:#888;font-size:.78rem;">Bu kategorideki ürünler için varsayılan oran. Ürün kendi oranını verebilir.</small>
+            </div>
+        </div>
+
+        <div class="row dialog-footer-sticky">
+            <div class="col-md-12 text-right">
+                <button type="submit" style="padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;background:#c0392b;color:#fff;"><span class="material-icons" style="font-size:18px;">save</span> Kaydet</button>
+                <RadzenButton Text="İptal" Click="@(() => DialogService.Close(false))" ButtonStyle="ButtonStyle.Light" class="ml-2" />
+            </div>
+        </div>
+    </RadzenTemplateForm>
+</div>
+
+@code {
+    [Parameter] public Category CategoryEntity { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; } = false;
+
+    class ParentOption
+    {
+        public int? Value { get; set; }
+        public string Text { get; set; }
+    }
+
+    List<ParentOption> parentOptions = new();
+
+    protected override void OnInitialized()
+    {
+        // Üst kategori seçimi için liste hazırla (kendi kendini hariç tut)
+        var categories = Db.Categories.OrderBy(c => c.Pr_name).ToList();
+        parentOptions = new List<ParentOption>
+        {
+            new ParentOption { Value = null, Text = "— Üst Kategori Yok —" }
+        };
+
+        foreach (var cat in categories)
+        {
+            parentOptions.Add(new ParentOption
+            {
+                Value = cat.ID,
+                Text = $"{cat.Pr_name} (ID: {cat.ID})"
+            });
+        }
+    }
+
+    async Task OnSubmit(Category model)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(model.Pr_name))
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Kategori adı zorunludur.");
+                return;
+            }
+
+            if (IsNew)
+            {
+                Db.Categories.Add(model);
+            }
+            else
+            {
+                Db.Entry(model).State = Microsoft.EntityFrameworkCore.EntityState.Modified;
+            }
+
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Kategori kaydedildi.");
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kategori kaydedilirken hata oluştu: " + ex.Message);
+        }
+    }
+}
+

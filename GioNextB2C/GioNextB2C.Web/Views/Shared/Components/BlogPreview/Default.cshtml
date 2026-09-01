@@ -1,0 +1,31 @@
+@model List<GioNextB2C.Db.Entities.Concrete.BlogPost>
+@if (Model != null && Model.Any())
+{
+    <section class="blog-preview-component" style="padding: 40px 0;">
+        <h3 style="font-weight: 700; margin-bottom: 24px;">📝 Son Yazılar</h3>
+        <div class="row">
+            @foreach (var p in Model)
+            {
+                <div class="col-md-4 mb-4">
+                    <a href="/blog/@p.Slug" style="text-decoration: none; color: inherit;">
+                        <div style="background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.05); transition: transform .2s ease;">
+                            @if (!string.IsNullOrWhiteSpace(p.CoverImagePath))
+                            {
+                                <img src="@p.CoverImagePath" alt="@p.TitleTr" style="width:100%; height: 200px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div style="height:200px; background: linear-gradient(135deg,#667eea,#764ba2); display:flex; align-items:center; justify-content:center; color:#fff; font-size:3rem;">📝</div>
+                            }
+                            <div style="padding: 16px;">
+                                <h5 style="font-weight: 600; margin-bottom: 8px;">@p.TitleTr</h5>
+                                @if (!string.IsNullOrWhiteSpace(p.ExcerptTr)) { <p style="color:#6c757d; font-size: 0.9rem; margin: 0;">@(p.ExcerptTr.Length > 120 ? p.ExcerptTr.Substring(0,120) + "..." : p.ExcerptTr)</p> }
+                                <small style="color:#adb5bd; display:block; margin-top: 8px;">@((p.PublishedDate ?? p.CreatedAt).ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")))</small>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </section>
+}

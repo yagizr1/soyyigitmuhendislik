@@ -1,0 +1,173 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .ma-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .ma-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .ma-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .ma-search { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; font-size: .9rem; min-width: 240px; }
+    .ma-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .ma-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .ma-card { background: #fff; border-radius: 14px; padding: 18px 18px 14px 22px; border: 1px solid #f0f0f0; position: relative; transition: all .2s; display: flex; flex-direction: column; gap: 10px; }
+    .ma-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .ma-card.inactive::before { background: linear-gradient(180deg, #cbd5e1, #94a3b8); }
+    .ma-card.inactive { opacity: .65; }
+    .ma-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+    .ma-head { display: flex; align-items: center; gap: 10px; }
+    .ma-ico { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #dbeafe, #bfdbfe); color: #1e40af; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ma-ico .material-icons { font-size: 1.4rem; }
+    .ma-mail { font-weight: 700; color: #1a1d24; font-size: .95rem; word-break: break-all; line-height: 1.3; }
+    .ma-id { font-size: .72rem; color: #94a3b8; font-family: monospace; margin-top: 2px; }
+    .ma-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+    .ma-pill.active { background: #d4edda; color: #155724; }
+    .ma-pill.inactive { background: #f1f5f9; color: #475569; }
+    .ma-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #f4f4f4; font-size: .76rem; color: #94a3b8; }
+    .ma-acts { display: flex; gap: 6px; }
+    .ma-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .ma-ic .material-icons { font-size: 15px; }
+    .ma-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .ma-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .ma-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .ma-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="ma-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">alternate_email</span> Mail Adresleri (@allMails.Count)</h3>
+    <div class="ma-toolbar-right">
+        <input type="text" class="ma-search" placeholder="🔍 Mail ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        <button class="ma-btn-add" @onclick="OnAddMail"><span class="material-icons">add</span> Yeni Mail</button>
+    </div>
+</div>
+
+@if (filteredMails != null && filteredMails.Any())
+{
+    <div class="ma-grid">
+        @foreach (var m in filteredMails)
+        {
+            var cardCls = m.IsActive ? "ma-card" : "ma-card inactive";
+            <RadzenCard class="@cardCls" Style="padding:18px 18px 14px 22px;">
+                <div class="ma-head">
+                    <div class="ma-ico"><span class="material-icons">mail</span></div>
+                    <div style="flex:1;min-width:0;">
+                        <div class="ma-mail">@m.MailAddress</div>
+                        <div class="ma-id">ID #@m.OrderMailId</div>
+                    </div>
+                </div>
+                <div>
+                    <span class="@($"ma-pill {(m.IsActive ? "active" : "inactive")}")">
+                        <span class="material-icons" style="font-size:13px;">@(m.IsActive ? "check_circle" : "pause_circle")</span>
+                        @(m.IsActive ? "Aktif" : "Pasif")
+                    </span>
+                </div>
+                <div class="ma-foot">
+                    <span><span class="material-icons" style="font-size:13px;">schedule</span> @m.CreateDate.ToString("dd.MM.yyyy")</span>
+                    <div class="ma-acts">
+                        <button class="ma-ic edit" title="Düzenle" @onclick="@(() => OnEditMail(m))"><span class="material-icons">edit</span></button>
+                        <button class="ma-ic sil" title="Sil" @onclick="@(() => OnDeleteMail(m))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="ma-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">mail</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz mail adresi yok</h4>
+        <p style="color:#999;margin:0;">Sipariş bildirimleri için adres ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">alternate_email</span> @(editing.OrderMailId == 0 ? "Yeni Mail Adresi" : "Mail Adresi Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>E-posta *</label><input type="email" @bind="editing.MailAddress" placeholder="ornek@firma.com" /></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" id="mActive" checked="@editing.IsActive" @onchange="@((ChangeEventArgs e) => editing.IsActive = (bool)e.Value)" />
+                    <label for="mActive" style="margin:0;">Aktif</label>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<OrderMailAddress> allMails = new();
+    IEnumerable<OrderMailAddress> filteredMails;
+    string searchText = "";
+
+    protected override void OnInitialized() => LoadMails();
+
+    void LoadMails()
+    {
+        allMails = Db.OrderMailAddress.OrderByDescending(m => m.OrderMailId).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) { filteredMails = allMails; }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredMails = allMails.Where(m => (m.MailAddress?.ToLowerInvariant().Contains(s) ?? false) || m.OrderMailId.ToString().Contains(s));
+        }
+    }
+
+    bool dialogOpen = false;
+    OrderMailAddress editing = new();
+    void OnAddMail() { editing = new OrderMailAddress { IsActive = true, CreateDate = DateTime.Now }; dialogOpen = true; StateHasChanged(); }
+    void OnEditMail(OrderMailAddress m) { editing = new OrderMailAddress { OrderMailId = m.OrderMailId, MailAddress = m.MailAddress, IsActive = m.IsActive, CreateDate = m.CreateDate, ModifyDate = m.ModifyDate }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.MailAddress)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "E-posta zorunlu."); return; }
+        try
+        {
+            if (editing.OrderMailId == 0) { editing.CreateDate = DateTime.Now; Db.OrderMailAddress.Add(editing); }
+            else
+            {
+                var entity = await Db.OrderMailAddress.FindAsync(editing.OrderMailId);
+                if (entity != null) { entity.MailAddress = editing.MailAddress; entity.IsActive = editing.IsActive; entity.ModifyDate = DateTime.Now; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadMails();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Mail adresi kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task OnDeleteMail(OrderMailAddress mail)
+    {
+        try
+        {
+            Db.OrderMailAddress.Remove(mail);
+            await Db.SaveChangesAsync();
+            LoadMails();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", "Mail adresi silindi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Mail adresi silinirken hata oluştu: " + ex.Message); }
+    }
+}

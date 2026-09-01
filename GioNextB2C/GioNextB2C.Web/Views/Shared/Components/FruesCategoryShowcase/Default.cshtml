@@ -1,0 +1,56 @@
+@model GioNextB2C.Web.ViewComponents.FruesCategoryShowcaseModel
+@functions {
+    string NormImg(string p)
+    {
+        if (string.IsNullOrWhiteSpace(p)) return null;
+        var t = p.Trim();
+        if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t;
+        return "/" + t.TrimStart('/');
+    }
+}
+
+@{
+    if (Model.Categories == null || Model.Categories.Count == 0) { return; }
+    // Shopify Frues demo paleti — birebir göz damlası, daha doygun
+    var palette = new[]
+    {
+        "#b8d8e8", /* baby pastel mavi (Banana) */
+        "#beb1cf", /* mor lila (Cantaloupe) */
+        "#e9c8c1", /* somon-pembe (Fresh Fruit) */
+        "#e89880", /* mercan/coral (Roxburgh Fig) */
+        "#d4dadf"  /* açık gri-mavi (Peaches) */
+    };
+    var cats = Model.Categories.Take(5).ToList();
+}
+
+<section class="frues-catshow">
+    <div class="pub-container">
+        <div class="frues-catshow-grid">
+            @for (int i = 0; i < cats.Count; i++)
+            {
+                var c = cats[i];
+                var bg = palette[i % palette.Length];
+                var img = NormImg(c.ImagePath);
+                var initial = (c.Pr_name ?? "?").Trim().Length > 0 ? (c.Pr_name ?? "?").Trim().Substring(0, 1).ToUpper() : "?";
+                <a class="frues-catshow-card frues-catshow-cell-@(i + 1)@(string.IsNullOrEmpty(img) ? " no-img" : "")"
+                   style="background-color:@bg;"
+                   href="/urunler?subcat=@c.ID"
+                   title="@c.Pr_name">
+                    <span class="frues-catshow-glow" aria-hidden="true"></span>
+                    <div class="frues-catshow-text">
+                        <h3 class="frues-catshow-title">@c.Pr_name</h3>
+                        <span class="frues-catshow-link"><span class="frues-catshow-link-text">KEŞFET</span></span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(img))
+                    {
+                        <img class="frues-catshow-img" src="@img" alt="@c.Pr_name" loading="lazy" onerror="this.closest('.frues-catshow-card').classList.add('no-img'); this.remove();" />
+                    }
+                    else
+                    {
+                        <span class="frues-catshow-initial" aria-hidden="true">@initial</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+</section>

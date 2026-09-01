@@ -1,0 +1,590 @@
+@page "/admin/product-import"
+@using GioWeb.Services.Scraping
+@inject BrandScraperRegistry Registry
+@inject ProductImportService ImportService
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject DialogService Dialog
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>GioWeb - @L["ProductImport"]</PageTitle>
+<h3 class="page-title">📥 @L["ProductImport"]</h3>
+
+<!-- ===== 1. SEKTÖR / MARKA SEÇİCİ ===== -->
+<div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:18px;">
+    <div>
+        <label style="font-weight:600; display:block; margin-bottom:4px;">@L["SelectSector"]</label>
+        <RadzenDropDown TValue="string" Value="@_sectorKey" Data="@_sectorOptions"
+                        TextProperty="Name" ValueProperty="Key" Change="@OnSectorChanged"
+                        Style="width:200px;" />
+    </div>
+    <div>
+        <label style="font-weight:600; display:block; margin-bottom:4px;">@L["SelectBrand"]</label>
+        <RadzenDropDown TValue="string" @bind-Value="_brandKey" Data="@_filteredBrandOptions"
+                        TextProperty="Name" ValueProperty="Key" Placeholder="@L["SelectBrand"]"
+                        Style="width:220px;" />
+    </div>
+    <RadzenButton Text="@L["FetchCategories"]" Icon="cloud_download" ButtonStyle="ButtonStyle.Primary"
+                  Click="@FetchCategories" IsBusy="_loadingCategories" Disabled="@(string.IsNullOrEmpty(_brandKey))" />
+</div>
+
+@if (_scrapedCategories.Count > 0)
+{
+    <!-- ===== 2. KATEGORİ EŞLEME ===== -->
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h5 style="margin:0;">@L["BrandCategory"] → @L["InternalCategory"]</h5>
+            <RadzenButton Text="@L["SaveMappings"]" Icon="save" Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Secondary" Click="@SaveMappings" />
+        </div>
+        <RadzenDataGrid Data="@_scrapedCategories" TItem="ScrapedCategory" AllowSorting="true"
+                        AllowPaging="true" PageSize="10" class="responsive-grid">
+            <Columns>
+                <RadzenDataGridColumn TItem="ScrapedCategory" Property="Name" Title="@L["BrandCategory"]" Width="260px" />
+                <RadzenDataGridColumn TItem="ScrapedCategory" Property="ProductCount" Title="@L["ProductCount"]" Width="150px">
+                    <Template Context="c">@(c.ProductCount > 0 ? c.ProductCount.ToString() : "—")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScrapedCategory" Title="@L["InternalCategory"]" Width="240px" Sortable="false">
+                    <Template Context="c">
+                        <RadzenDropDown TValue="int?" @bind-Value="c.MappedCategoryId" Data="@_ownCatOptions"
+                                        TextProperty="Name" ValueProperty="Id" AllowClear="true"
+                                        Placeholder="@L["SelectCategory"]" Style="width:100%;" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScrapedCategory" Title="" Width="160px" Sortable="false">
+                    <Template Context="c">
+                        <RadzenButton Text="@L["ViewProducts"]" Icon="visibility" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Info" Click="@(() => LoadProducts(c))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+@if (_selectedCategory != null)
+{
+    <!-- ===== 3. ÜRÜNLER ===== -->
+    <div id="urun-listesi" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h5 style="margin:0;">@_selectedCategory.Name — @_products.Count @L["Products"]</h5>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                @if (_products.Count > 0)
+                {
+                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:0.9rem;">
+                        <RadzenCheckBox TValue="bool" Value="@(_products.All(p => p.Selected))" Change="@ToggleSelectAll" />
+                        @L["SelectAll"]
+                    </label>
+                    <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+                        <Items>
+                            <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                            <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+                        </Items>
+                    </RadzenSelectBar>
+                    <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:0.9rem;">
+                        <RadzenSwitch @bind-Value="_importAsActive" />
+                        @L["ImportAsActive"]
+                    </label>
+                    <div style="display:flex; align-items:center; gap:6px; font-size:0.85rem;">
+                        <span style="font-weight:600; color:#475569;">Ad şablonu:</span>
+                        <RadzenDropDown TValue="string" @bind-Value="_nameTemplate" Style="min-width:200px;">
+                            <ChildContent>
+                                <RadzenDropDownItem TValue="string" Value="@("asis")" Text="Olduğu gibi" />
+                                <RadzenDropDownItem TValue="string" Value="@("name-cat")" Text="Ürün adı — Kategori" />
+                                <RadzenDropDownItem TValue="string" Value="@("cat-name")" Text="Kategori — Ürün adı" />
+                            </ChildContent>
+                        </RadzenDropDown>
+                    </div>
+                }
+                <RadzenButton Text="@($"{L["TransferSelected"]} ({_products.Count(p => p.Selected)})")"
+                              Icon="download_done" ButtonStyle="ButtonStyle.Primary"
+                              Click="@TransferSelected" IsBusy="_importing"
+                              Disabled="@(_products.All(p => !p.Selected) || _selectedCategory.MappedCategoryId == null)" />
+            </div>
+        </div>
+
+        @if (_selectedCategory.MappedCategoryId == null)
+        {
+            <div style="background:#fef3c7; color:#92400e; padding:8px 12px; border-radius:8px; margin-bottom:12px; font-size:0.9rem;">
+                ⚠️ @L["NoMappingWarning"]
+            </div>
+        }
+
+        @if (_loadingProducts)
+        {
+            <p>@L["Loading"]…</p>
+        }
+        else if (_products.Count == 0)
+        {
+            <p style="color:#64748b;">@L["NoProductsFound"]</p>
+        }
+        else if (!_isCardView)
+        {
+            <RadzenDataGrid Data="@_products" TItem="ScrapedProduct" AllowPaging="true" PageSize="24" class="responsive-grid">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ScrapedProduct" Width="50px" Sortable="false" Filterable="false">
+                        <HeaderTemplate>
+                            <RadzenCheckBox TValue="bool" Value="@(_products.Count > 0 && _products.All(p => p.Selected))"
+                                            Change="@ToggleSelectAll" />
+                        </HeaderTemplate>
+                        <Template Context="p">
+                            <RadzenCheckBox @bind-Value="p.Selected" TValue="bool" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ScrapedProduct" Title="@L["Image"]" Width="90px" Sortable="false">
+                        <Template Context="p">
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
+                            {
+                                <img src="@p.ImageUrl" referrerpolicy="no-referrer"
+                                     style="height:54px; width:54px; object-fit:cover; border-radius:6px; border:1px solid #eee;" />
+                            }
+                            else
+                            {
+                                <span style="color:#cbd5e1;">—</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ScrapedProduct" Property="Name" Title="@L["Name"]" />
+                    <RadzenDataGridColumn TItem="ScrapedProduct" Property="Code" Title="@L["ProductCode"]" Width="120px" />
+                    <RadzenDataGridColumn TItem="ScrapedProduct" Width="80px" Sortable="false" Filterable="false">
+                        <Template Context="p">
+                            <RadzenButton Icon="zoom_in" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                          Click="@(() => OpenDetail(p))" data-tooltip="@L["GalleryImages"]" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        }
+        else
+        {
+            <RadzenDataList Data="@_products" TItem="ScrapedProduct" PageSize="24" AllowPaging="true" Style="border:none;" WrapItems="true">
+                <Template Context="p">
+                    <div @onclick="@(() => p.Selected = !p.Selected)"
+                         style="width:180px; margin:8px; border:2px solid @(p.Selected ? "#c41e1e" : "#e2e8f0"); border-radius:10px; padding:10px; cursor:pointer; background:#fff;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <RadzenCheckBox @bind-Value="p.Selected" TValue="bool" @onclick:stopPropagation="true" />
+                            <span @onclick:stopPropagation="true" style="display:flex; gap:4px; align-items:center;">
+                                @if (!string.IsNullOrEmpty(p.Code))
+                                {
+                                    <span style="font-size:0.7rem; color:#94a3b8;">@p.Code</span>
+                                }
+                                <RadzenButton Icon="zoom_in" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                              Click="@(() => OpenDetail(p))" data-tooltip="@L["GalleryImages"]" />
+                            </span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(p.ImageUrl))
+                        {
+                            <img src="@p.ImageUrl" referrerpolicy="no-referrer"
+                                 style="width:100%; height:140px; object-fit:cover; border-radius:6px;" />
+                        }
+                        else
+                        {
+                            <div style="width:100%; height:140px; display:flex; align-items:center; justify-content:center; background:#f1f5f9; border-radius:6px; color:#cbd5e1;">—</div>
+                        }
+                        <div style="margin-top:6px; font-size:0.85rem; font-weight:600; color:#1e293b; min-height:34px;">@p.Name</div>
+                    </div>
+                </Template>
+            </RadzenDataList>
+        }
+    </div>
+}
+
+<!-- ===== İLERLEME OVERLAY ===== -->
+@if (_importing)
+{
+    <div style="position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; display:flex; align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:12px; padding:24px; width:420px; max-width:90vw;">
+            <h5 style="margin:0 0 14px 0;">@L["Importing"]</h5>
+            <RadzenProgressBar Value="@(_progress.Total > 0 ? (double)_progress.Done / _progress.Total * 100 : 0)"
+                               ShowValue="false" Style="margin-bottom:10px;" />
+            <p style="font-size:0.85rem; color:#475569; margin:0 0 4px 0;">
+                @_progress.Done / @_progress.Total — @(_progress.CurrentItem)
+            </p>
+            <p style="font-size:0.8rem; color:#64748b; margin:0 0 14px 0;">
+                ✅ @_progress.Created &nbsp; ⏭️ @_progress.Skipped &nbsp; ⚠️ @_progress.Failed
+            </p>
+            <div style="text-align:right;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@CancelImport" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private record BrandOption(string Key, string Name, string[] Sectors);
+    private record CategoryOption(int Id, string Name);
+    private record SectorOption(string Key, string Name);
+
+    private List<BrandOption> _brandOptions = new();
+    private List<SectorOption> _sectorOptions = new();
+    private List<BrandOption> _filteredBrandOptions = new();
+    private List<CategoryOption> _ownCatOptions = new();
+    private List<ScrapedCategory> _scrapedCategories = new();
+    private List<ScrapedProduct> _products = new();
+    private ScrapedCategory? _selectedCategory;
+
+    private string _sectorKey = "office";
+    private string? _brandKey;
+    private int _brandId;
+    private bool _loadingCategories, _loadingProducts, _importing;
+    private bool _isCardView = true;
+    private bool _importAsActive = true;
+    private string _nameTemplate = "asis";
+    private ImportProgress _progress = new();
+    private CancellationTokenSource? _cts;
+    private ScrapedProduct? _detailProduct;
+    private bool _enrichingDetail;
+
+    private async Task OpenDetail(ScrapedProduct p)
+    {
+        _detailProduct = p;
+        _enrichingDetail = !p.DetailLoaded;
+        if (p.DetailLoaded) SyncMainImage(p);
+
+        // Radzen diyaloğu — viewport'ta doğru konumlanır (custom fixed modal sorunlu).
+        var dialogTask = Dialog.OpenAsync(p.Name, ds =>
+            @<div style="min-width:560px;">
+                @if (_enrichingDetail)
+                {
+                    <p>@L["Loading"]…</p>
+                }
+                else if (_detailProduct != null)
+                {
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin:0 0 8px 0;">
+                        <h6 style="margin:0;">@L["GalleryImages"] (@_detailProduct.Images.Count)</h6>
+                        @if (_detailProduct.Images.Count > 0)
+                        {
+                            <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:0.85rem;">
+                                <RadzenCheckBox TValue="bool" Value="@(_detailProduct.Images.All(i => i.Selected))"
+                                                Change="@(v => { foreach (var i in _detailProduct.Images) i.Selected = v; Dialog.Refresh(); })" />
+                                @L["SelectAll"]
+                            </label>
+                        }
+                    </div>
+                    @if (_detailProduct.Images.Count == 0)
+                    {
+                        <p style="color:#94a3b8;">—</p>
+                    }
+                    else
+                    {
+                        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                            @foreach (var im in _detailProduct.Images)
+                            {
+                                <div style="width:132px; border:2px solid @(im.IsMain ? "#f59e0b" : (im.Selected ? "#c41e1e" : "#e2e8f0")); border-radius:8px; padding:4px;">
+                                    <img src="@im.Url" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"
+                                         @onclick="@(() => { im.Selected = !im.Selected; Dialog.Refresh(); })"
+                                         style="width:100%; height:96px; object-fit:cover; border-radius:4px; cursor:pointer;" />
+                                    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:2px;">
+                                        <RadzenCheckBox TValue="bool" Value="im.Selected" Change="@(v => { im.Selected = v; Dialog.Refresh(); })" />
+                                        @if (im.IsMain)
+                                        {
+                                            <span style="font-size:0.68rem; color:#f59e0b; font-weight:700;">★ @L["MainImage"]</span>
+                                        }
+                                        else
+                                        {
+                                            <RadzenButton Icon="star_border" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light"
+                                                          Click="@(() => SetMainImage(im))" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    <div style="margin:18px 0 6px 0;">
+                        <h6 style="margin:0 0 6px 0;">@L["Description"] (TR)</h6>
+                        <RadzenTextArea @bind-Value="_detailProduct.Description"
+                                        Rows="6" Style="width:100%; font-size:0.9rem;"
+                                        Placeholder="Ürün sayfasından otomatik çekildi; düzenleyebilirsin." />
+                        <p style="font-size:0.75rem; color:#94a3b8; margin:4px 0 0 0;">
+                            İçe aktarınca Türkçe açıklama olarak kaydedilir; sonra Ürünler → Düzenle'den çeviri yapabilirsin.
+                        </p>
+                    </div>
+                    @if (_detailProduct.CollectionItems.Count > 0)
+                    {
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 0 8px 0;">
+                            <h6 style="margin:0;">@L["CollectionProducts"] (@_detailProduct.CollectionItems.Count)</h6>
+                            <label style="display:flex; align-items:center; gap:4px; cursor:pointer; font-size:0.85rem;">
+                                <RadzenCheckBox TValue="bool" Value="@(_detailProduct.CollectionItems.All(c => c.Selected))"
+                                                Change="@(v => { foreach (var c in _detailProduct.CollectionItems) c.Selected = v; Dialog.Refresh(); })" />
+                                @L["SelectAll"]
+                            </label>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">
+                            @foreach (var ci in _detailProduct.CollectionItems)
+                            {
+                                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px;">
+                                    <RadzenCheckBox TValue="bool" Value="ci.Selected" Change="@(v => { ci.Selected = v; Dialog.Refresh(); })" />
+                                    @if (!string.IsNullOrEmpty(ci.ImageUrl))
+                                    {
+                                        <img src="@ci.ImageUrl" referrerpolicy="no-referrer" style="width:44px; height:44px; object-fit:cover; border-radius:6px;" />
+                                    }
+                                    <span style="font-size:0.9rem;">@ci.Name</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                    <div style="position:sticky; bottom:-16px; background:#fff; margin-top:16px; padding:12px 0; border-top:1px solid #eee; text-align:right;">
+                        <RadzenButton Text="@L["Save"]" Icon="check" ButtonStyle="ButtonStyle.Primary" Click="@(() => ds.Close(true))" />
+                    </div>
+                }
+            </div>,
+            new DialogOptions { Width = "820px", Resizable = false, Draggable = false });
+
+        if (_enrichingDetail)
+        {
+            var scraper = Registry.Resolve(_brandKey);
+            if (scraper != null)
+            {
+                try { await scraper.EnrichProductAsync(p, CancellationToken.None); }
+                catch (Exception ex) { Notification.Notify(NotificationSeverity.Warning, L["FetchError"], ex.Message); }
+            }
+            SyncMainImage(p);
+            _enrichingDetail = false;
+            Dialog.Refresh();
+        }
+        await dialogTask;
+        _detailProduct = null;
+    }
+
+    private void SetMainImage(ScrapedImage im)
+    {
+        if (_detailProduct == null) return;
+        foreach (var i in _detailProduct.Images) i.IsMain = false;
+        im.IsMain = true;
+        im.Selected = true;
+        SyncMainImage(_detailProduct);
+        Dialog.Refresh();
+    }
+
+    /// <summary>Kart küçük resmini (ImageUrl) galerideki ana görselle eşler.
+    /// Listeleme kartında görseli olmayan ürünlerde (örn. Doxa) kart, detaydan
+    /// gelen ana galeri görselini gösterir.</summary>
+    private static void SyncMainImage(ScrapedProduct p)
+    {
+        if (p.Images.Count == 0) return;
+        var main = p.Images.FirstOrDefault(i => i.IsMain) ?? p.Images[0];
+        p.ImageUrl = main.Url;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        _brandOptions = Registry.All
+            .Select(s => new BrandOption(s.BrandKey, s.DisplayName, s.Sectors))
+            .ToList();
+        RebuildSectorOptions();
+        ApplySectorFilter();
+
+        using var db = await DbFactory.CreateDbContextAsync();
+        var cats = await db.Categories.IgnoreQueryFilters().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync();
+        _ownCatOptions = cats.Select(c => new CategoryOption(c.Id, L.GetLocalizedProperty(c, "Name"))).ToList();
+    }
+
+    private void RebuildSectorOptions()
+    {
+        // Yalnızca scraper'larda gerçekten kullanılan sektörleri göster.
+        var inUse = _brandOptions.SelectMany(b => b.Sectors).Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet();
+        var all = new[]
+        {
+            new SectorOption("office", L["OfficeFurniture"]),
+            new SectorOption("metal", L["Metal"]),
+            new SectorOption("construction", L["Construction"]),
+        };
+        _sectorOptions = all.Where(o => inUse.Contains(o.Key)).ToList();
+        if (_sectorOptions.All(o => o.Key != _sectorKey))
+            _sectorKey = _sectorOptions.FirstOrDefault()?.Key ?? "office";
+    }
+
+    private void ApplySectorFilter()
+    {
+        _filteredBrandOptions = _brandOptions
+            .Where(b => b.Sectors.Contains(_sectorKey, StringComparer.OrdinalIgnoreCase))
+            .OrderBy(b => b.Name).ToList();
+    }
+
+    private void OnSectorChanged(object value)
+    {
+        _sectorKey = value?.ToString() ?? "office";
+        ApplySectorFilter();
+        // Sektör değişince mevcut marka filtre dışı kalıyorsa sıfırla.
+        if (_brandKey != null && _filteredBrandOptions.All(b => b.Key != _brandKey))
+        {
+            _brandKey = null;
+            _scrapedCategories.Clear();
+            _selectedCategory = null;
+            _products.Clear();
+        }
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+        _cts?.Dispose();
+    }
+
+    private async Task FetchCategories()
+    {
+        var scraper = Registry.Resolve(_brandKey);
+        if (scraper == null) return;
+
+        _loadingCategories = true;
+        _scrapedCategories = new();
+        _selectedCategory = null;
+        _products = new();
+        StateHasChanged();
+        try
+        {
+            _brandId = await ImportService.EnsureBrandAsync(scraper);
+            var cats = await scraper.GetCategoriesAsync(CancellationToken.None);
+            _scrapedCategories = cats.ToList();
+
+            // Kayıtlı eşleştirmeleri uygula
+            using var db = await DbFactory.CreateDbContextAsync();
+            var saved = await db.BrandCategoryMappings
+                .Where(m => m.BrandId == _brandId && m.CategoryId != null)
+                .ToListAsync();
+            foreach (var c in _scrapedCategories)
+            {
+                var m = saved.FirstOrDefault(x => x.ExternalCategoryId == c.ExternalId);
+                if (m != null) c.MappedCategoryId = m.CategoryId;
+            }
+
+            if (_scrapedCategories.Count == 0)
+                Notification.Notify(NotificationSeverity.Warning, L["NoCategoriesFound"]);
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["FetchError"], ex.Message);
+        }
+        _loadingCategories = false;
+        StateHasChanged();
+    }
+
+    private async Task SaveMappings()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var existing = await db.BrandCategoryMappings.Where(m => m.BrandId == _brandId).ToListAsync();
+        foreach (var c in _scrapedCategories)
+        {
+            var m = existing.FirstOrDefault(x => x.ExternalCategoryId == c.ExternalId);
+            if (m == null)
+            {
+                m = new BrandCategoryMapping { BrandId = _brandId, ExternalCategoryId = c.ExternalId };
+                db.BrandCategoryMappings.Add(m);
+            }
+            m.ExternalCategoryName = c.Name;
+            m.ExternalCategoryUrl = c.Url;
+            m.CategoryId = c.MappedCategoryId;
+            m.UpdatedAt = DateTime.UtcNow;
+        }
+        await db.SaveChangesAsync();
+        Notification.Notify(NotificationSeverity.Success, L["MappingsSaved"], "✅");
+    }
+
+    private async Task LoadProducts(ScrapedCategory category)
+    {
+        var scraper = Registry.Resolve(_brandKey);
+        if (scraper == null) return;
+
+        _selectedCategory = category;
+        _loadingProducts = true;
+        _products = new();
+        StateHasChanged();
+        try
+        {
+            var items = await scraper.GetProductsAsync(category, CancellationToken.None);
+            _products = items.ToList();
+            category.ProductCount = _products.Count;
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["FetchError"], ex.Message);
+        }
+        _loadingProducts = false;
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("GioWeb.scrollToId", "urun-listesi"); } catch { }
+    }
+
+    private void ToggleSelectAll(bool value)
+    {
+        foreach (var p in _products) p.Selected = value;
+    }
+
+    private async Task TransferSelected()
+    {
+        if (_selectedCategory?.MappedCategoryId == null) return;
+        var selected = _products.Where(p => p.Selected).ToList();
+        if (selected.Count == 0) return;
+
+        if (selected.Count > 100)
+        {
+            var ok = await Dialog.Confirm(
+                string.Format(L["LargeBatchConfirm"], selected.Count), L["TransferSelected"],
+                new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] });
+            if (ok != true) return;
+        }
+
+        _cts = new CancellationTokenSource();
+        _importing = true;
+        _progress = new ImportProgress { Total = selected.Count };
+        StateHasChanged();
+
+        var progress = new Progress<ImportProgress>(p =>
+        {
+            _progress = p;
+            InvokeAsync(StateHasChanged);
+        });
+
+        try
+        {
+            // 1) Detayları çek (galeri + koleksiyon) — daha önce açılmamış ürünler için.
+            var scraper = Registry.Resolve(_brandKey);
+            if (scraper != null)
+            {
+                var toEnrich = selected.Where(p => !p.DetailLoaded).ToList();
+                for (var i = 0; i < toEnrich.Count; i++)
+                {
+                    _cts.Token.ThrowIfCancellationRequested();
+                    _progress = new ImportProgress { Total = toEnrich.Count, Done = i, CurrentItem = toEnrich[i].Name };
+                    await InvokeAsync(StateHasChanged);
+                    try { await scraper.EnrichProductAsync(toEnrich[i], _cts.Token); }
+                    catch (OperationCanceledException) { throw; }
+                    catch { /* detay alınamadı — listeleme görseliyle devam */ }
+                    SyncMainImage(toEnrich[i]);
+                }
+            }
+
+            // 2) İçe aktar.
+            var result = await ImportService.ImportAsync(
+                _brandId, _selectedCategory.MappedCategoryId.Value, selected, progress, _cts.Token,
+                importAsActive: _importAsActive,
+                scraper: scraper,
+                nameTemplate: _nameTemplate,
+                sourceCategoryName: _selectedCategory.Name);
+
+            Notification.Notify(NotificationSeverity.Success, L["ImportComplete"],
+                string.Format(L["ImportSummary"], result.Created, result.Skipped, result.Failed));
+
+            foreach (var p in _products) p.Selected = false;
+        }
+        catch (OperationCanceledException)
+        {
+            Notification.Notify(NotificationSeverity.Info, L["ImportCancelled"]);
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["ImportError"], ex.Message);
+        }
+        finally
+        {
+            _importing = false;
+            _cts?.Dispose();
+            _cts = null;
+            StateHasChanged();
+        }
+    }
+
+    private void CancelImport() => _cts?.Cancel();
+}

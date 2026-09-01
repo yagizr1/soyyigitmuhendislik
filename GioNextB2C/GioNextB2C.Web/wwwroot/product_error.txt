@@ -1,0 +1,1 @@
+b2c ürün ekleme hatası=Object reference not set to an instance of an object.

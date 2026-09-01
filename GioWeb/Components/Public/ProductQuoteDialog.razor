@@ -1,0 +1,116 @@
+@using GioWeb.Models
+@using GioWeb.Data
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject LocalizationService L
+
+<style>
+    /* Popup açıkken asistanı kesin gizle */
+    div[class*="assistant"], .assistant-button, #assistant-trigger { display: none !important; }
+    .rz-dialog-content { padding: 0 !important; display: flex; flex-direction: column; overflow: hidden !important; }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    * { box-sizing: border-box !important; }
+</style>
+
+<div style="display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: white; width: 100%;">
+    <RadzenTemplateForm TItem="QuoteRequest" Data="@_model" Submit="@HandleSubmit" Style="display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%; overflow: hidden;">
+        
+        <!-- HEADER -->
+        <div style="padding: 1.5rem 25px 0.5rem 25px; background: white; z-index: 10;">
+            <div style="display: flex; align-items: center; gap: 1.5rem; background: #f1f5f9; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; width: 100%;">
+                @if (!string.IsNullOrEmpty(ProductImageUrl))
+                {
+                    <div style="width: 70px; height: 70px; background: white; border-radius: 10px; padding: 5px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <img src="@ProductImageUrl" style="max-width: 100%; max-height: 100%; object-fit: contain;" referrerpolicy="no-referrer" />
+                    </div>
+                }
+                <div style="flex: 1;">
+                    <RadzenText Text="@ProductName" TextStyle="TextStyle.H6" Style="font-weight: 800; color: var(--primary); margin-bottom: 2px; line-height: 1.2; font-size: 1.1rem;" />
+                    <RadzenText Text="@L["FillQuoteForm"]" TextStyle="TextStyle.Caption" Style="color: #64748b;" />
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT (SCROLLABLE) -->
+        <div style="flex: 1; overflow-y: auto; overflow-x: hidden; padding: 1rem 25px 1.5rem 25px; -webkit-overflow-scrolling: touch;" class="custom-scroll">
+            <RadzenStack Gap="1.5rem" Style="width: 100%; margin: 0;">
+                <div style="width: 100%;">
+                    <RadzenLabel Text="@L["FullName"]" Style="display:block; margin-bottom:6px; font-weight:600;" />
+                    <RadzenTextBox @bind-Value="@_model.Name" Style="width:100%;" Name="Name" />
+                    <RadzenRequiredValidator Component="Name" Text="@L["NameRequired"]" Style="position: absolute" />
+                </div>
+                
+                <RadzenRow Gap="1.5rem" Style="margin: 0; width: 100%;">
+                    <RadzenColumn Size="12" SizeMD="7" Style="padding: 0;">
+                        <RadzenLabel Text="@L["Email"]" Style="display:block; margin-bottom:6px; font-weight:600;" />
+                        <RadzenTextBox @bind-Value="@_model.Email" Style="width:100%;" Name="Email" />
+                        <RadzenRequiredValidator Component="Email" Text="@L["EmailRequired"]" Style="position: absolute" />
+                        <RadzenEmailValidator Component="Email" Text="@L["InvalidEmail"]" Style="position: absolute" />
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="5" Style="padding: 0;">
+                        <RadzenLabel Text="@L["Phone"]" Style="display:block; margin-bottom:6px; font-weight:600;" />
+                        <RadzenTextBox @bind-Value="@_model.Phone" Style="width:100%;" />
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <div style="width: 100%;">
+                    <RadzenLabel Text="@L["CompanyName"]" Style="display:block; margin-bottom:6px; font-weight:600;" />
+                    <RadzenTextBox @bind-Value="@_model.Company" Style="width:100%;" />
+                </div>
+
+                <div style="width: 100%;">
+                    <RadzenLabel Text="@L["YourMessage"]" Style="display:block; margin-bottom:6px; font-weight:600;" />
+                    <RadzenTextArea @bind-Value="@_model.Details" Style="width:100%; height: 90px;" Placeholder="@L["QuoteMessagePlaceholder"]" />
+                </div>
+            </RadzenStack>
+        </div>
+
+        <!-- FOOTER (FIXED) -->
+        <div style="padding: 1rem 25px; background: #f8fafc; border-top: 1px solid #e2e8f0; z-index: 10; display: flex; justify-content: flex-end; gap: 0.5rem;">
+            <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => Dialog.Close(false))" Style="min-width: 100px;" />
+            <RadzenButton ButtonType="ButtonType.Submit" Text="@L["SendQuoteRequest"]" ButtonStyle="ButtonStyle.Primary" IsBusy="_loading" Style="min-width: 150px;" />
+        </div>
+
+    </RadzenTemplateForm>
+</div>
+
+@code {
+    [Parameter] public string ProductImageUrl { get; set; } = "";
+    [Parameter] public string ProductName { get; set; } = "";
+    [Parameter] public int ProductId { get; set; }
+
+    private QuoteRequest _model = new();
+    private bool _loading;
+
+    protected override void OnInitialized()
+    {
+        _model.RequestType = L["ProductQuote"];
+        _model.Details = string.Format(L["QuoteDefaultMessage"], ProductName, ProductId) + "\n\n";
+    }
+
+    private async Task HandleSubmit()
+    {
+        _loading = true;
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            _model.CreatedAt = DateTime.UtcNow;
+            db.QuoteRequests.Add(_model);
+            await db.SaveChangesAsync();
+
+            Notification.Notify(NotificationSeverity.Success, L["Success"], L["QuoteSuccessMessage"]);
+            Dialog.Close(true);
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], L["QuoteErrorMessage"]);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

@@ -1,0 +1,62 @@
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject WishlistService Wishlist
+
+@*
+   Frues Home-3 header — Frues1'in gevşek aralıklı varyasyonu.
+   Logo sol, nav center (daha açık tracking), sağ ikonlar.
+*@
+
+<header class="frues3-header">
+    <div class="pub-container frues3-row">
+        <a href="/" class="frues3-logo">
+            @if (!string.IsNullOrEmpty(LogoUrl)) { <img src="@LogoUrl" alt="@(CompanyName ?? "GioWeb")" /> }
+            else { <span class="frues3-logo-text">@(CompanyName ?? "GioWeb")</span> }
+        </a>
+
+        <nav class="frues3-nav">
+            <a href="/" class="frues3-link @ActiveClass("/")">@L["Home"]</a>
+            <a href="/urunler" class="frues3-link @ActiveClass("/urunler")">@L["Products"]</a>
+            <a href="/koleksiyonlar" class="frues3-link @ActiveClass("/koleksiyonlar")">@L["Collections"]</a>
+            <a href="/projeler" class="frues3-link @ActiveClass("/projeler")">@L["Projects"]</a>
+            <a href="/blog" class="frues3-link @ActiveClass("/blog")">@L["Blog"]</a>
+            <a href="/iletisim" class="frues3-link @ActiveClass("/iletisim")">@L["Contact"]</a>
+        </nav>
+
+        <div class="frues3-icons">
+            <button class="frues3-icon-btn" @onclick="OnSearchToggle" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <a href="/urunler?fav=1" class="frues3-icon-btn" aria-label="Favorites">
+                <i class="fa-regular fa-heart"></i>
+                @if (Wishlist.Items.Any()) { <span class="frues3-badge">@Wishlist.Items.Count</span> }
+            </a>
+            <a href="/iletisim" class="frues3-icon-btn" aria-label="Account"><i class="fa-regular fa-user"></i></a>
+        </div>
+    </div>
+</header>
+
+<style>
+    .frues3-header { position: sticky; top: 0; z-index: 1001; background: #fff; border-bottom: 1px solid rgba(0,0,0,0.06); }
+    .frues3-row { display: flex; align-items: center; justify-content: space-between; height: 84px; gap: 36px; }
+    .frues3-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+    .frues3-logo img { height: 48px; }
+    .frues3-logo-text { font-size: 1.7rem; font-weight: 900; letter-spacing: -0.5px; color: var(--primary, #6b8e5a); font-family: var(--font); }
+    .frues3-nav { display: flex; gap: 40px; align-items: center; }
+    .frues3-link { font-size: 0.95rem; font-weight: 600; color: #1a1a1a; text-decoration: none; padding: 8px 0; position: relative; transition: color 0.2s; font-family: var(--font); }
+    .frues3-link:hover, .frues3-link.active { color: var(--primary, #6b8e5a); }
+    .frues3-link.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--primary, #6b8e5a); }
+    .frues3-icons { display: flex; gap: 12px; align-items: center; }
+    .frues3-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: #1a1a1a; font-size: 1.1rem; text-decoration: none; transition: background 0.18s; }
+    .frues3-icon-btn:hover { background: #f4f4ef; }
+    .frues3-badge { position: absolute; top: 4px; right: 4px; background: var(--primary, #6b8e5a); color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; justify-content: center; }
+
+    @@media (max-width: 1024px) { .frues3-header { display: none; } }
+</style>
+
+@code {
+    [Parameter] public string? LogoUrl { get; set; }
+    [Parameter] public string? CompanyName { get; set; }
+    [Parameter] public EventCallback OnSearchClicked { get; set; }
+    private string ActiveClass(string path) => Nav.Uri.EndsWith(path, StringComparison.OrdinalIgnoreCase) || (path == "/" && new Uri(Nav.Uri).AbsolutePath == "/") ? "active" : "";
+    private async Task OnSearchToggle() { if (OnSearchClicked.HasDelegate) await OnSearchClicked.InvokeAsync(); }
+}

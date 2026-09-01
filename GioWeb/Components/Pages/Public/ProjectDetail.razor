@@ -1,0 +1,134 @@
+@page "/projeler/{Slug}"
+@page "/projeler/{Id:int}"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject NavigationManager Nav
+@inject SiteSettingsService SS
+
+<PageTitle>@(L.GetLocalizedProperty(_project, "Title") ?? L["ProjectDetail"]) — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+
+@if (_project == null)
+{
+    <div style="padding:150px 0; text-align:center;">
+        <RadzenProgressBar Circular="true" Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <RadzenText Text="@L["LoadingProject"]" TextStyle="TextStyle.Body1" class="mt-4" />
+    </div>
+}
+else
+{
+    var heroImg = !string.IsNullOrEmpty(_project.ImageUrl) ? _project.ImageUrl : (_project.Images.Any() ? _project.Images.First().ImageUrl : "");
+
+    <!-- HERO HEADER WITH COVER IMAGE -->
+    <section style="position: relative; height: 500px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000;">
+        @if (!string.IsNullOrEmpty(heroImg))
+        {
+            <div style="position: absolute; inset: 0; background-image: url('@heroImg'); background-size: cover; background-position: center; opacity: 0.6; filter: blur(3px);"></div>
+            <div style="position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.8));"></div>
+        }
+        else
+        {
+            <div style="position: absolute; inset: 0; background: @(_headerBg);"></div>
+        }
+        
+        <div class="pub-container" style="position: relative; z-index: 2; text-align: center; color: white;">
+            <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@_project.ServiceType" Style="padding: 10px 25px; border-radius: 50px; margin-bottom: 25px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;" />
+            <RadzenText Text="@L.GetLocalizedProperty(_project, "Title")" 
+                        TextStyle="TextStyle.DisplayH2" Style="color: white !important; font-weight: 950; margin-bottom: 10px; text-transform: uppercase; letter-spacing: -1.5px; line-height: 1;" />
+            <RadzenText Text="@_project.ClientName" TextStyle="TextStyle.H5" Style="color: rgba(255,255,255,0.8); font-weight: 500;" />
+        </div>
+    </section>
+
+    <!-- PROJECT INFO -->
+    <section style="padding: 80px 0; background: #fff;">
+        <div class="pub-container">
+            <RadzenRow Gap="4rem">
+                <RadzenColumn Size="12" SizeMD="4">
+                    <div style="background:#f8fafc; padding:45px; border-radius:24px; border: 1.5px solid #f1f5f9; box-shadow: 0 10px 30px rgba(0,0,0,0.02); position: sticky; top: 120px;">
+                        <RadzenText Text="@_customDetailTitle" TextStyle="TextStyle.H6" Style="font-weight: 950; margin-bottom: 30px; color: var(--primary); letter-spacing: -0.5px;" />
+                        <RadzenStack Gap="2rem">
+                            <div>
+                                <RadzenText Text="@L["Client"]" TextStyle="TextStyle.Caption" Style="color: #94a3b8; letter-spacing: 2px; font-weight: 800;" />
+                                <RadzenText Text="@_project.ClientName" TextStyle="TextStyle.H6" Style="font-weight: 700; color: #1e293b;" />
+                            </div>
+                            <div>
+                                <RadzenText Text="@L["Sector"]" TextStyle="TextStyle.Caption" Style="color: #94a3b8; letter-spacing: 2px; font-weight: 800;" />
+                                <RadzenText Text="@(!string.IsNullOrEmpty(_project.Sector) ? _project.Sector : (_project.ProjectSector != null ? L.GetLocalizedProperty(_project.ProjectSector, "Name") : "-"))" TextStyle="TextStyle.H6" Style="font-weight: 700; color: #1e293b;" />
+                            </div>
+                            <div>
+                                <RadzenText Text="@L["Service"]" TextStyle="TextStyle.Caption" Style="color: #94a3b8; letter-spacing: 2px; font-weight: 800;" />
+                                <RadzenText Text="@_project.ServiceType" TextStyle="TextStyle.H6" Style="font-weight: 700; color: #1e293b;" />
+                            </div>
+                            <div>
+                                <RadzenText Text="@L["Year"]" TextStyle="TextStyle.Caption" Style="color: #94a3b8; letter-spacing: 2px; font-weight: 800;" />
+                                <RadzenText Text="@(_project.CreatedAt.Year.ToString())" TextStyle="TextStyle.H6" Style="font-weight: 700; color: #1e293b;" />
+                            </div>
+                        </RadzenStack>
+                        
+                        <RadzenButton Text="@L["GetQuote"]" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Large" Icon="send"
+                                      Style="width: 100%; margin-top: 40px; border-radius: 15px; font-weight: 800; box-shadow: 0 8px 20px rgba(196, 30, 30, 0.2);" Click="@(() => Nav.NavigateTo("/iletisim"))" />
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="8">
+                    <RadzenText Text="@L["DesignConcept"]" TextStyle="TextStyle.H4" Style="font-weight: 950; margin-bottom: 35px; color: #0f172a; letter-spacing: -1px; border-left: 5px solid var(--primary); padding-left: 20px;" />
+                    <div style="font-size: 1.25rem; line-height: 2; color: #475569; letter-spacing: 0.2px;">
+                        @((MarkupString)L.GetLocalizedProperty(_project, "Desc"))
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+        </div>
+    </section>
+
+    <!-- GALLERY -->
+    @if (_project.Images.Any())
+    {
+        <section style="padding: 100px 0; background: #f8fafc;">
+            <div class="pub-container" style="max-width: 1400px;">
+                <div style="text-align: center; margin-bottom: 60px;">
+                    <RadzenText Text="@L["Gallery"]" TextStyle="TextStyle.H3" Style="font-weight: 950; color: #0f172a; letter-spacing: -1px;" />
+                    <div style="width: 60px; height: 4px; background: var(--primary); margin: 20px auto;"></div>
+                </div>
+                <RadzenRow Gap="1.5rem">
+                    @foreach (var img in _project.Images)
+                    {
+                        <RadzenColumn Size="12" SizeMD="6" SizeLG="4">
+                            <div class="gallery-item" style="border-radius: 20px; overflow: hidden; height: 450px; cursor: pointer; border: 1.5px solid #fff; box-shadow: 0 15px 40px rgba(0,0,0,0.06);">
+                                <img src="@img.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s cubic-bezier(0.19, 1, 0.22, 1);" class="gallery-img" />
+                            </div>
+                        </RadzenColumn>
+                    }
+                </RadzenRow>
+            </div>
+        </section>
+    }
+}
+
+<style>
+    .gallery-item:hover .gallery-img { transform: scale(1.1); }
+</style>
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    [Parameter] public int? Id { get; set; }
+    private Project? _project;
+    private string _headerBg = "#fdf2e9";
+    private string _customDetailTitle = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        var custom = await SS.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _customDetailTitle = !string.IsNullOrEmpty(custom) ? custom : L["ProjectDetails"];
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var query = db.Projects.Include(p => p.Images).Include(p => p.ProjectSector).AsQueryable();
+        
+        if (Id.HasValue)
+            _project = await query.FirstOrDefaultAsync(p => p.Id == Id.Value);
+        else
+            _project = await query.FirstOrDefaultAsync(p => p.Slug == Slug);
+    }
+}

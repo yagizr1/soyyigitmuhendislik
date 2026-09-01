@@ -1,0 +1,6 @@
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{ Layout = "~/Views/_admin.cshtml"; ViewBag.Title = "Duyurular"; }
+<div class="page-header">
+    <h1>📢 Duyurular</h1>
+</div>
+<component type="typeof(GioNextB2C.Web.Components.AnnouncementGrid)" render-mode="Server" />

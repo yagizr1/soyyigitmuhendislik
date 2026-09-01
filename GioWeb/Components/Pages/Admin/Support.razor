@@ -1,0 +1,163 @@
+@page "/admin/support"
+@layout MainLayout
+@inject LiveSupportService LiveSupport
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@implements IDisposable
+
+<RadzenBreadCrumb class="mb-4">
+    <RadzenBreadCrumbItem Text="@L["LiveSupport"]" Icon="chat" />
+</RadzenBreadCrumb>
+
+<RadzenRow>
+    <!-- SESSIONS LIST -->
+    <RadzenColumn Size="12" SizeMD="4">
+        <RadzenCard Style="height: 700px; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            <div style="background:#f1f5f9; padding:20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                <RadzenText Text="@L["ActiveChats"]" TextStyle="TextStyle.Subtitle1" Style="font-weight:700; margin:0;" />
+                <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@_sessions.Count.ToString()" />
+            </div>
+            
+            <div style="flex:1; overflow-y:auto;">
+                 @if (!_sessions.Any())
+                 {
+                     <div style="padding:40px; text-align:center; color:#94a3b8;">
+                         <RadzenIcon Icon="forum" Style="font-size:3rem; opacity:0.3; margin-bottom:15px;" />
+                         <p>@L["NoActiveChats"]</p>
+                     </div>
+                 }
+                 @foreach (var s in _sessions.OrderByDescending(x => x.LastMessageTime))
+                 {
+                     <div class="session-item @(s.SessionId == _activeSession ? "active" : "")" 
+                          style="padding:15px 20px; border-bottom:1px solid #f1f5f9; cursor:pointer;" @onclick="@(() => SelectSession(s.SessionId))">
+                         <div style="display:flex; justify-content:space-between; align-items:center;">
+                             @L["Guest"] #@s.SessionId.Substring(0, 4)
+                             @s.LastMessageTime.ToShortTimeString()
+                         </div>
+                         <div style="font-size:0.8rem; color:#64748b; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                             @s.LastMessage
+                         </div>
+                         @if (s.UnreadCount > 0)
+                         {
+                             <div style="margin-top:5px; text-align:right;"><RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="@s.UnreadCount.ToString()" /></div>
+                         }
+                     </div>
+                 }
+            </div>
+        </RadzenCard>
+    </RadzenColumn>
+
+    <!-- CHAT AREA -->
+    <RadzenColumn Size="12" SizeMD="8">
+        <RadzenCard Style="height: 700px; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            @if (string.IsNullOrEmpty(_activeSession))
+            {
+                <div style="flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#94a3b8;">
+                    <RadzenIcon Icon="chat_bubble_outline" Style="font-size:5rem; opacity:0.2;" />
+                    <p class="mt-4">@L["SelectSessionToStart"]</p>
+                </div>
+            }
+            else
+            {
+                <div style="background:#f8fafc; padding:15px 25px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                    <RadzenText Text="@($"{L["Chat"]}: #{_activeSession.Substring(0, 8)}")" TextStyle="TextStyle.Subtitle1" Style="font-weight:800; margin:0;" />
+                    <RadzenButton Icon="history" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="@L["ClearHistory"]" />
+                </div>
+
+                <div id="admin-chat-messages" style="flex:1; padding:30px; overflow-y:auto; background:#fff; display:flex; flex-direction:column; gap:15px;">
+                     @foreach (var m in _messages)
+                     {
+                         <div style="display:flex; justify-content:@(m.IsFromAdmin ? "flex-end" : "flex-start");">
+                             <div style="max-width:70%; padding:12px 18px; border-radius:15px; font-size:0.95rem; line-height:1.5; 
+                                         background:@(m.IsFromAdmin ? "#82c91e" : "#f1f5f9"); 
+                                         color:@(m.IsFromAdmin ? "white" : "#9b673e");
+                                         border-bottom-@(m.IsFromAdmin ? "right" : "left")-radius:2px;">
+                                 @m.Message
+                                 <div style="font-size:0.65rem; text-align:right; opacity:0.7; margin-top:5px;">@m.CreatedAt.ToShortTimeString()</div>
+                             </div>
+                         </div>
+                     }
+                </div>
+
+                <div style="padding:20px; border-top:1px solid #eee; background:#f8fafc; display:flex; gap:10px;">
+                    <RadzenTextBox Placeholder="@L["TypeReplyPlaceholder"]" @bind-Value="_adminMsg" 
+                                   Style="flex:1; border-radius:12px; height:50px; border:1px solid #cbd5e1;" 
+                                   @onkeydown="@(async e => { if (e.Key == "Enter") await SendAdminMsg(); })" />
+                    <RadzenButton Icon="send" ButtonStyle="ButtonStyle.Success" Click="@SendAdminMsg" Style="width:60px; height:50px; border-radius:12px; background:#82c91e;" />
+                </div>
+            }
+        </RadzenCard>
+    </RadzenColumn>
+</RadzenRow>
+
+<style>
+    .session-item:hover { background: #f8fafc; }
+    .session-item.active { background: #eff6ff; border-left: 4px solid #82c91e; }
+</style>
+
+@code {
+    private List<SessionSummary> _sessions = new();
+    private string _activeSession = "";
+    private List<SupportMessage> _messages = new();
+    private string _adminMsg = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        LiveSupport.OnNewMessage += HandleNewMessage;
+        await LoadSessions();
+    }
+
+    private async Task LoadSessions()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var all = await db.SupportMessages.OrderByDescending(x => x.CreatedAt).ToListAsync();
+        
+        _sessions = all.GroupBy(x => x.SessionId).Select(g => new SessionSummary {
+            SessionId = g.Key,
+            LastMessage = g.First().Message,
+            LastMessageTime = g.First().CreatedAt,
+            UnreadCount = g.Count(x => !x.IsFromAdmin && !x.IsRead)
+        }).ToList();
+    }
+
+    private async Task SelectSession(string sessionId)
+    {
+        _activeSession = sessionId;
+        _messages = await LiveSupport.GetChatHistoryAsync(sessionId);
+        await LiveSupport.MarkAsReadAsync(sessionId);
+        await LoadSessions();
+    }
+
+    private async Task SendAdminMsg()
+    {
+        if (string.IsNullOrEmpty(_activeSession) || string.IsNullOrWhiteSpace(_adminMsg)) return;
+        var msg = _adminMsg; _adminMsg = "";
+        await LiveSupport.SendMessageAsync(_activeSession, msg, true, L["SupportRepresentative"]);
+    }
+
+    private async void HandleNewMessage(string sessionId, SupportMessage msg)
+    {
+        await InvokeAsync(async () => {
+            if (sessionId == _activeSession) {
+                _messages.Add(msg);
+                if (!msg.IsFromAdmin) await LiveSupport.MarkAsReadAsync(sessionId);
+            }
+            await LoadSessions();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+        LiveSupport.OnNewMessage -= HandleNewMessage;
+    }
+
+    public class SessionSummary {
+        public string SessionId { get; set; } = "";
+        public string LastMessage { get; set; } = "";
+        public DateTime LastMessageTime { get; set; }
+        public int UnreadCount { get; set; }
+    }
+}

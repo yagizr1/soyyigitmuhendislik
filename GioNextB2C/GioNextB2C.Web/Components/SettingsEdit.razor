@@ -1,0 +1,247 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.JSInterop
+@using System.IO
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IWebHostEnvironment Env
+@inject IJSRuntime JS
+
+<style>
+    .settings-container { padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+    .settings-header { background: #f8f9fa; padding: 20px; border-bottom: 1px solid #eee; border-radius: 8px 8px 0 0; margin-bottom: 24px; }
+    .settings-header h4 { margin: 0; color: #1a1a1a; font-weight: 700; }
+</style>
+
+<RadzenNotification />
+<div class="settings-container">
+    <div class="settings-header">
+        <h4 style="display:flex;align-items:center;gap:8px;"><span class="material-icons" style="color:#c0392b;">settings</span> Site Ayarları</h4>
+    </div>
+
+    <RadzenTemplateForm TItem="Settings" Data="@Settings" Submit="@OnSubmit">
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-4 d-flex flex-column align-items-start">
+                <RadzenLabel Text="Logo (200px x 68px)" />
+                <div style="width:100%; max-width:200px; min-height:68px; background:#f8f9fa; border:1px solid #e9ecef; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                    @if (!string.IsNullOrEmpty(PreviewImageDataUrl) || !string.IsNullOrEmpty(Settings.Logo))
+                    {
+                        var imgSrc = !string.IsNullOrEmpty(PreviewImageDataUrl) ? PreviewImageDataUrl : (Settings.Logo?.StartsWith("/") == true ? Settings.Logo : "/" + (Settings.Logo ?? "").TrimStart('/'));
+                        <img src="@imgSrc" alt="Logo" style="max-width:200px; max-height:68px; object-fit:contain;" />
+                    }
+                    else
+                    {
+                        <div style="padding:12px; text-align:center; color:#6c757d; font-size:0.85rem;">Logo yok</div>
+                    }
+                </div>
+                <button type="button" @onclick="OpenFileDialog" style="margin-top:10px;width:100%;max-width:200px;padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#c0392b;color:#fff;"><span class="material-icons" style="font-size:18px;">upload</span> Dosya Seç</button>
+                <InputFile id="settingsFileInput" OnChange="OnFileSelected" accept="image/*" style="display:none" />
+            </div>
+            <div class="col-md-8">
+                <div class="row" style="margin-bottom:16px;">
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Firma Adı" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.CompanyName" Name="CompanyName" Placeholder="Firma Adı" />
+                    </div>
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Site Başlık" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.Title" Name="Title" Placeholder="Site Başlık" />
+                    </div>
+                </div>
+                <div class="row" style="margin-bottom:16px;">
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Site Adresi" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.SiteAddress" Name="SiteAddress" Placeholder="https://" />
+                    </div>
+                    <div class="col-md-6">
+                        <RadzenLabel Text="E-posta" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.Email" Name="Email" Placeholder="E-posta" />
+                    </div>
+                </div>
+                <div class="row" style="margin-bottom:16px;">
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Telefon" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.Phone" Name="Phone" Placeholder="Telefon" />
+                    </div>
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Telefon 2" />
+                        <RadzenTextBox Style="width:100%" @bind-Value="Settings.Mobile" Name="Mobile" Placeholder="Telefon 2" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="Site Açıklama" />
+                <RadzenTextArea Style="width:100%; height:80px;" @bind-Value="Settings.Description" Name="Description" Placeholder="Açıklama" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="Adres" />
+                <RadzenTextArea Style="width:100%; height:80px;" @bind-Value="Settings.Address" Name="Address" Placeholder="Adres" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="Alışveriş Alt Limiti" />
+                <RadzenNumeric TValue="decimal?" Style="width:100%" @bind-Value="AALimitVal" Name="AALimit" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="Ücretsiz Kargo" />
+                <RadzenNumeric TValue="decimal" Style="width:100%" @bind-Value="Settings.UcretsizKargo" Name="UcretsizKargo" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="Sayfa Başına Gösterilecek Ürün Sayısı" />
+                <RadzenNumeric TValue="int" Style="width:100%" @bind-Value="Settings.SayfadaGoster" Name="SayfadaGoster" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="Anasayfada Gösterilecek Kategori Sayısı" />
+                <RadzenNumeric TValue="int" Style="width:100%" @bind-Value="Settings.AnsayfaKatLimit" Name="AnsayfaKatLimit" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="Menüde Gösterilecek Kategori Sayısı" />
+                <RadzenNumeric TValue="int" Style="width:100%" @bind-Value="Settings.MenuLimit" Name="MenuLimit" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="Çalışma Saatleri" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.WorkTime" Name="WorkTime" Placeholder="09:00 - 18:00" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-4">
+                <RadzenLabel Text="Facebook Adresi" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.Facebook" Name="Facebook" Placeholder="Facebook URL" />
+            </div>
+            <div class="col-md-4">
+                <RadzenLabel Text="Twitter Adresi" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.Twitter" Name="Twitter" Placeholder="Twitter URL" />
+            </div>
+            <div class="col-md-4">
+                <RadzenLabel Text="Instagram Adresi" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.Instagram" Name="Instagram" Placeholder="Instagram" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-4 d-flex flex-column align-items-center">
+                <RadzenLabel Text="Kart İle Ödeme" />
+                <RadzenCheckBox @bind-Value="Settings.KartIleOdeme" Name="KartIleOdeme" />
+            </div>
+            <div class="col-md-4 d-flex flex-column align-items-center">
+                <RadzenLabel Text="Havale İle Ödeme" />
+                <RadzenCheckBox @bind-Value="Settings.HavaleIleOdeme" Name="HavaleIleOdeme" />
+            </div>
+            <div class="col-md-4 d-flex flex-column align-items-center">
+                <RadzenLabel Text="Kapıda Ödeme" />
+                <RadzenCheckBox @bind-Value="Settings.KapidaOdeme" Name="KapidaOdeme" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="Google Analytics Kodu" />
+                <RadzenTextArea Style="width:100%; height:60px;" @bind-Value="Settings.GgUID" Name="GgUID" Placeholder="GgUID" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="Harita Kodu" />
+                <RadzenTextArea Style="width:100%; height:60px;" @bind-Value="Settings.Map" Name="Map" Placeholder="Map embed" />
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:16px;">
+            <div class="col-md-6">
+                <RadzenLabel Text="İyzico ApiKey" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.ApiKey" Name="ApiKey" Placeholder="ApiKey" />
+            </div>
+            <div class="col-md-6">
+                <RadzenLabel Text="İyzico SecretKey" />
+                <RadzenTextBox Style="width:100%" @bind-Value="Settings.SecretKey" Name="SecretKey" Placeholder="SecretKey" />
+            </div>
+        </div>
+
+        <div class="row dialog-footer-sticky" style="margin-top:24px;">
+            <div class="col-md-12 text-right">
+                <button type="submit" style="padding:9px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;background:#c0392b;color:#fff;"><span class="material-icons" style="font-size:18px;">save</span> Güncelle</button>
+            </div>
+        </div>
+    </RadzenTemplateForm>
+</div>
+
+@code {
+    Settings Settings { get; set; } = new();
+    IBrowserFile UploadedFile;
+    string PreviewImageDataUrl;
+
+    decimal? AALimitVal
+    {
+        get => decimal.TryParse(Settings?.AALimit, out var v) ? v : (decimal?)null;
+        set => Settings.AALimit = value?.ToString() ?? "0";
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadSettings();
+    }
+
+    void LoadSettings()
+    {
+        var s = Db.Settings.FirstOrDefault(x => x.SettingID == 1) ?? Db.Settings.FirstOrDefault();
+        if (s != null)
+            Settings = s;
+    }
+
+    async Task OpenFileDialog()
+    {
+        await JS.InvokeVoidAsync("openFileInput", "settingsFileInput");
+    }
+
+    async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) { UploadedFile = null; PreviewImageDataUrl = null; return; }
+        UploadedFile = file;
+        try
+        {
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(10 * 1024 * 1024).CopyToAsync(ms);
+            PreviewImageDataUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        }
+        catch { PreviewImageDataUrl = null; }
+    }
+
+    async Task OnSubmit(Settings model)
+    {
+        try
+        {
+            if (UploadedFile != null)
+            {
+                var uploadRoot = Path.Combine(Env.WebRootPath ?? "", "Content", "images", "logo");
+                if (!Directory.Exists(uploadRoot)) Directory.CreateDirectory(uploadRoot);
+                var ext = Path.GetExtension(UploadedFile.Name);
+                if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
+                var fileName = $"{Guid.NewGuid():N}{ext}";
+                var fullPath = Path.Combine(uploadRoot, fileName);
+                await using (var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    await UploadedFile.OpenReadStream(10 * 1024 * 1024).CopyToAsync(fs);
+                model.Logo = $"/Content/images/logo/{fileName}";
+            }
+
+            await Db.SaveChangesAsync();
+            LoadSettings();
+            NotificationService.Notify(NotificationSeverity.Success, "İşlem Başarılı", "Site ayarları güncellendi.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Güncelleme sırasında hata: " + ex.Message);
+        }
+    }
+}

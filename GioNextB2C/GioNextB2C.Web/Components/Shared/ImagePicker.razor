@@ -1,0 +1,165 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IDisposable
+
+@*
+    Resim seçici — Cropper.js + Pano + Upload
+    Kullanım:
+        <ImagePicker @bind-Value="editing.ImagePath" Folder="sliders" Aspect="16:9" />
+*@
+
+<style>
+    .ng-img-picker .ipk-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 14px;
+        font-size: .82rem;
+        font-weight: 700;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        transition: all .15s;
+        color: #fff;
+        box-shadow: 0 3px 8px rgba(0,0,0,.12);
+    }
+    .ng-img-picker .ipk-btn .material-icons { font-size: 16px; }
+    .ng-img-picker .ipk-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+    .ng-img-picker .ipk-select { background: linear-gradient(135deg, #4facfe, #2563eb); }
+    .ng-img-picker .ipk-paste { background: linear-gradient(135deg, #a18cd1, #7c3aed); }
+    .ng-img-picker .ipk-clear { background: linear-gradient(135deg, #ef4444, #b91c1c); padding: 9px 11px; }
+    .ng-img-picker .ipk-url {
+        padding: 9px 12px;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: .85rem;
+        font-family: Menlo, monospace;
+        color: #475569;
+        width: 100%;
+        box-sizing: border-box;
+        transition: all .15s;
+    }
+    .ng-img-picker .ipk-url:focus { outline: none; border-color: #4facfe; box-shadow: 0 0 0 3px rgba(79,172,254,.15); }
+</style>
+
+<div class="ng-img-picker" style="display:flex;gap:14px;align-items:flex-start;">
+    <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="ipk-btn ipk-select" @onclick="OpenPicker">
+                <span class="material-icons">add_photo_alternate</span> Görsel Seç
+            </button>
+            <button type="button" class="ipk-btn ipk-paste" @onclick="PasteFromClipboard" title="Panodaki görseli yapıştır (Cmd/Ctrl+V)">
+                <span class="material-icons">content_paste</span> Panodan Yapıştır
+            </button>
+            @if (!string.IsNullOrEmpty(Value))
+            {
+                <button type="button" class="ipk-btn ipk-clear" @onclick="@(() => showConfirm = true)" title="Temizle (onay ister)">
+                    <span class="material-icons">delete</span>
+                </button>
+            }
+        </div>
+        <input type="text" class="ipk-url" value="@Value" @oninput="OnUrlChange" placeholder="@Placeholder" />
+    </div>
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <img src="@Value" alt="preview" style="width:130px;height:130px;object-fit:contain;padding:8px;border-radius:12px;border:2px solid #e2e8f0;background:#fff;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.06);" />
+    }
+    else
+    {
+        <div style="width:130px;height:130px;border-radius:12px;border:2px dashed #cbd5e1;background:linear-gradient(135deg,#f8fafc,#e2e8f0);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#94a3b8;">
+            <span class="material-icons" style="font-size:2.4rem;">image</span>
+        </div>
+    }
+</div>
+
+@if (showConfirm)
+{
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;" @onclick="CancelClear">
+        <div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);" @onclick:stopPropagation="true">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#fef3c7,#fde68a);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <span class="material-icons" style="color:#d97706;font-size:1.8rem;">warning</span>
+                </div>
+                <div style="flex:1;">
+                    <h4 style="margin:0;font-size:1.05rem;color:#1a1d24;">Görseli kaldırmak istediğine emin misin?</h4>
+                </div>
+            </div>
+            <div style="background:#fef3c7;border-left:4px solid #f59e0b;padding:12px 14px;border-radius:8px;font-size:.86rem;color:#92400e;margin-bottom:18px;line-height:1.5;">
+                <strong>Not:</strong> Değişiklik sadece bu formda görüntülenir — gerçek olarak kaydedilmesi için sayfanın altındaki <strong>KAYDET</strong> butonuna basmanız gerekir.
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" @onclick="CancelClear" style="padding:9px 18px;border-radius:8px;border:1.5px solid #e2e8f0;background:#fff;color:#475569;font-weight:700;cursor:pointer;font-size:.88rem;">İptal</button>
+                <button type="button" @onclick="ConfirmClear" style="padding:9px 18px;border-radius:8px;border:none;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:700;cursor:pointer;font-size:.88rem;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 10px rgba(239,68,68,.3);">
+                    <span class="material-icons" style="font-size:16px;">delete</span> Evet, Kaldır
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Folder { get; set; } = "general";
+    [Parameter] public string Aspect { get; set; } = ""; // "1:1", "16:9", "4:3", "9:16", "" (free)
+    [Parameter] public string Placeholder { get; set; } = "/uploads/... veya görsel URL'i";
+
+    private DotNetObjectReference<ImagePicker> _ref;
+
+    protected override void OnInitialized()
+    {
+        _ref = DotNetObjectReference.Create(this);
+    }
+
+    private async Task OpenPicker()
+    {
+        await JS.InvokeVoidAsync("adminImagePicker.openForBlazor", _id, Folder ?? "general", Aspect ?? "");
+    }
+
+    private async Task PasteFromClipboard()
+    {
+        await JS.InvokeVoidAsync("adminImagePicker.pasteForBlazor", _id, Folder ?? "general", Aspect ?? "");
+    }
+
+    private static System.Collections.Concurrent.ConcurrentDictionary<string, ImagePicker> _instances = new();
+    private string _id = Guid.NewGuid().ToString("N");
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _instances[_id] = this;
+    }
+
+    [JSInvokable]
+    public static async Task ImagePickerResult(string id, string url)
+    {
+        if (_instances.TryGetValue(id, out var inst))
+        {
+            inst.Value = url;
+            await inst.ValueChanged.InvokeAsync(url);
+            inst.StateHasChanged();
+        }
+    }
+
+    private async Task OnUrlChange(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString();
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private bool showConfirm = false;
+
+    private async Task ConfirmClear()
+    {
+        showConfirm = false;
+        Value = "";
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private void CancelClear() => showConfirm = false;
+
+    public void Dispose()
+    {
+        _instances.TryRemove(_id, out _);
+        _ref?.Dispose();
+    }
+}

@@ -1,0 +1,490 @@
+@page "/urunler"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@inject NavigationManager Nav
+@inject WishlistService Wishlist
+@inject TooltipService TooltipService
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>@L["Products"] — Proffice</PageTitle>
+
+<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 15px 0; color: var(--primary) !important;">
+    <div class="pub-container" style="text-align: center;">
+        <RadzenText Text="@(Fav == 1 ? L["MyFavoriteProducts"] : (!string.IsNullOrEmpty(_collectionName) ? _collectionName : L["OurProductCatalog"]))" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 950; margin-bottom: 2px; margin-top: 0; letter-spacing: -1px; font-size:1.8rem;" />
+        <RadzenText Text="@(Fav == 1 ? L["FavoritesSubtitle"] : (!string.IsNullOrEmpty(_collectionName) ? L["CollectionSubtitle"] : L["ProductsSubtitle"]))" TextStyle="TextStyle.Subtitle2" Style="color: #64748b; margin-bottom: 0;" />
+    </div>
+</section>
+
+<section class="pub-section" style="padding: 60px 0; min-height: 80vh; background: #fff;">
+    <div class="pub-container">
+        <RadzenRow Gap="2.5rem">
+            <!-- SIDEBAR FILTERS -->
+            <RadzenColumn Size="12" SizeMD="3">
+                <div class="filter-sidebar">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px;">
+                        <h3 style="color:var(--primary); font-weight:900; margin:0; font-size:1.4rem; letter-spacing:-0.5px;">@L["Filter"]</h3>
+                        @if (Fav == 1 || _selectedCategoryIds.Any() || _selectedBrandIds.Any() || !string.IsNullOrEmpty(_q))
+                        {
+                            <RadzenButton Text="@L["Reset"]" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@ResetFilters" Style="color:#94a3b8; font-weight:700;" />
+                        }
+                    </div>
+                    
+                    <!-- KATEGORİLER -->
+                    <div class="filter-group">
+                        <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" @onclick="@(() => _catOpen = !_catOpen)">
+                            <span style="font-weight:700; color:#0f172a; font-size:0.95rem;">@L["Categories"]</span>
+                            <RadzenIcon Icon="@(_catOpen ? "expand_more" : "expand_less")" Style="font-size:1.2rem; color:#cbd5e1;" />
+                        </div>
+                        @if (_catOpen)
+                        {
+                            <div style="margin-top:12px; width: 100%;">
+                                <div style="position:relative; margin-bottom:15px;">
+                                    <input type="text" placeholder="@L["SearchEllipsis"]" value="@_catSearch"
+                                           @oninput="@(e => _catSearch = e.Value?.ToString() ?? "")"
+                                           class="filter-search-input"
+                                           style="width:100%; height:42px; border-radius:10px; font-size:0.9rem; padding-left:12px; padding-right:36px; box-sizing:border-box;" />
+                                    @if (!string.IsNullOrEmpty(_catSearch))
+                                    {
+                                        <RadzenIcon Icon="close" Style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _catSearch = "")" />
+                                    }
+                                </div>
+                                <div style="max-height:350px; overflow-y:auto; overflow-x:hidden; padding-right:8px;" class="custom-scroll">
+                                    @foreach (var c in _categories)
+                                    {
+                                        var parentName = L.GetLocalizedProperty(c, "Name");
+                                        var parentMatches = string.IsNullOrEmpty(_catSearch) || parentName.Contains(_catSearch, StringComparison.OrdinalIgnoreCase);
+                                        var allChildren = (c.Children ?? new List<Category>()).OrderBy(ch => ch.SortOrder).ToList();
+                                        var anyChildSelected = allChildren.Any(ch => _selectedCategoryIds.Contains(ch.Id));
+                                        var showChildren = _selectedCategoryIds.Contains(c.Id) || anyChildSelected;
+                                        var visibleChildren = showChildren
+                                            ? allChildren.Where(ch => string.IsNullOrEmpty(_catSearch) || L.GetLocalizedProperty(ch, "Name").Contains(_catSearch, StringComparison.OrdinalIgnoreCase)).ToList()
+                                            : new List<Category>();
+                                        if (!parentMatches && !visibleChildren.Any()) { continue; }
+
+                                        var parentVisualChecked = _selectedCategoryIds.Contains(c.Id) || anyChildSelected;
+                                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;" class="filter-item-row">
+                                            <RadzenCheckBox TValue="bool" Value="@parentVisualChecked" Change="@(v => OnFilterParent(c, v))" Name="@($"cat_{c.Id}")" />
+                                            <label for="@($"cat_{c.Id}")" style="font-size:0.88rem; color:#0f172a; font-weight:800; text-transform:uppercase; cursor:pointer; flex: 1; letter-spacing:0.3px;">@parentName</label>
+                                        </div>
+                                        @foreach (var sub in visibleChildren)
+                                        {
+                                            <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; padding-left:22px; border-left: 2px solid #f1f5f9; margin-left: 6px;" class="filter-item-row">
+                                                <RadzenCheckBox TValue="bool" Value="@(_selectedCategoryIds.Contains(sub.Id))" Change="@(v => OnFilterCat(sub.Id, v))" Name="@($"cat_{sub.Id}")" />
+                                                <label for="@($"cat_{sub.Id}")" style="font-size:0.8rem; color:#64748b; font-weight:600; cursor:pointer; flex: 1;">↳ @L.GetLocalizedProperty(sub, "Name")</label>
+                                            </div>
+                                        }
+                                        <div style="height:8px;"></div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- MARKALAR -->
+                    @if (!_hideBrand)
+                    {
+                    <div class="filter-group" style="margin-top:35px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" @onclick="@(() => _brandOpen = !_brandOpen)">
+                            <span style="font-weight:700; color:#0f172a; font-size:0.95rem;">@L["Brands"]</span>
+                            <RadzenIcon Icon="@(_brandOpen ? "expand_more" : "expand_less")" Style="font-size:1.2rem; color:#cbd5e1;" />
+                        </div>
+                        @if (_brandOpen)
+                        {
+                             <div style="margin-top:12px; width: 100%;">
+                                <div style="position:relative; margin-bottom:15px;">
+                                    <input type="text" placeholder="@L["SearchEllipsis"]" value="@_brandSearch"
+                                           @oninput="@(e => _brandSearch = e.Value?.ToString() ?? "")"
+                                           class="filter-search-input"
+                                           style="width:100%; height:42px; border-radius:10px; font-size:0.9rem; padding-left:12px; padding-right:36px; box-sizing:border-box;" />
+                                    @if (!string.IsNullOrEmpty(_brandSearch))
+                                    {
+                                        <RadzenIcon Icon="close" Style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _brandSearch = "")" />
+                                    }
+                                </div>
+                                <div style="max-height:250px; overflow-y:auto; overflow-x:hidden; padding-right:8px;" class="custom-scroll">
+                                    @foreach (var b in _brands.Where(x => string.IsNullOrEmpty(_brandSearch) || x.Name.Contains(_brandSearch, StringComparison.OrdinalIgnoreCase)))
+                                    {
+                                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;" class="filter-item-row">
+                                            <RadzenCheckBox TValue="bool" Value="@(_selectedBrandIds.Contains(b.Id))" Change="@(v => OnFilterBrand(b.Id, v))" Name="@($"brand_{b.Id}")" />
+                                            <label for="@($"brand_{b.Id}")" style="font-size:0.85rem; color:#475569; font-weight:600; text-transform:uppercase; cursor:pointer; flex:1;">@b.Name</label>
+                                        </div>
+                                    }
+                                </div>
+                             </div>
+                        }
+                    </div>
+                    }
+                </div>
+            </RadzenColumn>
+
+            <!-- PRODUCT DISPLAY -->
+            <RadzenColumn Size="12" SizeMD="9">
+                <div class="product-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; border-bottom:1.5px solid #f1f5f9; padding-bottom:15px; gap:20px; flex-wrap:wrap;">
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <!-- VIEW MODES -->
+                        <RadzenButton Icon="grid_on" ButtonStyle="ButtonStyle.Light" title="4 Kolon" 
+                                      Style="@($"width:38px; height:38px; border-radius:8px; {(_columns == 4 ? "background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);" : "")}")" 
+                                      Click="@(() => { _viewMode = "grid"; _columns = 4; })" />
+                        
+                        <RadzenButton Icon="grid_view" ButtonStyle="ButtonStyle.Light" title="3 Kolon"
+                                      Style="@($"width:38px; height:38px; border-radius:8px; {(_columns == 3 ? "background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);" : "")}")" 
+                                      Click="@(() => { _viewMode = "grid"; _columns = 3; })" />
+                        
+                        <RadzenButton Icon="view_module" ButtonStyle="ButtonStyle.Light" title="2 Kolon"
+                                      Style="@($"width:38px; height:38px; border-radius:8px; {(_columns == 2 ? "background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);" : "")}")" 
+                                      Click="@(() => { _viewMode = "grid"; _columns = 2; })" />
+                        
+                        <RadzenButton Icon="view_headline" ButtonStyle="ButtonStyle.Light" title="@L["ListView"]"
+                                      Style="@($"width:38px; height:38px; border-radius:8px; {(_viewMode == "list" ? "background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);" : "")}")" 
+                                      Click="@(() => { _viewMode = "list"; _columns = 1; })" />
+
+                        <span style="margin-left:15px; font-size:0.9rem; color:#94a3b8; font-weight:700;">@_products.Count @L["UnitProduct"]</span>
+                    </div>
+
+                    <!-- SEARCH BAR -->
+                    <div style="flex:1; min-width:250px; position:relative;">
+                        <RadzenTextBox Placeholder="@L["PlaceholderSearch"]" @oninput="@OnSearchInput" @bind-Value="@_q"
+                                      Style="width:100%; height:42px; border-radius:12px; border:1.5px solid #f1f5f9; padding-left:40px; font-size:0.9rem;" />
+                        <RadzenIcon Icon="search" Style="position:absolute; left:12px; top:11px; color:#cbd5e1;" />
+                    </div>
+                </div>
+
+                @if (!_products.Any())
+                {
+                    <div style="text-align:center; padding:100px 0; color:#cbd5e1;">
+                        <RadzenIcon Icon="inventory_2" Style="font-size:6rem; opacity:0.1; color:var(--primary);" />
+                        <h2 style="font-weight:900; color:#1e293b;">@(Fav == 1 ? L["NoFavorites"] : L["NoResults"])</h2>
+                        @if (Fav == 1)
+                        {
+                            <RadzenButton Text="@L["BackToProducts"]" ButtonStyle="ButtonStyle.Primary" class="mt-4" Click="@ResetFilters" />
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div id="urun-listesi"></div>
+                    <RadzenRow Gap="1.5rem">
+                        @foreach (var p in _pagedProducts)
+                        {
+                            var colSize = _viewMode == "list" ? 12 : (12 / _columns);
+                            <RadzenColumn Size="12" SizeSM="@(colSize < 6 ? 6 : 12)" SizeMD="@colSize">
+                                <div class="product-modern-card @(_viewMode == "list" ? "card-list-layout" : "")">
+                                    <div class="card-fav-overlay @(Wishlist.IsLiked(p.Id) ? "is-liked" : "")">
+                                        <RadzenButton Icon="@(Wishlist.IsLiked(p.Id) ? "favorite" : "favorite_border")" 
+                                                      ButtonStyle="ButtonStyle.Light" 
+                                                      Click="@(() => ToggleFav(p.Id))" 
+                                                      @onclick:stopPropagation="true"
+                                                      title="@(Wishlist.IsLiked(p.Id) ? L["RemoveFavorite"] : L["AddFavorite"])"
+                                                      Style="@($"border-radius:50%; width:40px; height:40px; background:white; color:{(Wishlist.IsLiked(p.Id) ? "var(--primary)" : "#cbd5e1")}; box-shadow:0 8px 15px rgba(0,0,0,1,0.1); border:none;")" />
+                                    </div>
+
+                                    <div class="card-image-box" @onclick="@(() => Nav.NavigateTo($"/urunler/{p.Slug}"))" style="@(_viewMode == "list" ? "width:200px; height:auto; min-height:180px;" : "")">
+                                        <img src="@(p.ImageUrl ?? (p.Images.Any() ? p.Images.OrderBy(x => x.SortOrder).First().ImageUrl : "/images/placeholder.png"))" 
+                                             alt="@L.GetLocalizedProperty(p, "Name")" loading="lazy" referrerpolicy="no-referrer" />
+                                    </div>
+                                    
+                                    <div class="card-body-box" @onclick="@(() => Nav.NavigateTo($"/urunler/{p.Slug}"))">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                            <span class="card-type-label">@L.GetLocalizedProperty(p.Category, "Name")</span>
+                                            <span class="card-serial-label">#@p.Id.ToString("0000")</span>
+                                        </div>
+                                        <h4 class="card-item-title" style="@(_viewMode == "list" ? "font-size:1.4rem;" : "font-size:1.1rem;")">@L.GetLocalizedProperty(p, "Name")</h4>
+                                        
+                                        <div class="card-footer-flex" style="@(_viewMode == "list" ? "opacity: 1 !important; visibility: visible !important; transform: none !important;" : "")">
+                                            <a href="https://wa.me/905000000000?text=@(string.Format(L["WA_Inquiry"], L.GetLocalizedProperty(p, "Name")))" 
+                                               target="_blank" @onclick:stopPropagation="true" class="p-action-glow wa-btn-glow"
+                                               title="WhatsApp">
+                                                <RadzenIcon Icon="chat" Style="font-size:1.5rem;" />
+                                            </a>
+
+                                            <RadzenButton Icon="visibility" ButtonStyle="ButtonStyle.Primary" 
+                                                          Click="@(() => Nav.NavigateTo($"/urunler/{p.Slug}"))"
+                                                          @onclick:stopPropagation="true"
+                                                          title="@L["ProductDetails"]"
+                                                          class="p-action-glow detail-btn-glow" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </RadzenColumn>
+                        }
+                    </RadzenRow>
+
+                    @if (_products.Count > _pageSize)
+                    {
+                        <div style="margin-top:36px; display:flex; justify-content:center;">
+                            <RadzenPager Count="@_products.Count" PageSize="@_pageSize"
+                                         PageNumbersCount="5" PageIndex="@_currentPage"
+                                         PageChanged="@OnPageChanged" />
+                        </div>
+                        <div style="margin-top:8px; text-align:center; font-size:0.8rem; color:#94a3b8;">
+                            @((_currentPage * _pageSize) + 1) – @(Math.Min((_currentPage + 1) * _pageSize, _products.Count)) / @_products.Count
+                        </div>
+                    }
+                }
+            </RadzenColumn>
+        </RadzenRow>
+    </div>
+</section>
+
+<style>
+    .filter-sidebar { background: #fff; position: sticky; top: 120px; }
+    .filter-group { border-bottom: 1.5px solid #f8fafc; padding-bottom:20px; margin-bottom:20px; }
+    .filter-group:last-child { border-bottom: none; }
+    .filter-item-row:hover label { color: var(--primary) !important; }
+    .filter-search-input { border: 1.5px solid #f1f5f9; outline: none; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
+    .filter-search-input:hover { border-color: color-mix(in srgb, var(--primary) 30%, #f1f5f9); }
+    .filter-search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(196, 30, 30, 0.12); }
+    .product-modern-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 2px solid transparent; border-radius: 20px; overflow: hidden; transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1); height: 100%; cursor: pointer; box-shadow: 0 8px 25px rgba(0,0,0,0.03); }
+    .product-modern-card:hover { border-color: var(--primary) !important; box-shadow: 0 20px 50px rgba(196, 30, 30, 0.1) !important; transform: translateY(-8px); }
+    .card-fav-overlay { position: absolute; top: 15px; right: 15px; z-index: 100; opacity: 0; transform: translateY(-5px) scale(0.8); transition: 0.3s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-fav-overlay, .card-fav-overlay.is-liked { opacity: 1; transform: translateY(0) scale(1); }
+    .card-image-box { position: relative; height: 180px; padding: 15px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .card-image-box img { max-width: 100%; max-height: 100%; object-fit: contain; transition: 0.8s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-image-box img { transform: scale(1.1); }
+    .card-body-box { padding: 15px 20px; border-top: 1.5px solid #f8fafc; flex: 1; display: flex; flex-direction: column; }
+    .card-type-label { font-size: 0.7rem; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1.5px; }
+    .card-serial-label { font-size: 0.7rem; color: #94a3b8; font-weight: 800; background: #f8fafc; padding: 4px 10px; border-radius: 8px; border: 1.5px solid #f1f5f9; }
+    .card-item-title { margin: 10px 0 20px; font-weight: 950; color: #0f172a; line-height: 1.3; transition: 0.3s; flex: 1; letter-spacing: -0.3px; }
+    .product-modern-card:hover .card-item-title { color: var(--primary); }
+    .card-footer-flex { display: flex; justify-content: space-between; align-items: center; margin-top: auto; opacity: 0; visibility: hidden; transform: translateY(15px); transition: 0.4s cubic-bezier(0.19, 1, 0.22, 1); }
+    .product-modern-card:hover .card-footer-flex { opacity: 1 !important; visibility: visible !important; transform: translateY(0) !important; }
+    .p-action-glow { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; transition: 0.3s; cursor: pointer; text-decoration: none; border: none; }
+    .detail-btn-glow { background: var(--primary); color: white !important; box-shadow: 0 8px 15px rgba(196, 30, 30, 0.2); }
+    .wa-btn-glow { background: #25D366; color: white !important; box-shadow: 0 8px 15px rgba(37, 211, 102, 0.2); }
+    .p-action-glow:hover { transform: scale(1.1) rotate(5deg); filter: brightness(1.1); }
+    
+    /* LIST VIEW LAYOUT */
+    .card-list-layout { flex-direction: row !important; height: auto !important; }
+    .card-list-layout .card-body-box { border-top: none; border-left: 1.5px solid #f8fafc; }
+
+    .custom-scroll::-webkit-scrollbar { width: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f8fafc; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 20px; border: 3px solid #f8fafc; }
+
+    /* ---- MOBİL UYUMLULUK ---- */
+    @@media (max-width: 991px) {
+        /* Sidebar sticky'i kaldır — mobilde sayfa altında scroll'lansın */
+        .filter-sidebar { position: static !important; top: auto !important; margin-bottom: 24px; padding: 16px 12px; border: 1px solid #f1f5f9; border-radius: 14px; }
+        /* List view'i dikey yığ */
+        .card-list-layout { flex-direction: column !important; }
+        .card-list-layout .card-image-box { width: 100% !important; height: 200px !important; }
+        .card-list-layout .card-body-box { border-top: 1.5px solid #f8fafc; border-left: none; }
+        /* Hover ile gizlenen WhatsApp+detay butonları dokunmatikte her zaman görünsün */
+        .card-footer-flex { opacity: 1 !important; visibility: visible !important; transform: none !important; }
+        .card-fav-overlay { opacity: 1 !important; transform: none !important; }
+        /* Ürün başlığını biraz küçült */
+        .card-item-title { font-size: 1rem !important; }
+        /* Section padding'i azalt */
+        .pub-section { padding: 32px 0 !important; }
+    }
+    @@media (max-width: 575px) {
+        .card-image-box { height: 160px !important; padding: 10px; }
+        .product-modern-card { border-radius: 14px; }
+        .p-action-glow { width: 38px; height: 38px; border-radius: 8px; }
+    }
+</style>
+
+@code {
+    [Parameter, SupplyParameterFromQuery] public int? Fav { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Collection { get; set; }
+    [Parameter, SupplyParameterFromQuery] public int? Cat { get; set; }
+
+    private List<Product> _products = new();
+    private List<Category> _categories = new();
+    private List<Brand> _brands = new();
+    private bool _hideBrand;
+    private List<int> _selectedCategoryIds = new();
+    private List<int> _selectedBrandIds = new();
+    private string _q = "", _catSearch = "", _brandSearch = "", _viewMode = "grid";
+    private int _columns = 3;
+    private int _pageSize = 12;
+    private int _currentPage; // 0-indexed
+    private IEnumerable<Product> _pagedProducts =>
+        _products.Skip(_currentPage * _pageSize).Take(_pageSize);
+    private bool _catOpen = true, _brandOpen = true;
+    private string _headerBg = "#fdf2e9", _collectionName = "";
+    
+    protected override async Task OnInitializedAsync()
+    {
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _hideBrand = (await SS.GetSettingAsync("hide_brand")) == "true";
+        Wishlist.OnChange += StateHasChanged;
+        using var db = await DbFactory.CreateDbContextAsync();
+        _categories = await db.Categories
+            .Where(x => x.IsActive && x.ParentId == null)
+            .Include(x => x.Children.Where(ch => ch.IsActive))
+            .OrderBy(x => x.SortOrder)
+            .ToListAsync();
+        _brands = await db.Brands.Where(x => x.IsActive).OrderBy(x => x.SortOrder).ToListAsync();
+        await LoadProducts();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Cat.HasValue)
+        {
+            _selectedCategoryIds.Clear();
+            if (!_selectedCategoryIds.Contains(Cat.Value))
+                _selectedCategoryIds.Add(Cat.Value);
+        }
+        await LoadProducts();
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _q = e.Value?.ToString() ?? "";
+        await LoadProducts();
+    }
+
+    private async Task OnFilterParent(Category parent, bool val)
+    {
+        // Üst kategori tıklandığında: işaretliyse temizle (parent + tüm child'lar),
+        // değilse parent'ı seç (parent alone = tüm subtree filter mantığı).
+        var children = parent.Children ?? new List<Category>();
+        if (val)
+        {
+            _selectedCategoryIds.RemoveAll(id => id == parent.Id || children.Any(ch => ch.Id == id));
+            _selectedCategoryIds.Add(parent.Id);
+        }
+        else
+        {
+            _selectedCategoryIds.RemoveAll(id => id == parent.Id || children.Any(ch => ch.Id == id));
+        }
+        await LoadProducts();
+    }
+
+    private async Task OnFilterCat(int id, bool val)
+    {
+        // Üst/alt kategori karışıklığını engelle: alt seçilince üstü, üst seçilince alt'larını otomatik temizle.
+        var topLevel = _categories.FirstOrDefault(c => c.Id == id);
+        var isTop = topLevel != null;
+
+        if (val)
+        {
+            _selectedCategoryIds.Add(id);
+            if (isTop)
+            {
+                // Üst seçildi → bu üstün alt'ları seçili kalmasın (üst zaten hepsini kapsar).
+                foreach (var ch in topLevel!.Children ?? new List<Category>())
+                    _selectedCategoryIds.Remove(ch.Id);
+            }
+            else
+            {
+                // Alt seçildi → onun üst'ü seçili kalmasın (yoksa tüm grup gelir).
+                var parent = _categories.FirstOrDefault(c => (c.Children ?? new List<Category>()).Any(x => x.Id == id));
+                if (parent != null) _selectedCategoryIds.Remove(parent.Id);
+            }
+        }
+        else
+        {
+            _selectedCategoryIds.Remove(id);
+        }
+        await LoadProducts();
+    }
+    private async Task OnFilterBrand(int id, bool val)
+    {
+        if (val) _selectedBrandIds.Add(id);
+        else _selectedBrandIds.Remove(id);
+        await LoadProducts();
+    }
+
+    private void ToggleFav(int id)
+    {
+        Wishlist.Toggle(id);
+        if (Fav == 1) _ = LoadProducts();
+    }
+
+    private void ResetFilters()
+    {
+        _selectedCategoryIds.Clear();
+        _selectedBrandIds.Clear();
+        _q = "";
+        Nav.NavigateTo("/urunler");
+    }
+
+    private async Task LoadProducts()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var query = db.Products.Include(p => p.Category).Include(p => p.Collection).Include(p => p.Images).Where(p => p.IsActive && p.IsMaster);
+        
+        if (!string.IsNullOrEmpty(_q)) { 
+            var ql = _q.ToLower(); 
+            query = query.Where(p => p.NameTr.ToLower().Contains(ql) || 
+                                     p.NameEn.ToLower().Contains(ql) ||
+                                     p.NameDe.ToLower().Contains(ql) ||
+                                     p.Slug.ToLower().Contains(ql) || 
+                                     p.Id.ToString().Contains(ql) ||
+                                     (p.Category != null && p.Category.NameTr.ToLower().Contains(ql)) ||
+                                     (p.Collection != null && (p.Collection.NameTr.ToLower().Contains(ql) || p.Collection.NameEn.ToLower().Contains(ql)))); 
+        }
+        
+        if (_selectedCategoryIds.Any())
+        {
+            // Üst kategori seçildiyse tüm alt'larını da dahil et — alt seçildiyse sadece o alt.
+            var expanded = new HashSet<int>(_selectedCategoryIds);
+            foreach (var id in _selectedCategoryIds.ToList())
+            {
+                var top = _categories.FirstOrDefault(c => c.Id == id);
+                if (top != null)
+                    foreach (var ch in top.Children ?? new List<Category>()) expanded.Add(ch.Id);
+            }
+            query = query.Where(p => expanded.Contains(p.CategoryId ?? 0));
+        }
+        else if (Cat.HasValue)
+        {
+            // URL'den ?cat=X ile gelindiyse, X üst kategori ise alt'larını da dahil et.
+            var top = _categories.FirstOrDefault(c => c.Id == Cat.Value);
+            if (top != null)
+            {
+                var ids = new HashSet<int> { Cat.Value };
+                foreach (var ch in top.Children ?? new List<Category>()) ids.Add(ch.Id);
+                query = query.Where(p => ids.Contains(p.CategoryId ?? 0));
+            }
+            else
+            {
+                query = query.Where(p => p.CategoryId == Cat.Value);
+            }
+        }
+        
+        if (_selectedBrandIds.Any()) 
+            query = query.Where(p => p.BrandId != null && _selectedBrandIds.Contains(p.BrandId.Value));
+
+        if (Fav == 1)
+        {
+            var favIds = Wishlist.Items;
+            query = query.Where(p => favIds.Contains(p.Id));
+        }
+
+        if (!string.IsNullOrEmpty(Collection))
+        {
+            var col = await db.Collections.FirstOrDefaultAsync(c => c.Slug == Collection);
+            if (col != null)
+            {
+                _collectionName = L.GetLocalizedProperty(col, "Name");
+                query = query.Where(p => p.CollectionId == col.Id);
+            }
+        }
+        else
+        {
+            _collectionName = "";
+        }
+
+        _products = await query.OrderByDescending(p => p.Id).ToListAsync();
+        // Filtre/arama değişti — pager ilk sayfaya dönsün.
+        _currentPage = 0;
+        StateHasChanged();
+    }
+
+    private async Task OnPageChanged(PagerEventArgs args)
+    {
+        _currentPage = args.PageIndex;
+        StateHasChanged();
+        // Sayfa değişiminde liste başına kaydır.
+        try { await JS.InvokeVoidAsync("GioWeb.scrollToId", "urun-listesi"); } catch { }
+    }
+
+    public void Dispose() => Wishlist.OnChange -= StateHasChanged;
+}

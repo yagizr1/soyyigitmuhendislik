@@ -1,0 +1,446 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .ts-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .ts-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .ts-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .ts-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .ts-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .ts-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .ts-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .ts-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .ts-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .ts-stat-ico.desktop { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .ts-stat-ico.mobile { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .ts-stat-ico.light { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .ts-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .ts-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    /* Search + Filter Bar */
+    .ts-searchbar { background: #fff; border-radius: 14px; border: 1px solid #ececec; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; flex-direction: column; gap: 12px; }
+    .ts-searchrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ts-search-wrap { position: relative; flex: 1; min-width: 240px; }
+    .ts-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .ts-search-input { width: 100%; padding: 11px 16px 11px 42px; border-radius: 10px; border: 1px solid #ced4da; font-size: .92rem; box-sizing: border-box; transition: all .15s; }
+    .ts-search-input:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .ts-clear { background: none; border: none; cursor: pointer; color: #94a3b8; padding: 8px; border-radius: 8px; }
+    .ts-clear:hover { background: #f1f5f9; color: #475569; }
+
+    .ts-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .ts-filter-label { font-size: .78rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-right: 4px; }
+    .ts-chip { padding: 7px 14px; border-radius: 999px; background: #fff; border: 1.5px solid #e2e8f0; color: #475569; cursor: pointer; font-size: .82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; transition: all .15s; }
+    .ts-chip:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .ts-chip.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; border-color: transparent; box-shadow: 0 3px 8px rgba(192,57,43,.25); }
+    .ts-chip .material-icons { font-size: 14px; }
+    .ts-chip-count { background: rgba(0,0,0,.1); padding: 1px 7px; border-radius: 10px; font-size: .7rem; font-weight: 800; }
+    .ts-chip.active .ts-chip-count { background: rgba(255,255,255,.25); }
+
+    .ts-divider { width: 1px; background: #e2e8f0; align-self: stretch; margin: 0 4px; }
+    .ts-sort { padding: 7px 14px; border-radius: 10px; border: 1px solid #ced4da; font-size: .85rem; background: #fff; cursor: pointer; }
+
+    /* Color palette filter */
+    .ts-colors { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ts-color { width: 26px; height: 26px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #cbd5e1; cursor: pointer; transition: all .15s; position: relative; }
+    .ts-color:hover { transform: scale(1.15); }
+    .ts-color.active { box-shadow: 0 0 0 2.5px #1a1d24; transform: scale(1.15); }
+    .ts-color.active::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 900; text-shadow: 0 0 4px rgba(0,0,0,.8); }
+
+    .ts-active-filters { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+    .ts-active-filter { background: #fff3cd; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: .76rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .ts-active-filter button { background: none; border: none; cursor: pointer; color: #92400e; padding: 0; display: inline-flex; }
+    .ts-active-filter button:hover { color: #1a1d24; }
+
+    /* Theme grid */
+    .ts-result-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .ts-result-bar h3 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+    .ts-result-count { color: #94a3b8; font-size: .85rem; font-weight: 600; }
+    .ts-refresh { padding: 8px 14px; border-radius: 10px; border: 1px solid #ced4da; background: #fff; color: #495057; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; }
+    .ts-refresh:hover { background: #c0392b; color: #fff; border-color: #c0392b; }
+    .ts-refresh .material-icons { font-size: 16px; }
+
+    .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+    .theme-card { position: relative; border-radius: 14px; border: 2px solid #e9ecef; overflow: hidden; background: #fff; transition: all .22s ease; display: flex; flex-direction: column; }
+    .theme-card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(0,0,0,.1); border-color: #cdd5dd; }
+    .theme-card.active { border-color: #28a745; box-shadow: 0 0 0 4px rgba(40,167,69,.15); }
+    .theme-card.mobile-active { border-color: #007bff; box-shadow: 0 0 0 4px rgba(0,123,255,.15); }
+    .theme-card.both-active { border-color: transparent; background: linear-gradient(135deg, rgba(40,167,69,.05), rgba(0,123,255,.05)); box-shadow: 0 0 0 4px rgba(102,126,234,.18); }
+
+    .theme-preview { height: 140px; display: flex; align-items: center; justify-content: center; padding: 24px; position: relative; }
+    .theme-preview-buttons { display: flex; gap: 8px; }
+    .theme-preview-btn { padding: 8px 14px; border-radius: 4px; font-weight: 600; font-size: 12px; }
+
+    .theme-card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .theme-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .theme-card-name { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; }
+    .theme-card-code { font-family: 'Menlo', monospace; font-size: .72rem; color: #94a3b8; margin-top: 2px; }
+    .theme-card-meta { font-size: 0.78rem; color: #6c757d; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .theme-card-meta-pill { background: #f1f5f9; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+
+    .theme-color-swatches { display: flex; gap: 6px; }
+    .theme-color-swatch { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(0,0,0,.1); transition: transform .15s; }
+    .theme-color-swatch:hover { transform: scale(1.15); }
+
+    .theme-card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+
+    .badge-status { position: absolute; top: 12px; right: 12px; padding: 5px 11px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; letter-spacing: .3px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+    .badge-active { background: #28a745; color: white; }
+    .badge-mobile { background: #007bff; color: white; }
+    .badge-both { background: linear-gradient(135deg,#28a745,#007bff); color: white; }
+
+    .tsc-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: none; font-size: 0.76rem; font-weight: 700; cursor: pointer; transition: all .15s; white-space: nowrap; font-family: inherit; }
+    .tsc-btn .material-icons { font-size: 15px; }
+    .tsc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tsc-btn--primary { background: linear-gradient(135deg, #c0392b, #e74c3c); color: #fff; box-shadow: 0 3px 8px rgba(192,57,43,.25); flex: 1; justify-content: center; }
+    .tsc-btn--primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 12px rgba(192,57,43,.35); }
+    .tsc-btn--primary:disabled { background: linear-gradient(135deg, #6c757d, #8d959c); }
+    .tsc-btn--mobile { background: #fff; color: #1f7ad6; border: 1.5px solid #1f7ad6; }
+    .tsc-btn--mobile:hover:not(:disabled) { background: #1f7ad6; color: #fff; }
+    .tsc-btn--ghost { background: transparent; color: #6c757d; border: 1.5px solid #dee2e6; }
+    .tsc-btn--ghost:hover:not(:disabled) { background: #f1f3f5; color: #1a1a1a; }
+
+    .ts-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .ts-empty-ico { color: #d0d0d0; margin-bottom: 12px; }
+</style>
+
+@if (themes != null)
+{
+    <div class="ts-stats">
+        <div class="ts-stat">
+            <div class="ts-stat-ico total"><span class="material-icons">palette</span></div>
+            <div><div class="ts-stat-lbl">Toplam Tema</div><div class="ts-stat-val">@themes.Count</div></div>
+        </div>
+        <div class="ts-stat">
+            <div class="ts-stat-ico desktop"><span class="material-icons">desktop_windows</span></div>
+            <div><div class="ts-stat-lbl">Desktop Aktif</div><div class="ts-stat-val">@DesktopActiveName</div></div>
+        </div>
+        <div class="ts-stat">
+            <div class="ts-stat-ico mobile"><span class="material-icons">smartphone</span></div>
+        </div>
+        <div class="ts-stat">
+            <div class="ts-stat-ico light"><span class="material-icons">light_mode</span></div>
+            <div><div class="ts-stat-lbl">Açık / Koyu</div><div class="ts-stat-val">@(themes.Count(t => !t.IsDark))/@(themes.Count(t => t.IsDark))</div></div>
+        </div>
+    </div>
+
+    <div class="ts-searchbar">
+        <div class="ts-searchrow">
+            <div class="ts-search-wrap">
+                <span class="material-icons">search</span>
+                <input class="ts-search-input" placeholder="Tema adı, kod, font veya stil ara..." @bind="searchText" @bind:event="oninput" />
+            </div>
+            @if (!string.IsNullOrEmpty(searchText) || filterMode != "all" || !string.IsNullOrEmpty(selectedColor))
+            {
+                <button class="ts-clear" title="Filtreleri temizle" @onclick="ClearFilters">
+                    <span class="material-icons">close</span>
+                </button>
+            }
+            <select class="ts-sort" @bind="sortBy">
+                <option value="default">Varsayılan Sıra</option>
+                <option value="az">Ad A-Z</option>
+                <option value="za">Ad Z-A</option>
+                <option value="dark">Önce Koyu</option>
+                <option value="light">Önce Açık</option>
+            </select>
+        </div>
+
+        <div class="ts-filters">
+            <span class="ts-filter-label">🔍 Filtre:</span>
+            <button class="ts-chip @(filterMode == "all" ? "active" : "")" @onclick='() => filterMode = "all"'>
+                <span class="material-icons">apps</span> Tümü
+                <span class="ts-chip-count">@themes.Count</span>
+            </button>
+            <button class="ts-chip @(filterMode == "active" ? "active" : "")" @onclick='() => filterMode = "active"'>
+                <span class="material-icons">check_circle</span> Aktif
+                <span class="ts-chip-count">@themes.Count(t => IsDesktopActive(t))</span>
+            </button>
+            <button class="ts-chip @(filterMode == "light" ? "active" : "")" @onclick='() => filterMode = "light"'>
+                <span class="material-icons">light_mode</span> Açık
+                <span class="ts-chip-count">@themes.Count(t => !t.IsDark)</span>
+            </button>
+            <button class="ts-chip @(filterMode == "dark" ? "active" : "")" @onclick='() => filterMode = "dark"'>
+                <span class="material-icons">dark_mode</span> Koyu
+                <span class="ts-chip-count">@themes.Count(t => t.IsDark)</span>
+            </button>
+            <button class="ts-chip @(filterMode == "frues" ? "active" : "")" @onclick='() => filterMode = "frues"'>
+                🍓 Frues
+                <span class="ts-chip-count">@themes.Count(t => (t.Code ?? "").StartsWith("frues"))</span>
+            </button>
+            <div class="ts-divider"></div>
+            <span class="ts-filter-label">🎨 Renk:</span>
+            <div class="ts-colors">
+                @foreach (var color in popularColors)
+                {
+                    <button class="ts-color @(selectedColor == color ? "active" : "")" style="background:@color" title="@color" @onclick="@(() => ToggleColor(color))"></button>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(searchText) || filterMode != "all" || !string.IsNullOrEmpty(selectedColor))
+        {
+            <div class="ts-active-filters">
+                <span style="font-size:.76rem;color:#94a3b8;font-weight:600;">Aktif filtreler:</span>
+                @if (!string.IsNullOrEmpty(searchText))
+                {
+                    <span class="ts-active-filter">🔍 "@searchText" <button @onclick='() => searchText = ""'><span class="material-icons" style="font-size:14px;">close</span></button></span>
+                }
+                @if (filterMode != "all")
+                {
+                    <span class="ts-active-filter">@FilterModeLabel(filterMode) <button @onclick='() => filterMode = "all"'><span class="material-icons" style="font-size:14px;">close</span></button></span>
+                }
+                @if (!string.IsNullOrEmpty(selectedColor))
+                {
+                    <span class="ts-active-filter">🎨 @selectedColor <button @onclick='() => selectedColor = ""'><span class="material-icons" style="font-size:14px;">close</span></button></span>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="ts-result-bar">
+        <h3><span class="material-icons" style="color:#c0392b;">color_lens</span> Tema Seçici</h3>
+        <div style="display:flex;gap:10px;align-items:center;">
+            <span class="ts-result-count">@FilteredThemes.Count() tema gösteriliyor</span>
+            <button class="ts-refresh" @onclick="LoadData"><span class="material-icons">refresh</span> Yenile</button>
+        </div>
+    </div>
+}
+
+@if (themes == null)
+{
+    <p style="text-align:center;color:#94a3b8;padding:40px;">Yükleniyor...</p>
+}
+else if (!themes.Any())
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning">Henüz tanımlı tema yok. Migration'ları çalıştırdığınızdan emin olun.</RadzenAlert>
+}
+else if (!FilteredThemes.Any())
+{
+    <div class="ts-empty">
+        <div class="ts-empty-ico"><span class="material-icons" style="font-size:4rem;">search_off</span></div>
+        <h4 style="color:#555;margin:0 0 6px;">Eşleşen tema yok</h4>
+        <p style="color:#999;margin:0 0 14px;">Filtreleri temizle veya farklı bir arama dene.</p>
+        <button class="ts-refresh" @onclick="ClearFilters">Filtreleri Temizle</button>
+    </div>
+}
+else
+{
+    <div class="theme-grid">
+        @foreach (var theme in FilteredThemes)
+        {
+            var isD = IsDesktopActive(theme);
+            var cardCls = "theme-card" + (isD ? " active" : "");
+
+            <div class="@cardCls">
+                @if (isD)
+                {
+                    <span class="badge-status badge-active">✓ AKTİF</span>
+                }
+                <div class="theme-preview" style="background: @(theme.BackgroundColor ?? "#fff"); color: @(theme.TextColor ?? "#212");">
+                    <div class="theme-preview-buttons">
+                        <span class="theme-preview-btn" style="background: @theme.PrimaryColor; color: @ContrastText(theme.PrimaryColor); border-radius: @(theme.ButtonStyle == "pill" ? "999px" : theme.ButtonStyle == "rounded" ? "8px" : "4px");">Birincil</span>
+                        <span class="theme-preview-btn" style="background: @theme.AccentColor; color: @ContrastText(theme.AccentColor); border-radius: @(theme.ButtonStyle == "pill" ? "999px" : theme.ButtonStyle == "rounded" ? "8px" : "4px");">Aksan</span>
+                    </div>
+                </div>
+                <div class="theme-card-body">
+                    <div>
+                        <div class="theme-card-name">@(theme.DisplayName ?? theme.Code)</div>
+                        <div class="theme-card-code">@theme.Code</div>
+                    </div>
+                    <div class="theme-card-meta">
+                        <span class="theme-card-meta-pill">@(theme.IsDark ? "🌙 Koyu" : "☀️ Açık")</span>
+                        @if (!string.IsNullOrWhiteSpace(theme.FontFamily))
+                        {
+                            <span class="theme-card-meta-pill">@(theme.FontFamily.Split(',')[0])</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(theme.ButtonStyle))
+                        {
+                            <span class="theme-card-meta-pill">@theme.ButtonStyle</span>
+                        }
+                    </div>
+                    <div class="theme-color-swatches">
+                        <div class="theme-color-swatch" style="background: @theme.PrimaryColor;" title="Primary: @theme.PrimaryColor"></div>
+                        <div class="theme-color-swatch" style="background: @theme.SecondaryColor;" title="Secondary: @theme.SecondaryColor"></div>
+                        <div class="theme-color-swatch" style="background: @theme.AccentColor;" title="Accent: @theme.AccentColor"></div>
+                        <div class="theme-color-swatch" style="background: @(theme.TextColor ?? "#212");" title="Text"></div>
+                        <div class="theme-color-swatch" style="background: @(theme.BackgroundColor ?? "#fff");" title="Background"></div>
+                    </div>
+                    <div class="theme-card-actions">
+                        <button type="button" class="tsc-btn tsc-btn--primary" @onclick="@(() => SetActiveDesktop(theme))" disabled="@isD">
+                            <span class="material-icons">desktop_windows</span>
+                            @(isD ? "Desktop'ta Aktif" : "Desktop'ta Aktif Et")
+                        </button>
+                        <button type="button" class="tsc-btn tsc-btn--ghost" @onclick="@(() => Preview(theme))">
+                            <span class="material-icons">visibility</span>
+                            Önizle
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<ThemeProfile> themes;
+    private Settings activeSettings;
+    private string searchText = "";
+    private string filterMode = "all";
+    private string sortBy = "default";
+    private string selectedColor = "";
+
+    private readonly string[] popularColors = new[]
+    {
+        "#c0392b", "#e74c3c", "#e67e22", "#f39c12", "#f1c40f",
+        "#27ae60", "#16a085", "#2980b9", "#3498db", "#9b59b6",
+        "#8e44ad", "#34495e", "#1a1a1a", "#7f8c8d"
+    };
+
+    private string DesktopActiveName => themes?.FirstOrDefault(t => IsDesktopActive(t))?.DisplayName ?? "—";
+
+    private bool IsDesktopActive(ThemeProfile t) =>
+        activeSettings?.ActiveThemeProfileId == t.ThemeProfileId
+        || (activeSettings?.ActiveThemeProfileId == null && activeSettings?.Theme == t.Code);
+
+
+    private IEnumerable<ThemeProfile> FilteredThemes
+    {
+        get
+        {
+            if (themes == null) return Enumerable.Empty<ThemeProfile>();
+            var q = themes.AsEnumerable();
+
+            // Search
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                var s = searchText.ToLowerInvariant();
+                q = q.Where(t =>
+                    (t.DisplayName ?? "").ToLowerInvariant().Contains(s) ||
+                    (t.Code ?? "").ToLowerInvariant().Contains(s) ||
+                    (t.FontFamily ?? "").ToLowerInvariant().Contains(s) ||
+                    (t.ButtonStyle ?? "").ToLowerInvariant().Contains(s));
+            }
+
+            // Mode filter
+            q = filterMode switch
+            {
+                "active" => q.Where(t => IsDesktopActive(t)),
+                "light" => q.Where(t => !t.IsDark),
+                "dark" => q.Where(t => t.IsDark),
+                "frues" => q.Where(t => (t.Code ?? "").StartsWith("frues", StringComparison.OrdinalIgnoreCase)),
+                _ => q
+            };
+
+            // Color filter
+            if (!string.IsNullOrEmpty(selectedColor))
+            {
+                q = q.Where(t =>
+                    ColorMatches(t.PrimaryColor, selectedColor) ||
+                    ColorMatches(t.SecondaryColor, selectedColor) ||
+                    ColorMatches(t.AccentColor, selectedColor));
+            }
+
+            // Sort
+            q = sortBy switch
+            {
+                "az" => q.OrderBy(t => t.DisplayName ?? t.Code),
+                "za" => q.OrderByDescending(t => t.DisplayName ?? t.Code),
+                "dark" => q.OrderByDescending(t => t.IsDark).ThenBy(t => t.SortOrder),
+                "light" => q.OrderBy(t => t.IsDark).ThenBy(t => t.SortOrder),
+                _ => q.OrderBy(t => t.SortOrder)
+            };
+            return q;
+        }
+    }
+
+    private bool ColorMatches(string a, string target)
+    {
+        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(target)) return false;
+        return string.Equals(a.Trim().TrimStart('#'), target.Trim().TrimStart('#'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ToggleColor(string c) => selectedColor = selectedColor == c ? "" : c;
+
+    private void ClearFilters()
+    {
+        searchText = "";
+        filterMode = "all";
+        selectedColor = "";
+        sortBy = "default";
+    }
+
+    private string FilterModeLabel(string m) => m switch
+    {
+        "active" => "✓ Aktif",
+        "light" => "☀️ Açık",
+        "dark" => "🌙 Koyu",
+        "frues" => "🍓 Frues",
+        _ => m
+    };
+
+    private string ContrastText(string hex)
+    {
+        if (string.IsNullOrEmpty(hex)) return "#ffffff";
+        var h = hex.TrimStart('#');
+        if (h.Length != 6) return "#ffffff";
+        try
+        {
+            int r = Convert.ToInt32(h.Substring(0, 2), 16);
+            int g = Convert.ToInt32(h.Substring(2, 2), 16);
+            int b = Convert.ToInt32(h.Substring(4, 2), 16);
+            double yiq = (r * 299 + g * 587 + b * 114) / 1000.0;
+            return yiq >= 150 ? "#1a1a1a" : "#ffffff";
+        }
+        catch { return "#ffffff"; }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        themes = await Task.Run(() => Db.ThemeProfile.OrderBy(t => t.SortOrder).ToList());
+        activeSettings = await Task.Run(() => Db.Settings.FirstOrDefault());
+        StateHasChanged();
+    }
+
+    private static readonly HashSet<string> KnownViewCodes = new(StringComparer.OrdinalIgnoreCase)
+    { "natrav1", "marketv1", "marketv2", "otov1", "modern-fashion", "marketplace-grid", "dark-luxury", "mobile-first", "bento-modern",
+      "frues1-classic", "frues2-discount", "frues3-dual", "frues4-drama", "frues5-showcase" };
+
+    private async Task SetActiveDesktop(ThemeProfile theme)
+    {
+        try
+        {
+            var s = Db.Settings.FirstOrDefault();
+            if (s == null) { ShowError("Settings kaydı bulunamadı"); return; }
+            s.ActiveThemeProfileId = theme.ThemeProfileId;
+            s.Theme = KnownViewCodes.Contains(theme.Code) ? theme.Code : "marketv1";
+            await Db.SaveChangesAsync();
+            GioNextB2C.Web.Helpers.ThemeHelper.InvalidateCache();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tema değiştirildi", Detail = $"Desktop teması: {theme.DisplayName}", Duration = 3500 });
+            await LoadData();
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+    }
+
+    // Mobil tema seçimi kaldırıldı: Settings.MobileThemeProfileId yazılıyor ama
+    // hiçbir render yolunda okunmuyordu (ölü ayar). Tema responsive olduğu için
+    // mobil ayrı palet mimariye de aykırıydı. Kolon veri kaybı olmasın diye duruyor.
+
+    private async Task Preview(ThemeProfile theme)
+    {
+        string url = $"/Home/{theme.Code}";
+        try { await JS.InvokeVoidAsync("open", url, "_blank"); }
+        catch (Exception ex) { ShowError($"Yeni sekme açılamadı: {ex.Message} — manuel: {url}"); }
+    }
+
+    private void ShowError(string msg) =>
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = msg, Duration = 5000 });
+}

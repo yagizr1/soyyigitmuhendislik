@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="wwwroot\" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <ProjectReference Include="..\GioNextB2C.Core\GioNextB2C.Core.csproj" />
+    <ProjectReference Include="..\GioNextB2C.Db.Bussiness\GioNextB2C.Db.Bussiness.csproj" />
+    <ProjectReference Include="..\GioNextB2C.Db.DataAccess\GioNextB2C.Db.DataAccess.csproj" />
+    <ProjectReference Include="..\GioNextB2C.Db.Entities\GioNextB2C.Db.Entities.csproj" />
+    <ProjectReference Include="..\GioNextB2C.Web\GioNextB2C.Web.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,66 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+
+@*
+   Frues Home-5 hero: 6'lık asymmetric grid + her hücre farklı pastel bg + DISCOVER NOW link.
+   Categories listesinden ilk 6 kategori vitrine konur (üst seviye ParentId=null).
+*@
+
+@if (Categories?.Any() == true)
+{
+    var top6 = Categories.Take(6).ToList();
+    <section class="frues5-hero">
+        <div class="pub-container">
+            <div class="frues5-grid">
+                @for (int i = 0; i < top6.Count; i++)
+                {
+                    var c = top6[i];
+                    var bgClass = $"frues5-bg-{(i % 6) + 1}";
+                    var spanClass = (i == 1) ? "frues5-span-2" : "";
+                    <a href="@($"/urunler?cat={c.Id}")" class="frues5-cell @bgClass @spanClass">
+                        <div class="frues5-cell-text">
+                            <h3 class="frues5-cell-title">@L.GetLocalizedProperty(c, "Name")</h3>
+                            <span class="frues5-cell-cta">DISCOVER NOW</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(c.ImageUrl))
+                        {
+                            <img src="@c.ImageUrl" alt="@L.GetLocalizedProperty(c, "Name")" class="frues5-cell-img" />
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<style>
+    .frues5-hero { padding: 40px 0 60px; background: #fff; }
+    .frues5-grid { display: grid; grid-template-columns: 1fr 2fr 1fr; grid-auto-rows: 280px; gap: 16px; }
+    .frues5-cell { position: relative; overflow: hidden; border-radius: 12px; text-decoration: none; padding: 28px; display: flex; flex-direction: column; justify-content: flex-end; transition: 0.28s; }
+    .frues5-cell:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+    .frues5-span-2 { grid-column: span 1; grid-row: span 2; }
+    .frues5-bg-1 { background: #d8eaf2; }   /* açık mavi (banana) */
+    .frues5-bg-2 { background: #e0d2ef; }   /* leylak (cantaloupe büyük) */
+    .frues5-bg-3 { background: #fbe1e1; }   /* açık pembe (fresh fruit) */
+    .frues5-bg-4 { background: #f9c7b4; }   /* turuncu (roxburgh fig) */
+    .frues5-bg-5 { background: #ffe7c7; }   /* peach (peaches) */
+    .frues5-bg-6 { background: #d8ead0; }   /* mint (plums) */
+    .frues5-cell-text { position: relative; z-index: 2; }
+    .frues5-cell-title { font-size: 1.55rem; font-weight: 900; letter-spacing: -0.5px; color: #1a1a1a; margin: 0 0 8px; font-family: var(--font); }
+    .frues5-cell-cta { font-size: 0.72rem; font-weight: 800; letter-spacing: 2px; color: #1a1a1a; text-transform: uppercase; border-bottom: 2px solid #1a1a1a; padding-bottom: 2px; }
+    .frues5-cell-img { position: absolute; right: -10%; top: 50%; transform: translateY(-50%); max-width: 75%; max-height: 90%; object-fit: contain; z-index: 1; transition: 0.4s; }
+    .frues5-cell:hover .frues5-cell-img { transform: translateY(-50%) scale(1.05); }
+
+    @@media (max-width: 991px) {
+        .frues5-grid { grid-template-columns: 1fr 1fr; grid-auto-rows: 220px; }
+        .frues5-span-2 { grid-row: span 1; }
+    }
+    @@media (max-width: 575px) {
+        .frues5-grid { grid-template-columns: 1fr; grid-auto-rows: 200px; gap: 12px; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Category> Categories { get; set; } = new();
+}

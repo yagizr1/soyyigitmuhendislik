@@ -1,0 +1,388 @@
+@page "/admin/project-sectors"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject GroqAiService AI
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<PageTitle>@L["AppTitle"] - @L["ProjectSectors"]</PageTitle>
+<h3 class="page-title">🏗️ @L["ProjectSectors"]</h3>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <RadzenButton Text="@L["Add"]" Icon="add" Click="@OnAdd" ButtonStyle="ButtonStyle.Primary" />
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <RadzenDataGrid @ref="_grid" Data="@_sectors.GlobalFilter(_searchQuery)" TItem="ProjectSector" AllowSorting="true" AllowFiltering="true"
+                    AllowPaging="true" PageSize="20" PagerPosition="PagerPosition.Bottom" class="responsive-grid">
+    <Columns>
+        <RadzenDataGridColumn TItem="ProjectSector" Property="Id" Title="@L["ID"]" Width="60px" />
+        <RadzenDataGridColumn TItem="ProjectSector" Title="@L["Image"]" Width="100px">
+            <Template Context="c">
+                @if (!string.IsNullOrEmpty(c.ImageUrl))
+                { <img src="@c.ImageUrl" style="height:36px;border-radius:6px;object-fit:cover;border:1px solid #eee;" /> }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ProjectSector" Title="@L["Name"]">
+            <Template Context="c">
+                @(L.GetLocalizedProperty(c, "Name"))
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ProjectSector" Property="Slug" Title="@L["Slug"]" Width="150px" />
+        <RadzenDataGridColumn TItem="ProjectSector" Property="SortOrder" Title="@L["SortOrder"]" Width="80px" />
+        <RadzenDataGridColumn TItem="ProjectSector" Property="IsActive" Title="@L["IsActive"]" Width="80px">
+            <Template Context="c">
+                <RadzenSwitch Value="@c.IsActive" Disabled="true" />
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ProjectSector" Title="@L["Actions"]" Width="150px" Sortable="false" Filterable="false">
+            <Template Context="c">
+                <div style="display:flex; gap:4px;">
+                    <RadzenButton Icon="edit" Size="ButtonSize.Small" Click="@(() => OnEdit(c))" ButtonStyle="ButtonStyle.Info" data-tooltip="@L["Edit"]" />
+                    <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(c))" ButtonStyle="ButtonStyle.Danger" data-tooltip="@L["Delete"]" />
+                </div>
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <RadzenDataList Data="@_sectors.GlobalFilter(_searchQuery)" TItem="ProjectSector" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="c">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px;">
+                    <img src="@(c.ImageUrl ?? "/images/placeholder.png")" style="width:80px; height:80px; border-radius:10px; object-fit:cover; border:1px solid #f1f5f9; padding:2px; background:white;" />
+                    <div style="flex:1;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@(L.GetLocalizedProperty(c, "Name"))</h4>
+                        <div style="font-size:0.75rem; color:#64748b; font-weight:600; margin-bottom:5px;">@(L.GetLocalizedProperty(c, "Name"))</div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span>@L["SortOrder"]: @c.SortOrder</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:10px;">
+                        <RadzenSwitch Value="@c.IsActive" Disabled="true" Style="transform:scale(0.8);" /> @L["IsActive"]
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="edit" Size="ButtonSize.Small" Click="@(() => OnEdit(c))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" data-tooltip="@L["Edit"]" />
+                        <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(c))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" data-tooltip="@L["Delete"]" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@if (_showDialog)
+{
+    <div class="dialog-overlay" @onclick="@(() => { if (!_showCropDialog) _showDialog = false; })">
+        <div class="dialog-box" style="max-width: 600px;" @onclick:stopPropagation="true">
+            <h4>@(_isNew ? L["Add"] : L["Edit"]) — @L["Sector"]</h4>
+            
+            <RadzenTabs>
+                <Tabs>
+                    <RadzenTabsItem Text="@($"{L["Turkish"]} 🇹🇷")">
+                        <div style="margin-bottom:12px;">
+                            <RadzenLabel Text="@L["NameTr"]" style="font-weight:bold; display:block; margin-bottom:4px;" />
+                            <RadzenTextBox @bind-Value="_edit.NameTr" Style="width:100%;" />
+                        </div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["English"]} 🇬🇧")">
+                        <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+                            <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("English"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" IsBusy="_aiLoading" />
+                        </div>
+                        <div class="form-group"><RadzenLabel Text="@L["NameEn"]" /><RadzenTextBox @bind-Value="_edit.NameEn" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["German"]} 🇩🇪")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("German"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NameDe"]" /><RadzenTextBox @bind-Value="_edit.NameDe" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["French"]} 🇫🇷")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("French"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NameFr"]" /><RadzenTextBox @bind-Value="_edit.NameFr" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["Spanish"]} 🇪🇸")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Spanish"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NameEs"]" /><RadzenTextBox @bind-Value="_edit.NameEs" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["Italian"]} 🇮🇹")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Italian"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NameIt"]" /><RadzenTextBox @bind-Value="_edit.NameIt" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["Portuguese"]} 🇵🇹")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Portuguese"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NamePt"]" /><RadzenTextBox @bind-Value="_edit.NamePt" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                    <RadzenTabsItem Text="@($"{L["Arabic"]} 🇦🇪")">
+                        <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Arabic"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                        <div class="form-group"><RadzenLabel Text="@L["NameAr"]" /><RadzenTextBox @bind-Value="_edit.NameAr" Style="width:100%;" /></div>
+                    </RadzenTabsItem>
+                </Tabs>
+            </RadzenTabs>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Image"]" />
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                    @if (!string.IsNullOrEmpty(_edit.ImageUrl))
+                    {
+                        <img src="@_edit.ImageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff;" />
+                    }
+                    <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectImage"]" Size="ButtonSize.Small"
+                                  Click="@(() => _imgEditor!.OpenAsync(_edit.ImageUrl))" />
+                    <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small"
+                                  Click="@(() => _imgEditor!.OpenAndPasteAsync())" />
+                </div>
+                <RadzenTextBox @bind-Value="_edit.ImageUrl" Style="width:100%;" Placeholder="@L["OrEnterUrl"]" />
+            </div>
+
+            <div class="form-group"><RadzenLabel Text="@L["Slug"]" /><RadzenTextBox @bind-Value="_edit.Slug" Style="width:100%;" /></div>
+
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="6">
+                    <div class="form-group"><RadzenLabel Text="@L["SortOrder"]" /><RadzenNumeric @bind-Value="_edit.SortOrder" Style="width:100%;" /></div>
+                </RadzenColumn>
+                <RadzenColumn Size="6">
+                    <div class="form-group mt-3"><RadzenSwitch @bind-Value="_edit.IsActive" /><RadzenLabel Text="@L["IsActive"]" Style="margin-left:8px;" /></div>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showDialog = false)" />
+                @if (!string.IsNullOrEmpty(_edit.NameTr))
+                {
+                    <RadzenButton Text="@L["TranslateAllAi"]" Icon="translate" Click="@OnTranslateAll" 
+                                   Style="background: #6f42c1; color: white;" IsBusy="_aiLoading" />
+                }
+                <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" />
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showCropDialog)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:white;border-radius:12px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column;">
+            <div style="padding:16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;">
+                <h5 style="margin:0;">@L["CropImage"]</h5>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _showCropDialog = false)" />
+            </div>
+            <div style="flex:1; overflow:hidden; background:#f0f0f0; min-height:300px;">
+                <img id="crop-target-sector" style="max-width:100%; display:block;" />
+            </div>
+            <div style="padding:16px; border-top:1px solid #eee; display:flex; gap:8px; justify-content:flex-end;">
+                <RadzenButton Text="@L["CancelCrop"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showCropDialog = false)" />
+                <RadzenButton Text="@L["CropAndSave"]" Icon="crop" ButtonStyle="ButtonStyle.Primary" Click="@OnCropSave" />
+            </div>
+        </div>
+    </div>
+}
+
+@implements IDisposable
+
+<ImageEditor @ref="_imgEditor" Folder="sectors" OnSaved="OnImgEditorSaved" />
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private RadzenDataGrid<ProjectSector>? _grid;
+    private List<ProjectSector> _sectors = new();
+    private ProjectSector _edit = new() { IsActive = true };
+    private bool _showDialog, _isNew;
+    private ImageEditor? _imgEditor;
+
+    private void OnImgEditorSaved(string url) { _edit.ImageUrl = url; StateHasChanged(); }
+    private bool _showCropDialog;
+    private string? _pendingImageSrc;
+    private bool _cropperPending;
+    private bool _aiLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        await LoadData();
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+
+    private async Task OnTranslateAll()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.NameTr)) return;
+        var langs = new[] { "English", "German", "French", "Spanish", "Italian", "Portuguese", "Arabic" };
+        _aiLoading = true; StateHasChanged();
+        try {
+            var translations = await AI.TranslateBulkAsync(_edit.NameTr, langs);
+            if (translations.Any())
+            {
+                if (translations.TryGetValue("English", out var en)) _edit.NameEn = en;
+                if (translations.TryGetValue("German", out var de)) _edit.NameDe = de;
+                if (translations.TryGetValue("French", out var fr)) _edit.NameFr = fr;
+                if (translations.TryGetValue("Spanish", out var es)) _edit.NameEs = es;
+                if (translations.TryGetValue("Italian", out var it)) _edit.NameIt = it;
+                if (translations.TryGetValue("Portuguese", out var pt)) _edit.NamePt = pt;
+                if (translations.TryGetValue("Arabic", out var ar)) _edit.NameAr = ar;
+                Notification.Notify(NotificationSeverity.Success, L["TranslateAllAi"], "✅");
+            }
+        } catch { }
+        _aiLoading = false; StateHasChanged();
+    }
+
+    private async Task OnTranslate(string targetLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(_edit.NameTr)) return;
+        _aiLoading = true; StateHasChanged();
+        try
+        {
+            var translated = await AI.TranslateAsync(_edit.NameTr, targetLanguage);
+            if (!string.IsNullOrWhiteSpace(translated))
+            {
+                var clean = translated.Trim().Trim('"');
+                if (targetLanguage == "English") _edit.NameEn = clean;
+                else if (targetLanguage == "German") _edit.NameDe = clean;
+                else if (targetLanguage == "French") _edit.NameFr = clean;
+                else if (targetLanguage == "Spanish") _edit.NameEs = clean;
+                else if (targetLanguage == "Italian") _edit.NameIt = clean;
+                else if (targetLanguage == "Portuguese") _edit.NamePt = clean;
+                else if (targetLanguage == "Arabic") _edit.NameAr = clean;
+            }
+        }
+        catch (Exception ex) { Notification.Notify(NotificationSeverity.Error, "AI Translation Error", ex.Message); }
+        _aiLoading = false; StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) 
+        { 
+            try
+            {
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992) _isCardView = true;
+            }
+            catch { }
+            
+            await LoadData(); 
+            StateHasChanged(); 
+        }
+        
+        if (_cropperPending && _showCropDialog && !string.IsNullOrEmpty(_pendingImageSrc))
+        {
+            _cropperPending = false;
+            await Task.Delay(200);
+            try {
+                await JS.InvokeVoidAsync("GioWeb.initCropper", "crop-target-sector", _pendingImageSrc);
+            } catch { }
+        }
+    }
+
+    private async Task LoadData()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        _sectors = await db.ProjectSectors.OrderBy(c => c.SortOrder).ToListAsync();
+    }
+
+    private void OnAdd() { _edit = new ProjectSector { IsActive = true, SortOrder = _sectors.Count + 1 }; _isNew = true; _showDialog = true; StateHasChanged(); }
+    private void OnEdit(ProjectSector c) { _edit = new ProjectSector { Id = c.Id, NameTr = c.NameTr, NameEn = c.NameEn, NameDe = c.NameDe, NameFr = c.NameFr, NameEs = c.NameEs, NameIt = c.NameIt, NamePt = c.NamePt, NameAr = c.NameAr, Slug = c.Slug, ImageUrl = c.ImageUrl, SortOrder = c.SortOrder, IsActive = c.IsActive }; _isNew = false; _showDialog = true; StateHasChanged(); }
+
+    private async Task OnSave()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.NameTr))
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["EnterSectorName"]);
+            return;
+        }
+
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (string.IsNullOrWhiteSpace(_edit.Slug)) _edit.Slug = _edit.NameTr.ToLower().Replace(" ", "-").Replace("ı", "i").Replace("ö", "o").Replace("ü", "u").Replace("ç", "c").Replace("ş", "s").Replace("ğ", "g");
+
+        if (_isNew) { db.ProjectSectors.Add(_edit); }
+        else 
+        { 
+            var e = await db.ProjectSectors.FindAsync(_edit.Id); 
+            if (e != null) { db.Entry(e).CurrentValues.SetValues(_edit); } 
+        }
+
+        await db.SaveChangesAsync();
+        _showDialog = false;
+        await LoadData();
+        Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+        StateHasChanged();
+    }
+
+    private async Task OnDelete(ProjectSector c)
+    {
+        var confirm = await Dialog.Confirm(L["DeleteConfirm"], L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] });
+        if (confirm == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var e = await db.ProjectSectors.FindAsync(c.Id);
+            if (e != null) { db.ProjectSectors.Remove(e); await db.SaveChangesAsync(); }
+            await LoadData();
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnUpload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(25 * 1024 * 1024).CopyToAsync(ms); // Aligned with SignalR hub limit
+            _pendingImageSrc = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+            _showCropDialog = true;
+            _cropperPending = true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] ProjectSectors.OnUpload failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+
+    private async Task OnCropSave()
+    {
+        try
+        {
+            var croppedBase64 = await JS.InvokeAsync<string>("GioWeb.getCroppedBase64");
+            if (string.IsNullOrEmpty(croppedBase64)) return;
+            var bytes = Convert.FromBase64String(croppedBase64.Split(',')[1]);
+            var fileName = $"{Guid.NewGuid():N}.jpg";
+            var uploadPath = Path.Combine(Env.WebRootPath, "uploads", "sectors");
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+            await File.WriteAllBytesAsync(Path.Combine(uploadPath, fileName), bytes);
+            _edit.ImageUrl = $"/uploads/sectors/{fileName}";
+            _showCropDialog = false;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] ProjectSectors.OnCropSave failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+}

@@ -1,0 +1,123 @@
+@using GioNextB2C.Web.Sevices.Analytics
+@inject IAiInsightService Insights
+
+<style>
+    .ac-hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 28px 32px; border-radius: 18px; margin-bottom: 22px; }
+    .ac-hero h2 { margin: 0; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .ac-hero p { margin: 8px 0 0; opacity: .92; font-size: .92rem; }
+
+    .ac-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 22px; }
+    .ac-quick-chip { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: all .15s; display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; color: #1a1d24; font-weight: 600; text-align: left; }
+    .ac-quick-chip:hover { border-color: #667eea; background: #f8fafc; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102,126,234,.15); }
+    .ac-quick-chip .emoji { font-size: 1.4rem; flex-shrink: 0; }
+
+    .ac-chat-box { background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.04); display: flex; flex-direction: column; height: 600px; }
+    .ac-msgs { flex: 1; padding: 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; background: #f8fafc; }
+    .ac-msg { padding: 14px 18px; border-radius: 14px; max-width: 85%; line-height: 1.6; white-space: pre-wrap; }
+    .ac-msg.user { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; align-self: flex-end; }
+    .ac-msg.bot { background: #fff; border: 1px solid #e2e8f0; align-self: flex-start; }
+    .ac-msg.loading { background: #f1f5f9; align-self: flex-start; color: #64748b; display: inline-flex; align-items: center; gap: 8px; }
+
+    .ac-input-bar { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid #e2e8f0; background: #fff; border-radius: 0 0 16px 16px; }
+    .ac-input { flex: 1; padding: 11px 16px; border-radius: 999px; border: 1.5px solid #e2e8f0; font-size: .92rem; background: #f8fafc; }
+    .ac-input:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,.15); }
+    .ac-send-btn { padding: 10px 22px; border-radius: 999px; border: none; cursor: pointer; font-weight: 800; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+    .ac-send-btn:disabled { opacity: .5; cursor: not-allowed; }
+</style>
+
+<div class="ac-hero">
+    <h2>🤖 AI Koç — Bağımsız Denetçiniz</h2>
+    <p>SADECE veriye dayalı, profesyonel satış/operasyon analizi. Hızlı soru chip'lerinden başla veya kendi sorunu sor.</p>
+</div>
+
+<div class="ac-quick">
+    @foreach (var q in quickQuestions)
+    {
+        <button class="ac-quick-chip" @onclick="@(() => SendQuick(q.text))" disabled="@busy">
+            <span class="emoji">@q.emoji</span><span>@q.text</span>
+        </button>
+    }
+</div>
+
+<div class="ac-chat-box">
+    <div class="ac-msgs" id="acMsgs">
+        @if (!messages.Any())
+        {
+            <div class="ac-msg bot">Merhaba 👋 Ben AI Koç'un. Sana bağımsız denetçi gibi yardımcı olacağım. Yukardaki sorulardan birine tıkla ya da kendin yaz.</div>
+        }
+        @foreach (var m in messages)
+        {
+            <div class="@($"ac-msg {m.role}")">@m.text</div>
+        }
+        @if (busy)
+        {
+            <div class="ac-msg loading">
+                <span class="material-icons" style="font-size:18px;animation:spin 1s linear infinite;">sync</span>
+                AI düşünüyor...
+            </div>
+        }
+    </div>
+    <div class="ac-input-bar">
+        <input class="ac-input" placeholder="Sorunu yaz..." @bind="inputText" @bind:event="oninput" @onkeydown="OnKey" disabled="@busy" />
+        <button class="ac-send-btn" @onclick="Send" disabled="@(busy || string.IsNullOrWhiteSpace(inputText))">
+            <span class="material-icons" style="font-size:18px;">send</span> Gönder
+        </button>
+    </div>
+</div>
+
+<style>@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+
+@code {
+    private record QuickQ(string emoji, string text);
+    private List<QuickQ> quickQuestions = new()
+    {
+        new("📊", "Bu ay nasıl gidiyor?"),
+        new("💰", "Satışı arttırmak için ne yapmalıyım?"),
+        new("⚠️", "Hangi müşteriler kaybolma riskinde?"),
+        new("📦", "Stoklarımı nasıl optimize edebilirim?"),
+        new("🏆", "En karlı kategori hangisi?"),
+        new("🎯", "Hedeflerime ulaşıyor muyum?"),
+        new("🛒", "Hangi müşteriler almaya yatkın?"),
+        new("🔮", "Gelecek ay tahminin nedir?"),
+    };
+
+    private record Message(string role, string text);
+    private List<Message> messages = new();
+    private string inputText = "";
+    private bool busy = false;
+
+    private async Task SendQuick(string text)
+    {
+        inputText = text;
+        await Send();
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await Send();
+        }
+    }
+
+    private async Task Send()
+    {
+        if (busy || string.IsNullOrWhiteSpace(inputText)) return;
+        var question = inputText.Trim();
+        inputText = "";
+        messages.Add(new Message("user", question));
+        busy = true;
+        StateHasChanged();
+        try
+        {
+            var answer = await Insights.AskCoachAsync(question);
+            messages.Add(new Message("bot", answer));
+        }
+        catch (Exception ex)
+        {
+            messages.Add(new Message("bot", $"Hata: {ex.Message}"));
+        }
+        busy = false;
+        StateHasChanged();
+    }
+}

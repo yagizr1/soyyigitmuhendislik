@@ -1,0 +1,1422 @@
+@inherits LayoutComponentBase
+@inject LocalizationService L
+@inject WishlistService Wishlist
+@inject LiveSupportService LiveSupport
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject AnalyticsService Analytics
+@inject GroqAiService AI
+@inject IHttpContextAccessor HttpContextAccessor
+@inject SiteSettingsService SettingsSvc
+@inject ThemeService ThemeSvc
+@using GioWeb.Models
+@implements IDisposable
+
+@if (!string.IsNullOrEmpty(_googleFontsUrl))
+{
+    <link href="@_googleFontsUrl" rel="stylesheet" />
+}
+
+@if (_fontLoaded)
+{
+    <style>
+        .public-site {
+            --font: @_siteFont;
+            --text-primary: @_siteTextColor;
+            --text-secondary: @_siteSecondaryColor;
+            --primary: @_siteAccentColor;
+            --heading-color: @_siteHeadingColor;
+            --header-bg: @_siteHeaderBgColor;
+            font-family: @_siteFont;
+            font-size: @(_siteFontSize)px;
+            color: @_siteTextColor;
+        }
+        .public-site h1, .public-site h2, .public-site h3, .public-site h4, .public-site h5, .public-site h6,
+        .public-site .section-title, .public-site .page-title {
+            color: @_siteHeadingColor;
+        }
+        .public-site a:not(.nav-link):not(.rz-button):not(.brand-logo):not(.footer-links a) {
+            color: @_siteAccentColor;
+        }
+        .public-site .nav-link {
+            border-bottom: 3px solid transparent;
+            transition: color 0.2s, border-bottom-color 0.2s;
+        }
+        /* Ürünler/Projeler mega-menu wrapper'ı var — bridge div, a'nın hover'ını engelliyor;
+           wrapper hover'ı da nav-link'in rengini değiştirsin (descendant selector). */
+        .public-site .nav-link:hover,
+        .public-site .nav-link.active,
+        .public-site .nav-link-wrapper:hover .nav-link {
+            color: @_siteAccentColor !important;
+            border-bottom: 3px solid @_siteAccentColor !important;
+        }
+        .public-site .pub-input:focus {
+            border-color: @_siteAccentColor;
+        }
+        /* Page header bg (ürün, proje, blog gibi liste sayfalarının üst bölgesi) */
+        .public-site .page-header,
+        .public-site .page-hero-bg {
+            background: @_siteHeaderBgColor;
+        }
+        /* Primary CTA butonları */
+        .public-site .pub-btn-primary,
+        .public-site .btn-primary {
+            background: @_siteAccentColor !important;
+            border-color: @_siteAccentColor !important;
+            color: #fff !important;
+        }
+        .public-site .pub-btn-primary:hover,
+        .public-site .btn-primary:hover {
+            filter: brightness(0.92);
+        }
+        /* Footer override — tema accent (kırmızı) footer link/heading'lerine sızmasın.
+           Heading'ler beyaz, açıklamalar açık gri, ikonlar accent kalır. */
+        .public-site .main-footer .footer-title,
+        .public-site .main-footer .footer-col h4 {
+            color: #ffffff !important;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .public-site .main-footer { color: #cbd5e1; }
+        .public-site .main-footer .footer-desc { color: #cbd5e1 !important; }
+        .public-site .main-footer a { color: #cbd5e1 !important; transition: color 0.2s; }
+        .public-site .main-footer a:hover { color: #ffffff !important; }
+        .public-site .main-footer .footer-links a { color: #cbd5e1 !important; }
+        .public-site .main-footer .footer-links a:hover { color: @_siteAccentColor !important; }
+        .public-site .main-footer .footer-contact-item span { color: #e2e8f0 !important; }
+        .public-site .main-footer .footer-contact-item a { color: #ffffff !important; font-weight: 600; }
+        .public-site .main-footer .footer-contact-item a:hover { color: @_siteAccentColor !important; }
+        .public-site .main-footer .footer-bottom-links a { color: #94a3b8 !important; }
+        .public-site .main-footer .footer-bottom-links a:hover { color: #ffffff !important; }
+        .public-site .main-footer .brand-name { color: #ffffff; font-weight: 700; }
+
+        /* ============ MENÜ LAYOUTLARI ============ */
+
+        /* DEFAULT: logo sol | 8 nav orta | ikonlar sağ (mevcut davranış) */
+        .public-site.menu-default .main-header .pub-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 32px;
+        }
+        .public-site.menu-default .nav-group {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        /* Logo boyutları — desktop: rahat 70px, mobil: kompakt 44px */
+        .brand-logo-img {
+            height: 70px;
+            width: auto;
+            max-width: 240px;
+            object-fit: contain;
+            display: block;
+            transition: transform 0.25s ease;
+        }
+        .brand-logo:hover .brand-logo-img { transform: scale(1.04); }
+        @@media (max-width: 1024px) {
+            .brand-logo-img { height: 48px; max-width: 180px; }
+            .header-logo-wrap { padding-right: 0 !important; }
+            .main-header .pub-container { gap: 12px !important; height: 72px !important; }
+        }
+        @@media (max-width: 480px) {
+            .brand-logo-img { height: 40px; max-width: 140px; }
+        }
+
+        /* ============ PREMIUM MENU — flekssit tarzı ============
+           Logo SOL • Menü sağ (tek grup, yan yana) • Topbar + glassmorphism • Slide-in underline */
+
+        /* Header arka planı: yarı-saydam beyaz, blur efekti */
+        .public-site.menu-centered-split .main-header {
+            background: rgba(255,255,255,0.88) !important;
+            backdrop-filter: blur(20px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            border-bottom: 1px solid rgba(229,231,235,0.6) !important;
+            box-shadow: 0 1px 0 rgba(0,0,0,0.02);
+        }
+        /* Header yüksekliği 80px (mega-menu top:80px ile uyumlu) */
+        .public-site.menu-centered-split .main-header .pub-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 32px;
+        }
+        /* nav-group = nav-left + nav-right tek grup, yan yana (default'taki davranış) */
+        .public-site.menu-centered-split .nav-group {
+            display: flex;
+            gap: 36px !important;
+            align-items: center;
+            height: 100%;
+        }
+        .public-site.menu-centered-split .nav-left,
+        .public-site.menu-centered-split .nav-right {
+            display: flex;
+            gap: 36px !important;
+            align-items: center;
+            height: 100%;
+        }
+        /* Logo biraz büyüt (flekssit tarzı, güçlü marka) */
+        .public-site.menu-centered-split .brand-logo img {
+            height: 60px !important;
+            transition: transform 0.3s;
+        }
+        .public-site.menu-centered-split .brand-logo:hover img {
+            transform: scale(1.04);
+        }
+
+        /* Menü yazıları: ince letter-spacing, kurumsal, tek satır (iki satıra bölünmesin) */
+        .public-site.menu-centered-split .nav-link {
+            letter-spacing: 1.5px;
+            font-weight: 500 !important;
+            font-size: 0.82rem !important;
+            color: #1f2937 !important;
+            position: relative;
+            padding: 8px 0 !important;
+            height: auto !important;
+            border-bottom: none !important;
+            white-space: nowrap;
+        }
+        /* Harf tipi: menu-case-upper | menu-case-title | menu-case-normal */
+        .public-site.menu-centered-split.menu-case-upper .nav-link { text-transform: uppercase; letter-spacing: 2px; }
+        .public-site.menu-centered-split.menu-case-title .nav-link { text-transform: capitalize; letter-spacing: 0.5px; }
+        .public-site.menu-centered-split.menu-case-normal .nav-link { text-transform: none; letter-spacing: 0.5px; }
+        /* Altta slide-in underline animasyonu (tema accent renginde) */
+        .public-site.menu-centered-split .nav-link::after {
+            content: '';
+            position: absolute;
+            left: 50%; bottom: 0;
+            width: 0; height: 2px;
+            background: @_siteAccentColor;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateX(-50%);
+        }
+        .public-site.menu-centered-split .nav-link:hover,
+        .public-site.menu-centered-split .nav-link.active,
+        .public-site.menu-centered-split .nav-link-wrapper:hover .nav-link {
+            color: @_siteAccentColor !important;
+            border-bottom: none !important;
+        }
+        .public-site.menu-centered-split .nav-link:hover::after,
+        .public-site.menu-centered-split .nav-link.active::after,
+        .public-site.menu-centered-split .nav-link-wrapper:hover .nav-link::after {
+            width: 100%;
+        }
+
+        /* İkonlar: outline daireler içinde, sade */
+        .public-site.menu-centered-split .nav-icons {
+            gap: 12px !important;
+        }
+        .public-site.menu-centered-split .nav-icons .rz-button {
+            background: transparent !important;
+            border: 1px solid #e5e7eb !important;
+            color: #1f2937 !important;
+            width: 40px !important; height: 40px !important;
+            transition: all 0.25s;
+        }
+        .public-site.menu-centered-split .nav-icons .rz-button:hover {
+            border-color: @_siteAccentColor !important;
+            color: @_siteAccentColor !important;
+        }
+
+        /* TOPBAR (üst ince şerit — sadece centered-split modunda gösterilir) */
+        .public-site.menu-centered-split .topbar-strip {
+            background: #0f172a;
+            color: #cbd5e1;
+            font-size: 0.72rem;
+            padding: 8px 0;
+            letter-spacing: 0.5px;
+        }
+        .public-site.menu-centered-split .topbar-strip .pub-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .public-site.menu-centered-split .topbar-strip a {
+            color: #cbd5e1 !important;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .public-site.menu-centered-split .topbar-strip a:hover { color: @_siteAccentColor !important; }
+        .public-site.menu-centered-split .topbar-strip .tb-divider {
+            margin: 0 14px; opacity: 0.3;
+        }
+        .public-site.menu-centered-split .topbar-strip .tb-social {
+            display: flex; gap: 14px; align-items: center;
+        }
+        .public-site.menu-centered-split .topbar-strip .tb-social a { font-size: 0.9rem; }
+
+        /* Mobilde centered-split da default gibi davransın */
+
+        /* ============ MOBİL DRAWER ============ */
+        .public-site .mobile-menu-backdrop {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 9998;
+            animation: fadeInBd 0.2s ease;
+        }
+        .public-site .mobile-menu-drawer {
+            position: fixed; top: 0; right: 0;
+            width: 320px; max-width: 85vw; height: 100vh;
+            background: white;
+            z-index: 9999;
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: -10px 0 30px rgba(0,0,0,0.12);
+            display: flex; flex-direction: column;
+        }
+        .public-site .mobile-menu-drawer.open { transform: translateX(0); }
+        .public-site .mobile-menu-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .public-site .mobile-menu-close {
+            background: none; border: none; cursor: pointer;
+            font-size: 1.3rem; color: @_siteTextColor;
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .public-site .mobile-menu-close:hover { background: #f1f5f9; }
+        .public-site .mobile-nav {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 0;
+        }
+        .public-site .mobile-nav-link {
+            display: flex; align-items: center; justify-content: space-between;
+            width: 100%;
+            padding: 14px 24px;
+            color: @_siteTextColor;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1rem;
+            background: none; border: none; text-align: left; cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .public-site .mobile-nav-link:hover { background: #f8fafc; color: @_siteAccentColor; }
+        .public-site .mobile-nav-link.active { color: @_siteAccentColor; border-left: 3px solid @_siteAccentColor; }
+        .public-site .mobile-nav-link .chevron { color: #94a3b8; font-size: 0.85rem; }
+        .public-site .mobile-submenu {
+            background: #f8fafc;
+            padding: 4px 0 10px 0;
+        }
+        .public-site .mobile-subnav-link {
+            display: block;
+            padding: 10px 24px 10px 40px;
+            color: @_siteTextColor;
+            text-decoration: none;
+            font-size: 0.88rem;
+            opacity: 0.85;
+        }
+        .public-site .mobile-subnav-link:hover { color: @_siteAccentColor; opacity: 1; }
+        .public-site .mobile-menu-footer {
+            padding: 20px;
+            border-top: 1px solid #f1f5f9;
+        }
+        @@keyframes fadeInBd { from { opacity: 0 } to { opacity: 1 } }
+
+        /* Mobilde: desktop menü + nav-group gizlensin, hamburger + drawer görünür */
+        @@media (max-width: 1024px) {
+            .public-site .nav-group { display: none !important; }
+            .public-site.menu-centered-split .main-header .pub-container {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+        }
+        @@media (min-width: 1025px) {
+            .public-site .mobile-menu-drawer { display: none; }
+            .public-site .mobile-menu-backdrop { display: none; }
+        }
+    </style>
+}
+
+<div class="public-site menu-@(_menuStyle) menu-case-@(_menuCase) @(_isSearchOpen ? "search-blur" : "") @(_layoutVariant != LayoutVariant.Default ? "frues-mobile-active" : "")" dir="@(L.IsRtl ? "rtl" : "ltr")">
+
+    @* Üst ince iletişim/sosyal medya şeridi — Settings'ten kapatılabilir. *@
+    @if (_topbarEnabled && _menuStyle == "centered-split")
+    {
+        <div class="topbar-strip">
+            <div class="pub-container">
+                <div class="tb-left" style="display:flex; align-items:center; gap:4px;">
+                    @if (!string.IsNullOrEmpty(_companyPhone1))
+                    {
+                        <a href="tel:@_companyPhone1" style="display:inline-flex; align-items:center; gap:6px;">
+                            <span>📞</span><span>@_companyPhone1</span>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(_companyEmail))
+                    {
+                        <span class="tb-divider">|</span>
+                        <a href="mailto:@_companyEmail" style="display:inline-flex; align-items:center; gap:6px;">
+                            <span>✉️</span><span>@_companyEmail</span>
+                        </a>
+                    }
+                </div>
+                <div class="tb-social">
+                    @if (!string.IsNullOrEmpty(_smFacebook)) { <a href="@_smFacebook" target="_blank" title="Facebook"><i class="fab fa-facebook-f"></i></a> }
+                    @if (!string.IsNullOrEmpty(_smInstagram)) { <a href="@_smInstagram" target="_blank" title="Instagram"><i class="fab fa-instagram"></i></a> }
+                    @if (!string.IsNullOrEmpty(_smLinkedin)) { <a href="@_smLinkedin" target="_blank" title="LinkedIn"><i class="fab fa-linkedin-in"></i></a> }
+                    @if (!string.IsNullOrEmpty(_smYoutube)) { <a href="@_smYoutube" target="_blank" title="YouTube"><i class="fab fa-youtube"></i></a> }
+                    @if (!string.IsNullOrEmpty(_smX)) { <a href="@_smX" target="_blank" title="X"><i class="fab fa-x-twitter"></i></a> }
+                    @if (!string.IsNullOrEmpty(_smTiktok)) { <a href="@_smTiktok" target="_blank" title="TikTok"><i class="fab fa-tiktok"></i></a> }
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_previewThemeId.HasValue)
+    {
+        <div class="theme-preview-banner" style="background:@_siteAccentColor; color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; position:sticky; top:0; z-index:1100; font-family:var(--font);">
+            <span style="font-weight:700; font-size:0.92rem;">
+                👁 Önizleme: <strong>@_previewThemeName</strong> · Değişiklikler kaydedilmedi.
+            </span>
+            <div style="display:flex; gap:8px;">
+                <button @onclick="ApplyPreviewedTheme" style="background:#fff; color:@_siteAccentColor; border:none; padding:8px 18px; border-radius:6px; font-weight:800; cursor:pointer; font-size:0.82rem;">UYGULA</button>
+                <button @onclick="ClosePreview" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.6); padding:8px 14px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.82rem;">KAPAT</button>
+            </div>
+        </div>
+    }
+
+    <!-- FRUES LAYOUT VARIANTS (desktop only — mobil PublicLayout'un sol-hamburger header'ı çalışır) -->
+    @switch (_layoutVariant)
+    {
+        case LayoutVariant.Frues1:
+            <Frues1Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)" />
+            break;
+        case LayoutVariant.Frues2:
+            <Frues2Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)"
+                          OnLanguageChanged="@(v => OnLangChange(v))" />
+            break;
+        case LayoutVariant.Frues3:
+            <Frues3Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)" />
+            break;
+        case LayoutVariant.Frues4:
+            <Frues4Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)"
+                          OnMenuClicked="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)" />
+            break;
+        case LayoutVariant.Frues5:
+            <Frues5Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)" />
+            break;
+    }
+
+    <!-- MODERN NAVBAR — default + tüm mobil (LayoutVariant=Default OR ekran ≤1024px) -->
+    <header class="main-header @(_layoutVariant != LayoutVariant.Default ? "main-header-hidden-desktop" : "")" style="position: sticky; top: 0; z-index: 1001; background: rgba(255,255,255,0.9); backdrop-filter: blur(15px); border-bottom: 1px solid rgba(0,0,0,0.05); transition: all 0.3s;">
+        <div class="pub-container" style="display:flex; align-items:center; justify-content:space-between; height: 90px; gap:32px;">
+            <div class="header-logo-wrap" style="display:flex; align-items:center; gap:10px; min-width:0; flex-shrink:0; padding-right:16px;">
+                <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn-left"
+                              Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)"
+                              aria-label="Menu"
+                              Style="border-radius:50%; width:42px; min-width:42px; height:42px;" />
+                <a href="/" class="brand-logo" style="display:flex; align-items:center; text-decoration:none; min-width:0;">
+                    @if (!string.IsNullOrEmpty(_logoUrl))
+                    {
+                        <img src="@_logoUrl" alt="@(_companyName ?? "GioWeb")" class="brand-logo-img" />
+                    }
+                    else
+                    {
+                        <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" class="brand-logo-img" />
+                    }
+                </a>
+            </div>
+
+            <div class="nav-group" style="display:flex; gap:24px; align-items:center; height:80px;">
+            <div class="nav-links-desktop nav-left" style="display:flex; gap:24px; align-items:center; height:80px;">
+                <a href="/" class="nav-link @ActiveClass("/")" style="display:flex; align-items:center; height:100%;">@L["Home"]</a>
+                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center; height:80px;" @onmouseenter="@(() => _isCategoryMenuOpen = true)" @onmouseleave="@(() => _isCategoryMenuOpen = false)">
+                    <a href="/urunler" class="nav-link @ActiveClass("/urunler")" style="display:flex; align-items:center; height:100%;">@L["Products"]</a>
+                    
+                    @if (_isCategoryMenuOpen)
+                    {
+                        <!-- BRIDGE DIV TO PREVENT CLOSING -->
+                        <div style="position:absolute; top:0; left:0; width:100%; height:120px; background:transparent;" @onmouseenter="@(() => _isCategoryMenuOpen = true)"></div>
+                        
+                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:80px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:40px 0; z-index:1002; animation: pxSlideDown 0.3s ease;">
+                            <div class="pub-container" @onmouseenter="@(() => _isCategoryMenuOpen = true)">
+                                <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 25px 15px;">
+                                    @foreach (var c in _categories)
+                                    {
+                                        <div @onclick="@(() => { _isCategoryMenuOpen = false; Nav.NavigateTo($"/urunler?cat={c.Id}"); })"
+                                             style="cursor:pointer; text-align:center; padding:8px; border-radius:12px; background:#fff; border:1px solid color-mix(in srgb, var(--primary) 30%, white); transition:0.2s; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;" class="cat-menu-item">
+                                            @if (!string.IsNullOrEmpty(c.ImageUrl))
+                                            {
+                                                <img src="@c.ImageUrl" style="width:100%; height:60px; object-fit:contain; margin-bottom:6px;" />
+                                            }
+                                            else
+                                            {
+                                                <RadzenIcon Icon="folder" Style="font-size:1.5rem; color:#cbd5e1; margin-bottom:6px;" />
+                                            }
+                                            <RadzenText Text="@L.GetLocalizedProperty(c, "Name")"
+                                                        TextStyle="TextStyle.Caption" Style="font-weight:700; color:#475569; display:block; font-size:0.7rem; line-height:1.2;" />
+                                            @if (c.Children?.Any() == true)
+                                            {
+                                                <div class="menu-subcat-flyout" @onclick:stopPropagation="true" @onclick:preventDefault="true">
+                                                    @foreach (var sub in c.Children.OrderBy(s => s.SortOrder))
+                                                    {
+                                                        var subId = sub.Id;
+                                                        <div class="menu-subcat-chip" style="cursor:pointer;"
+                                                             @onclick:stopPropagation="true"
+                                                             @onclick="@(() => { _isCategoryMenuOpen = false; Nav.NavigateTo($"/urunler?cat={subId}"); })">
+                                                            @if (!string.IsNullOrEmpty(sub.ImageUrl))
+                                                            {
+                                                                <img src="@sub.ImageUrl" alt="@sub.NameTr" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <RadzenIcon Icon="folder" Style="font-size:1rem; color:#cbd5e1;" />
+                                                            }
+                                                            <span>@L.GetLocalizedProperty(sub, "Name")</span>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <a href="/koleksiyonlar" class="nav-link @ActiveClass("/koleksiyonlar")" style="display:flex; align-items:center; height:100%;">@_menuCollectionsTitle</a>
+                <a href="/hakkimizda" class="nav-link @ActiveClass("/hakkimizda")" style="display:flex; align-items:center; height:100%;">@L["About"]</a>
+            </div>
+
+            <div class="nav-links-desktop nav-right" style="display:flex; gap:24px; align-items:center; height:80px;">
+                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center; height:80px;" @onmouseenter="@(() => _isSectorMenuOpen = true)" @onmouseleave="@(() => _isSectorMenuOpen = false)">
+                    <a href="/projeler" class="nav-link @ActiveClass("/projeler")" style="display:flex; align-items:center; height:100%;">@_menuProjectsTitle</a>
+                    @if (_isSectorMenuOpen)
+                    {
+                        <!-- BRIDGE DIV TO PREVENT CLOSING -->
+                        <div style="position:absolute; top:0; left:0; width:100%; height:120px; background:transparent;" @onmouseenter="@(() => _isSectorMenuOpen = true)"></div>
+                        
+                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:80px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:0; z-index:1002; animation: pxSlideDown 0.3s ease;">
+                            <div class="pub-container" @onmouseenter="@(() => _isSectorMenuOpen = true)" style="height: 350px; padding: 0;">
+                                <div style="display: flex; width: 100%; height: 100%;">
+                                    @foreach (var s in _sectors)
+                                    {
+                                        <div @onclick="@(() => { _isSectorMenuOpen = false; Nav.NavigateTo($"/projeler?sec={s.Id}"); })" 
+                                             style="flex: 1; position: relative; cursor: pointer; overflow: hidden; height: 100%; transition: 0.4s;" class="sector-menu-item">
+                                            <div style="position: absolute; inset: 0; background-image: url('@s.ImageUrl'); background-size: cover; background-position: center; transition: 0.6s;" class="sector-bg-img"></div>
+                                            <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.3); transition: 0.3s;" class="sector-item-overlay"></div>
+                                            <div style="position: absolute; bottom: 30px; left: 0; right: 0; text-align: center; z-index: 2;">
+                                                <RadzenText Text="@L.GetLocalizedProperty(s, "Name")" 
+                                                            Style="font-weight:900; color:white; display:block; font-size:1.1rem; text-transform: uppercase; letter-spacing: 1px; transition: 0.3s;" class="sector-item-text" />
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <a href="/referanslar" class="nav-link @ActiveClass("/referanslar")" style="display:flex; align-items:center; height:100%;">@L["References"]</a>
+                <a href="/blog" class="nav-link @ActiveClass("/blog")" style="display:flex; align-items:center; height:100%;">@L["Blog"]</a>
+                <a href="/iletisim" class="nav-link @ActiveClass("/iletisim")" style="display:flex; align-items:center; height:100%;">@L["Contact"]</a>
+            </div>
+            </div> @* /.nav-group *@
+
+            <div class="nav-icons" style="display:flex; align-items:center; gap:15px;">
+                @if (_shopEnabled && !string.IsNullOrWhiteSpace(_shopUrl))
+                {
+                    <a href="@_shopUrl" target="_blank" rel="noopener" class="shop-cta"
+                       style="display:flex; align-items:center; gap:6px; background:@_siteAccentColor; color:#fff; font-weight:800; font-size:0.82rem; letter-spacing:1.5px; padding:11px 22px; border-radius:10px; text-decoration:none; text-transform:uppercase; box-shadow:0 4px 14px rgba(0,0,0,0.12);">
+                        <RadzenIcon Icon="shopping_cart" Style="font-size:1.1rem;" /> SHOP
+                    </a>
+                }
+                @if (_b4bEnabled && !string.IsNullOrWhiteSpace(_b4bUrl))
+                {
+                    <a href="@_b4bUrl" target="_blank" rel="noopener" class="b4b-cta"
+                       style="--b4b-accent:@_siteAccentColor; display:flex; align-items:center; gap:6px; background:#fff; color:@_siteAccentColor; border:2px solid @_siteAccentColor; font-weight:800; font-size:0.82rem; letter-spacing:1.5px; padding:9px 20px; border-radius:10px; text-decoration:none; text-transform:uppercase;">
+                        <RadzenIcon Icon="login" Style="font-size:1.1rem;" /> B4B GİRİŞ
+                    </a>
+                }
+                <!-- SEARCH TRIGGER -->
+                <RadzenButton Icon="search" ButtonStyle="ButtonStyle.Light" Click="@(() => _isSearchOpen = !_isSearchOpen)" Style="border-radius:50%; width:40px; min-width:40px; height:40px;" />
+                
+                <!-- WISHLIST ICON -->
+                <div style="position:relative; cursor:pointer;" @onclick="@(() => Nav.NavigateTo("/urunler?fav=1"))" title="@L["MyFavorites"]">
+                    <RadzenIcon Icon="favorite" Style="@($"font-size: 1.8rem; color: {(Wishlist.Items.Any() ? "var(--rz-primary)" : "#cbd5e1")};")" />
+                    @if (Wishlist.Items.Any())
+                    {
+                        <span style="position:absolute; top:-5px; right:-8px; background:red; color:white; border-radius:50%; width:18px; height:18px; font-size:0.65rem; display:flex; align-items:center; justify-content:center; font-weight:bold; border:2px solid white;">@Wishlist.Items.Count</span>
+                    }
+                </div>
+
+                <div style="width:145px;" class="lang-drop">
+                    <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
+                                    TextProperty="Name" ValueProperty="Code"
+                                    Value="@L.CurrentLanguage" Change="@OnLangChange"
+                                    Style="width:100%; height:42px; border-radius:12px; border:1px solid #e2e8f0; font-size: 0.85rem;" 
+                                    PopupStyle="border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.1);" />
+                </div>
+                <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn" Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)" Style="border-radius:50%; width:42px; min-width:42px; height:42px;" />
+            </div>
+        </div>
+        
+        <!-- SEARCH OVERLAY (GIOB2C / DEKOLOTUS STYLE) -->
+        @if (_isSearchOpen)
+        {
+            <div class="search-overlay-fullscreen" style="position:absolute; left:0; right:0; top:80px; background:white; box-shadow: 0 15px 40px rgba(0,0,0,0.1); border-top:1px solid #f1f5f9; padding: 30px 0; z-index: 1000; animation: pxSlideDown 0.3s ease;">
+                <div class="pub-container">
+                    <div class="search-overlay-box">
+                        <RadzenIcon Icon="search" Style="position:absolute; left:22px; top:50%; transform:translateY(-50%); color:var(--rz-primary); font-size:1.6rem; pointer-events:none;" />
+                        <input type="text" class="search-overlay-input" placeholder="@L["SearchPlaceholder"]" autofocus
+                               value="@_searchQuery" @oninput="OnSearchInput"
+                               @onkeydown="@(e => { if (e.Key == "Enter" && !string.IsNullOrEmpty(_searchQuery)) Nav.NavigateTo($"/urunler?q={_searchQuery}"); })" />
+                        <button type="button" class="search-overlay-close" aria-label="@L["Close"]"
+                                @onclick="@(() => { _isSearchOpen = false; _searchQuery = string.Empty; _searchResults.Clear(); })">
+                            <RadzenIcon Icon="close" Style="font-size:1.2rem;" />
+                        </button>
+                    </div>
+
+                    @if (_searchResults.Any())
+                    {
+                        <div class="search-results-elegant" style="margin-top:40px; max-height: 500px; overflow-y:auto; padding:0 20px;">
+                            <div style="font-size: 0.8rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 20px;">@L["SearchResults"]</div>
+                            <RadzenRow Gap="1.5rem">
+                                @foreach (var res in _searchResults)
+                                {
+                                    <RadzenColumn Size="12" SizeMD="6">
+                                        <div class="search-card-item" @onclick="@(() => GoToResult(res))" 
+                                             style="display:flex; align-items:center; gap:20px; padding:15px; border-radius:15px; background:#f8fafc; cursor:pointer; transition:all 0.2s; border:1px solid transparent;">
+                                            <div style="width:70px; height:70px; background:white; border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid #eee;">
+                                                <img src="@res.Image" style="width:100%; height:100%; object-fit:contain;" />
+                                            </div>
+                                            <div style="flex:1;">
+                                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                                    <span style="font-weight:800; color:var(--primary); font-size:1rem;">@res.Name</span>
+                                                    @if(res.Type == "product") {
+                                                        <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@res.Category" Style="font-size:0.6rem; border-radius:4px;" />
+                                                    } else {
+                                                        <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@L["Project"]" Style="font-size:0.6rem; border-radius:4px;" />
+                                                    }
+                                                </div>
+                                                <div style="font-size:0.8rem; color:#64748b; margin-top:5px; display:flex; gap:15px; align-items:center;">
+                                                    <span style="background:#eef2f3; padding:2px 8px; border-radius:4px; font-weight:700;">#@res.Code</span>
+                                                    @if(!string.IsNullOrEmpty(res.Brand)){ <span>@res.Brand</span> }
+                                                </div>
+                                            </div>
+                                            <RadzenIcon Icon="arrow_forward" Style="color:var(--rz-primary); font-size:1.2rem;" />
+                                        </div>
+                                    </RadzenColumn>
+                                }
+                            </RadzenRow>
+                        </div>
+                    }
+                    else if (!string.IsNullOrEmpty(_searchQuery) && _searchQuery.Length > 2)
+                    {
+                        <div style="text-align:center; padding:50px 0; color:#94a3b8;">
+                            <RadzenIcon Icon="sentiment_dissatisfied" Style="font-size:3rem; margin-bottom:10px;" />
+                            <div>@L["NoResultsFound"]</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </header>
+
+    @* ============ MOBİL DRAWER MENÜ (1024px altı) ============ *@
+    @if (_isMobileMenuOpen)
+    {
+        <div class="mobile-menu-backdrop" @onclick="@(() => _isMobileMenuOpen = false)"></div>
+    }
+    <aside class="mobile-menu-drawer @(_isMobileMenuOpen ? "open" : "")">
+        <div class="mobile-menu-header">
+            @if (!string.IsNullOrEmpty(_logoUrl))
+            {
+                <img src="@_logoUrl" alt="logo" style="height:38px;" />
+            }
+            else
+            {
+                <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" style="height:38px;" />
+            }
+            <button class="mobile-menu-close" @onclick="@(() => _isMobileMenuOpen = false)" aria-label="Close">✕</button>
+        </div>
+        <nav class="mobile-nav">
+            <a href="/" class="mobile-nav-link @ActiveClass("/")" @onclick="@(() => _isMobileMenuOpen = false)">@L["Home"]</a>
+
+            @* Products — expandable (kategoriler) *@
+            <button type="button" class="mobile-nav-link expandable" @onclick="@(() => _mobileProductsExpanded = !_mobileProductsExpanded)">
+                <span>@L["Products"]</span>
+                <span class="chevron">@(_mobileProductsExpanded ? "▴" : "▾")</span>
+            </button>
+            @if (_mobileProductsExpanded)
+            {
+                <div class="mobile-submenu">
+                    <a href="/urunler" @onclick="@(() => _isMobileMenuOpen = false)" class="mobile-subnav-link">@L["All"] — @L["Products"]</a>
+                    @foreach (var c in _categories)
+                    {
+                        <a href="/urunler?cat=@c.Id" @onclick="@(() => _isMobileMenuOpen = false)" class="mobile-subnav-link">
+                            @L.GetLocalizedProperty(c, "Name")
+                        </a>
+                    }
+                </div>
+            }
+
+            <a href="/koleksiyonlar" class="mobile-nav-link @ActiveClass("/koleksiyonlar")" @onclick="@(() => _isMobileMenuOpen = false)">@_menuCollectionsTitle</a>
+            <a href="/hakkimizda" class="mobile-nav-link @ActiveClass("/hakkimizda")" @onclick="@(() => _isMobileMenuOpen = false)">@L["About"]</a>
+
+            @* Projects — expandable (sektörler) *@
+            <button type="button" class="mobile-nav-link expandable" @onclick="@(() => _mobileProjectsExpanded = !_mobileProjectsExpanded)">
+                <span>@_menuProjectsTitle</span>
+                <span class="chevron">@(_mobileProjectsExpanded ? "▴" : "▾")</span>
+            </button>
+            @if (_mobileProjectsExpanded)
+            {
+                <div class="mobile-submenu">
+                    <a href="/projeler" @onclick="@(() => _isMobileMenuOpen = false)" class="mobile-subnav-link">@L["All"] — @_menuProjectsTitle</a>
+                    @foreach (var s in _sectors)
+                    {
+                        <a href="/projeler?sec=@s.Id" @onclick="@(() => _isMobileMenuOpen = false)" class="mobile-subnav-link">
+                            @L.GetLocalizedProperty(s, "Name")
+                        </a>
+                    }
+                </div>
+            }
+
+            <a href="/referanslar" class="mobile-nav-link @ActiveClass("/referanslar")" @onclick="@(() => _isMobileMenuOpen = false)">@L["References"]</a>
+            <a href="/blog" class="mobile-nav-link @ActiveClass("/blog")" @onclick="@(() => _isMobileMenuOpen = false)">@L["Blog"]</a>
+            <a href="/iletisim" class="mobile-nav-link @ActiveClass("/iletisim")" @onclick="@(() => _isMobileMenuOpen = false)">@L["Contact"]</a>
+
+            @* Mobilde sağ tarafta gizlediğimiz CTA'ların erişimi *@
+            <a href="/urunler?fav=1" class="mobile-nav-link" @onclick="@(() => _isMobileMenuOpen = false)">
+                ❤ @L["MyFavorites"]@(Wishlist.Items.Any() ? $" ({Wishlist.Items.Count})" : "")
+            </a>
+            @if (_shopEnabled && !string.IsNullOrWhiteSpace(_shopUrl))
+            {
+                <a href="@_shopUrl" target="_blank" rel="noopener" class="mobile-nav-link" style="color:@_siteAccentColor; font-weight:800;" @onclick="@(() => _isMobileMenuOpen = false)">🛒 SHOP</a>
+            }
+            @if (_b4bEnabled && !string.IsNullOrWhiteSpace(_b4bUrl))
+            {
+                <a href="@_b4bUrl" target="_blank" rel="noopener" class="mobile-nav-link" style="color:@_siteAccentColor; font-weight:800;" @onclick="@(() => _isMobileMenuOpen = false)">🔐 B4B GİRİŞ</a>
+            }
+        </nav>
+        <div class="mobile-menu-footer">
+            <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
+                            TextProperty="Name" ValueProperty="Code"
+                            Value="@L.CurrentLanguage" Change="@OnLangChange"
+                            Style="width:100%;" />
+        </div>
+    </aside>
+
+    <main>
+        <AnnouncementPopup />
+        @Body
+    </main>
+
+    @* Seasonal tema fon müziği — sadece URL set edilmişse ve admin IsMusicEnabled açtıysa *@
+    @if (!string.IsNullOrEmpty(_themeMusicUrl))
+    {
+        <div class="theme-music-player" style="position:fixed; bottom:30px; left:30px; z-index:9997;
+                    background:rgba(15,23,42,0.85); color:white; backdrop-filter:blur(10px);
+                    border-radius:50px; padding:10px 18px; display:flex; align-items:center; gap:10px;
+                    box-shadow:0 8px 20px rgba(0,0,0,0.3); cursor:pointer;
+                    transition:all 0.2s; font-size:0.85rem; font-weight:600;"
+             @onclick="ToggleThemeMusic"
+             title="@_themeMusicLabel">
+            <i class="fas @(_themeMusicPlaying ? "fa-pause" : "fa-play")"></i>
+            <span>@L["ThemeMusic"]</span>
+        </div>
+        <audio @ref="_themeMusicAudio" src="@_themeMusicUrl" loop preload="metadata"></audio>
+    }
+
+    <!-- UNIFIED LIVE SUPPORT -->
+    <div class="live-support-wrapper" style="position:fixed; bottom:30px; right:30px; z-index:9999;">
+        @if (_isSupportOpen)
+        {
+            <div class="support-window shadow-lg" style="width:360px; height:580px; background:white; border-radius:24px; overflow:hidden; display:flex; flex-direction:column; margin-bottom:20px; border:1px solid #eef2f3; z-index:10005;">
+                <div style="background:#82c91e; padding:25px; color:white; display:flex; justify-content:space-between; align-items:center;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="width:44px; height:44px; background:rgba(255,255,255,0.2); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">👋</div>
+                        <div>
+                            <div style="font-weight:800; font-size:1rem;">Proffice @L["Support"]</div>
+                            <div style="font-size:0.7rem; opacity:0.9;">@(_isAdminOnline ? L["Online"] : L["Assistant"])</div>
+                        </div>
+                    </div>
+                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _isSupportOpen = false)" Style="background:transparent; color:white;" />
+                </div>
+                
+                <div id="unified-chat-box" style="flex:1; padding:20px; overflow-y:auto; background:#fff; display:flex; flex-direction:column; gap:12px;">
+                     <div style="background:#f8fafc; padding:15px; border-radius:18px; border-bottom-left-radius:4px; font-size:0.9rem; border:1px solid #f1f5f9; max-width:85%; color:#475569;">
+                         @L["AiAssistantGreeting"]
+                     </div>
+                     @foreach (var m in _liveChatHistory)
+                     {
+                         <div style="display:flex; justify-content:@(m.IsFromAdmin || m.SenderName == "AI" ? "flex-start" : "flex-end");">
+                             <div style="max-width:85%; padding:12px 16px; border-radius:18px; font-size:0.9rem; line-height:1.5; 
+                                         background:@(m.IsFromAdmin || m.SenderName == "AI" ? "#f8fafc" : "#82c91e"); 
+                                         color:@(m.IsFromAdmin || m.SenderName == "AI" ? "#334155" : "white");
+                                         border-bottom-@(m.IsFromAdmin || m.SenderName == "AI" ? "left" : "right")-radius:4px;
+                                         border:@(m.IsFromAdmin || m.SenderName == "AI" ? "1px solid #f1f5f9" : "none");">
+                                 @m.Message
+                             </div>
+                         </div>
+                     }
+                     @if (_supportTyping)
+                     {
+                         <div style="font-size:0.7rem; color:#94a3b8; display:flex; align-items:center; gap:5px; margin-left:10px;">
+                             <span>@L["AiAssistantTypingShort"]</span>
+                             <RadzenProgressBar Mode="ProgressBarMode.Indeterminate" Style="width:30px; height:4px; border-radius:10px;" />
+                         </div>
+                     }
+                </div>
+
+                <div style="padding:18px; border-top:1px solid #f1f5f9; background:white; display:flex; gap:10px;">
+                     <RadzenTextBox Placeholder="@L["EnterMessage"]" @bind-Value="_supportInMsg" Style="flex:1; border-radius:25px; height:46px; border:1px solid #e2e8f0; padding:0 18px;" @onkeydown="@(async e => { if (e.Key == "Enter") await ProcessSupportMsg(); })" />
+                     <RadzenButton Icon="send" ButtonStyle="ButtonStyle.Success" Click="@ProcessSupportMsg" Style="border-radius:50%; width:46px; height:46px; background:#82c91e;" />
+                </div>
+            </div>
+        }
+        
+        <RadzenButton Icon="@(_isSupportOpen ? "keyboard_arrow_down" : "chat")" 
+                      ButtonStyle="ButtonStyle.Success" 
+                      Click="@ToggleSupport" 
+                      Style="width:64px; height:64px; border-radius:50%; box-shadow:0 12px 24px rgba(130, 201, 30, 0.3); background:#82c91e;" />
+    </div>
+
+    <!-- FOOTER VARIANT — Default ise mevcut markup, FruesClean4Col ise yeni component -->
+    @if (_footerVariant == FooterVariant.FruesClean4Col)
+    {
+        <FruesClean4ColFooter />
+    }
+    else
+    {
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="pub-container footer-content">
+            <RadzenRow Gap="2rem">
+                <!-- Branding Column -->
+                <RadzenColumn Size="12" SizeMD="4">
+                    <div class="footer-brand">
+                        @if (!string.IsNullOrEmpty(_logoUrl))
+                        {
+                            <img src="@_logoUrl" alt="@(_companyName ?? "GioWeb")" class="footer-logo" style="max-height:60px; width:auto; margin-bottom:15px;" />
+                        }
+                        else
+                        {
+                            <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb") Logo" class="footer-logo" />
+                        }
+                        <p class="footer-desc">@(string.IsNullOrWhiteSpace(_footerDescription) ? L["FooterDescription"] : _footerDescription)</p>
+                    </div>
+                </RadzenColumn>
+
+                <!-- Quick Links Column -->
+                @if (_footerQuickMenuEnabled)
+                {
+                    <RadzenColumn Size="12" SizeMD="2">
+                        <h4 class="footer-title">@L["QuickLinks"]</h4>
+                        <ul class="footer-links">
+                            <li><a href="/">@L["Home"]</a></li>
+                            <li><a href="/urunler">@L["Products"]</a></li>
+                            <li><a href="/projeler">@_menuProjectsTitle</a></li>
+                            <li><a href="/koleksiyonlar">@_menuCollectionsTitle</a></li>
+                            <li><a href="/hakkimizda">@L["About"]</a></li>
+                        </ul>
+                    </RadzenColumn>
+                }
+
+                <!-- Contact Column -->
+                @if (_footerContactEnabled)
+                {
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <h4 class="footer-title">@L["ContactInfo"]</h4>
+                        <div class="footer-contact-item">
+                            <RadzenIcon Icon="place" />
+                            <span>@_companyAddress @(!string.IsNullOrEmpty(_companyDistrict) ? _companyDistrict : "") @(!string.IsNullOrEmpty(_companyCity) ? "/ " + _companyCity : "")</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(_companyEmail))
+                        {
+                            <div class="footer-contact-item">
+                                <RadzenIcon Icon="email" />
+                                <span>@_companyEmail</span>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyPhone1))
+                        {
+                            <div class="footer-contact-item">
+                                <RadzenIcon Icon="phone" />
+                                <a href="tel:@_companyPhone1">@_companyPhone1</a>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyPhone2))
+                        {
+                            <div class="footer-contact-item">
+                                <RadzenIcon Icon="phone" />
+                                <a href="tel:@_companyPhone2">@_companyPhone2</a>
+                            </div>
+                        }
+                    </RadzenColumn>
+                }
+
+                <!-- Newsletter/Social Column -->
+                <RadzenColumn Size="12" SizeMD="3">
+                    <h4 class="footer-title">@L["FollowUs"]</h4>
+                    <div class="footer-social-box">
+                        @if (!string.IsNullOrEmpty(_smFacebook)) { <a href="@_smFacebook" target="_blank" class="social-btn fb"><i class="fab fa-facebook-f"></i></a> }
+                        @if (!string.IsNullOrEmpty(_smInstagram)) { <a href="@_smInstagram" target="_blank" class="social-btn ig"><i class="fab fa-instagram"></i></a> }
+                        @if (!string.IsNullOrEmpty(_smLinkedin)) { <a href="@_smLinkedin" target="_blank" class="social-btn in"><i class="fab fa-linkedin-in"></i></a> }
+                        @if (!string.IsNullOrEmpty(_smX)) { <a href="@_smX" target="_blank" class="social-btn tw"><i class="fab fa-twitter"></i></a> }
+                        @if (!string.IsNullOrEmpty(_smYoutube)) { <a href="@_smYoutube" target="_blank" class="social-btn yt"><i class="fab fa-youtube"></i></a> }
+                        @if (!string.IsNullOrEmpty(_smTiktok)) { <a href="@_smTiktok" target="_blank" class="social-btn tk"><i class="fab fa-tiktok"></i></a> }
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+        </div>
+
+        <div class="footer-bottom">
+            <div class="pub-container footer-bottom-inner">
+                <div class="copyright">
+                    <span class="brand-name">@(_companyName ?? "GioWeb")</span> &copy; @DateTime.Now.Year @L["AllRightsReserved"]
+                </div>
+                <div class="footer-bottom-links">
+                    <a href="/hakkimizda">@L["About"]</a>
+                    <a href="/iletisim">@L["Contact"]</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+    }
+</div>
+
+<RadzenDialog />
+<RadzenNotification />
+<RadzenTooltip />
+<RadzenContextMenu />
+
+<style>
+    .nav-link { text-decoration: none; color: #64748b; font-weight: 700; font-size: 0.95rem; transition: 0.2s; border-bottom: 3px solid transparent; padding: 10px 0; }
+    .nav-link:hover, .nav-link.active { color: #000000 !important; border-bottom-color: #ff5757 !important; }
+    .search-card-item:hover { background: #eff6ff !important; border-color: var(--rz-primary) !important; transform: translateX(5px); }
+    .search-blur main { filter: blur(5px); }
+    .search-overlay-box { position: relative; max-width: 760px; margin: 0 auto; }
+    .search-overlay-input { width: 100%; box-sizing: border-box; height: 56px; padding: 0 60px; border-radius: 30px; border: 2px solid var(--rz-primary); font-size: 1.05rem; outline: none; box-shadow: 0 6px 18px rgba(var(--rz-primary-rgb),0.12); }
+    .search-overlay-input::placeholder { color: #94a3b8; }
+    .search-overlay-close { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; background: #f1f5f9; color: #64748b; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+    .search-overlay-close:hover { background: var(--rz-primary); color: #fff; }
+    .shop-cta, .b4b-cta { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, background .15s ease, color .15s ease; }
+    .shop-cta:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 9px 24px rgba(0,0,0,0.28) !important; }
+    .shop-cta:active { transform: translateY(0); }
+    .b4b-cta:hover { transform: translateY(-2px); background: var(--b4b-accent) !important; color: #fff !important; box-shadow: 0 9px 24px rgba(0,0,0,0.20); }
+    .b4b-cta:hover i { color: #fff !important; }
+    .b4b-cta:active { transform: translateY(0); }
+    .support-window { animation: pxSlideUp 0.4s cubic-bezier(0.165, 0.84, 0.44, 1); }
+    @@keyframes pxSlideUp { from { transform: translateY(30px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+    @@keyframes pxSlideDown { from { transform: translateY(-30px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+    /* LayoutVariant Frues* aktifken default header'ı 1024px+ ekranda gizle (mobilde drawer'a düşülür) */
+    @@media (min-width: 1025px) { .main-header-hidden-desktop { display: none !important; } }
+    .mobile-menu-btn, .mobile-menu-btn-left { display: none !important; }
+    @@media (max-width: 1024px) {
+        .nav-links-desktop { display: none !important; }
+        /* Hamburger SOLDA göster — sağdakini sakla, header sıkışmasın */
+        .mobile-menu-btn-left { display: inline-flex !important; }
+        /* Mobilde sağdaki SHOP / B4B / dil dropdown gizli; mobil drawer'dan erişilir */
+        .shop-cta, .b4b-cta, .lang-drop { display: none !important; }
+        /* Wishlist'i de küçük ekranda gizle, drawer'a taşıyacağız */
+        .nav-icons > div[title] { display: none !important; }
+        /* Header iç boşlukları sıkışsın */
+        .main-header .pub-container { padding: 0 12px !important; height: 64px !important; }
+        .nav-icons { gap: 6px !important; }
+
+        /* Frues teması seçildiğinde mobil header'a Frues4 estetiği — tema accent border altta + temiz tipografi */
+        .frues-mobile-active .main-header { border-bottom: 2px solid @_siteAccentColor !important; background: #fff !important; }
+        .frues-mobile-active .mobile-menu-btn-left { background: color-mix(in srgb, @_siteAccentColor 8%, #fff) !important; color: @_siteAccentColor !important; }
+        .frues-mobile-active .brand-logo img { transform: scale(0.95); }
+    }
+    .cat-menu-item { position: relative; }
+    .cat-menu-item:hover {
+        border: 3px solid var(--primary) !important;
+        box-shadow: 0 10px 20px rgba(196, 30, 30, 0.1);
+        transform: translateY(-5px);
+        z-index: 50;
+    }
+    .menu-subcat-flyout {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        min-width: 240px;
+        max-width: min(880px, 90vw);
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+        border: 1px solid rgba(0,0,0,0.06);
+        padding: 22px 12px 12px;  /* top padding bridges the visual gap and keeps hit-area connected */
+        margin-top: 0;
+        display: grid;
+        grid-template-rows: repeat(5, auto);
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(200px, 1fr);
+        gap: 6px 14px;  /* row-gap column-gap — daha geniş column boşluğu okunaklı */
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+        z-index: 60;
+        text-align: left;
+    }
+    .menu-subcat-flyout::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%) rotate(45deg);
+        width: 12px; height: 12px;
+        background: #fff;
+        border-left: 1px solid rgba(0,0,0,0.06);
+        border-top: 1px solid rgba(0,0,0,0.06);
+    }
+    .cat-menu-item:hover .menu-subcat-flyout,
+    .menu-subcat-flyout:hover {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(-50%) translateY(0);
+        pointer-events: auto;
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0s;
+    }
+    .menu-subcat-chip {
+        display: flex; align-items: center; gap: 8px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid transparent;
+        text-decoration: none;
+        color: #0f172a;
+        transition: 0.15s;
+    }
+    .menu-subcat-chip:hover {
+        background: #fff;
+        border-color: var(--primary);
+        box-shadow: 0 4px 10px rgba(196,30,30,0.08);
+    }
+    .menu-subcat-chip img { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; background:#fff; border:1px solid #eef2f7; flex-shrink:0; }
+    .menu-subcat-chip span { font-size: 0.78rem; font-weight: 700; line-height: 1.2; }
+    .int-cat-card:hover {
+        border: 3px solid var(--primary) !important;
+        box-shadow: 0 10px 30px rgba(196, 30, 30, 0.15) !important;
+        transform: translateY(-5px);
+    }
+    .sector-menu-item:hover .sector-bg-img { transform: scale(1.1); }
+    .sector-menu-item:hover .sector-item-overlay { background: rgba(196, 30, 30, 0.6) !important; }
+    .sector-menu-item:hover .sector-item-text { transform: scale(1.1); font-size: 1.2rem !important; }
+    .nav-link-wrapper:hover > .nav-link { color: #000000 !important; border-bottom-color: #ff5757 !important; }
+
+    /* FOOTER STYLES */
+    .main-footer { background: #0f172a; color: white; padding-top: 80px; font-family: 'Inter', sans-serif; }
+    .footer-content { padding-bottom: 60px; }
+    .footer-logo { height: 50px; filter: brightness(0) invert(1); margin-bottom: 25px; }
+    .footer-desc { color: #94a3b8; line-height: 1.8; font-size: 0.9rem; margin: 0; }
+    .footer-title { color: white; font-size: 1.1rem; font-weight: 700; margin-bottom: 25px; position: relative; padding-bottom: 10px; }
+    .footer-title::after { content: ''; position: absolute; left: 0; bottom: 0; width: 40px; height: 3px; background: #ff5757; }
+    .footer-links { list-style: none; padding: 0; margin: 0; }
+    .footer-links li { margin-bottom: 12px; }
+    .footer-links a { color: #94a3b8; text-decoration: none; font-size: 0.9rem; transition: 0.2s; }
+    .footer-links a:hover { color: #ff5757; padding-left: 5px; }
+    .footer-contact-item { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 15px; color: #e2e8f0; font-size: 0.92rem; line-height: 1.5; }
+    .footer-contact-item span { color: #e2e8f0; }
+    .footer-contact-item a { color: #ffffff; text-decoration: none; transition: 0.2s; font-weight: 600; }
+    .footer-contact-item a:hover { color: #ff5757; }
+    .footer-contact-item i, .footer-contact-item .rz-icon { color: #ff5757; font-size: 1.15rem; flex-shrink: 0; margin-top: 2px; }
+    .footer-social-box { display: flex; gap: 12px; margin-top: 10px; }
+    .social-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; color: white; text-decoration: none; transition: 0.3s; font-size: 1rem; }
+    .social-btn:hover { background: #ff5757; transform: translateY(-3px); color: white; }
+    
+    .footer-bottom { background: #020617; padding: 25px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+    .footer-bottom-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+    .copyright { color: #64748b; font-size: 0.85rem; }
+    .brand-name { color: white; font-weight: 700; margin-right: 5px; }
+    .footer-bottom-links { display: flex; gap: 20px; }
+    .footer-bottom-links a { color: #64748b; text-decoration: none; font-size: 0.85rem; transition: 0.2s; }
+    .footer-bottom-links a:hover { color: white; }
+
+    @@media (max-width: 768px) {
+        .footer-bottom-inner { flex-direction: column; text-align: center; }
+        .main-footer { padding-top: 50px; }
+    }
+</style>
+
+@code {
+    private bool _isSearchOpen, _isSupportOpen, _supportTyping, _isAdminOnline, _isCategoryMenuOpen, _isSectorMenuOpen;
+    private string _searchQuery = "", _supportInMsg = "", _sessionId = "";
+    private string? _logoUrl, _companyName, _faviconUrl, _companyAddress, _companyDistrict, _companyCity, _companyEmail, _companyPhone1, _companyPhone2;
+    private string? _smFacebook, _smInstagram, _smLinkedin, _smX, _smYoutube, _smTiktok;
+    private string _menuProjectsTitle = "";
+    private string _menuCollectionsTitle = "";
+    private string _siteFont = "'Inter', sans-serif";
+    private int _siteFontSize = 16;
+    private string _siteTextColor = "#1e293b";
+    private string _siteHeadingColor = "#1e293b";
+    private string _siteAccentColor = "#c41e1e";
+    private bool _shopEnabled;
+    private string _shopUrl = "";
+    private bool _b4bEnabled;
+    private string _b4bUrl = "";
+    private bool _footerQuickMenuEnabled = true;
+    private bool _footerContactEnabled = true;
+    private string _siteSecondaryColor = "#475569";
+    private LayoutVariant _layoutVariant = LayoutVariant.Default;
+    private FooterVariant _footerVariant = FooterVariant.Default;
+    private int? _previewThemeId;
+    private string? _previewThemeName;
+    private bool _topbarEnabled = true;
+    private string _footerDescription = "";
+    private string _siteHeaderBgColor = "#fdf2e9";
+
+    // Menü stili: default | centered-split (admin Settings'ten gelir)
+    private string _menuStyle = "default";
+
+    // Menü harf tipi: upper | title | normal (sadece premium menüde etkili)
+    private string _menuCase = "upper";
+
+    // Mobil drawer (1024px altı)
+    private bool _isMobileMenuOpen;
+    private bool _mobileProductsExpanded;
+    private bool _mobileProjectsExpanded;
+
+    // Seasonal tema fon müziği
+    private string? _themeMusicUrl;
+    private string _themeMusicLabel = "";
+    private ElementReference _themeMusicAudio;
+    private bool _themeMusicPlaying;
+    private bool _themeMusicAutoTried;
+    private string? _googleFontsUrl;
+    private bool _fontLoaded;
+    private List<SupportMessage> _liveChatHistory = new();
+    private List<SearchResult> _searchResults = new();
+    private List<Category> _categories = new();
+    private List<ProjectSector> _sectors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        LiveSupport.OnNewMessage += HandleLiveMsg;
+        LiveSupport.OnRequestToggle += (msg) => {
+            _isSupportOpen = true;
+            if(!string.IsNullOrEmpty(msg)) _supportInMsg = msg;
+            InvokeAsync(StateHasChanged);
+        };
+        using var db = await DbFactory.CreateDbContextAsync();
+        _categories = await db.Categories
+            .Where(c => c.IsActive && c.ParentId == null)
+            .Include(c => c.Children.Where(ch => ch.IsActive))
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync();
+        _sectors = await db.ProjectSectors.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _sessionId = await JS.InvokeAsync<string>("localStorage.getItem", "proffice_sid");
+            if (string.IsNullOrEmpty(_sessionId)) {
+                _sessionId = Guid.NewGuid().ToString();
+                await JS.InvokeVoidAsync("localStorage.setItem", "proffice_sid", _sessionId);
+            }
+            _liveChatHistory = await LiveSupport.GetChatHistoryAsync(_sessionId);
+            await L.RestoreFromBrowserAsync(JS);
+            await L.LoadDefaultAsync();
+            
+            // Tema layout/footer varyantları — Default ise mevcut markup'lar render edilir.
+            _layoutVariant = await SettingsSvc.GetLayoutVariantAsync();
+            _footerVariant = await SettingsSvc.GetFooterVariantAsync();
+            // Üst iletişim şeridi (topbar) — admin Settings'ten kapatılabilir; varsayılan açık.
+            _topbarEnabled = (await SettingsSvc.GetSettingAsync("topbar_enabled", "true")) != "false";
+
+            _logoUrl = await SettingsSvc.GetSettingAsync("site_logo");
+            _faviconUrl = await SettingsSvc.GetSettingAsync("site_favicon");
+            _shopEnabled = (await SettingsSvc.GetSettingAsync("shop_enabled")) == "true";
+            _shopUrl = await SettingsSvc.GetSettingAsync("shop_url");
+            _b4bEnabled = (await SettingsSvc.GetSettingAsync("b4b_enabled")) == "true";
+            _b4bUrl = await SettingsSvc.GetSettingAsync("b4b_url");
+            _footerQuickMenuEnabled = (await SettingsSvc.GetSettingAsync("footer_quickmenu_enabled")) != "false";
+            _footerContactEnabled = (await SettingsSvc.GetSettingAsync("footer_contact_enabled")) != "false";
+            _footerDescription = (await SettingsSvc.GetSettingAsync("footer_description")) ?? "";
+            _companyName = await SettingsSvc.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
+            _companyAddress = await SettingsSvc.GetLocalizedSettingAsync("company_address", L.CurrentLanguage);
+            _companyDistrict = await SettingsSvc.GetLocalizedSettingAsync("company_district", L.CurrentLanguage);
+            _companyCity = await SettingsSvc.GetLocalizedSettingAsync("company_city", L.CurrentLanguage);
+            _companyEmail = await SettingsSvc.GetSettingAsync("company_email");
+            _companyPhone1 = await SettingsSvc.GetSettingAsync("company_phone1");
+            _companyPhone2 = await SettingsSvc.GetSettingAsync("company_phone2");
+            
+            _smFacebook = await SettingsSvc.GetSettingAsync("sm_facebook");
+            _smInstagram = await SettingsSvc.GetSettingAsync("sm_instagram");
+            _smLinkedin = await SettingsSvc.GetSettingAsync("sm_linkedin");
+            _smX = await SettingsSvc.GetSettingAsync("sm_x");
+            _smYoutube = await SettingsSvc.GetSettingAsync("sm_youtube");
+            _smTiktok = await SettingsSvc.GetSettingAsync("sm_tiktok");
+            
+            var pageTitle = await SettingsSvc.GetLocalizedSettingAsync("page_title", L.CurrentLanguage);
+            
+            if (!string.IsNullOrEmpty(_faviconUrl)) await JS.InvokeVoidAsync("GioWeb.setFavicon", _faviconUrl);
+            if (!string.IsNullOrEmpty(pageTitle)) await JS.InvokeVoidAsync("GioWeb.setTitle", pageTitle);
+
+            // Menu başlıkları — aktif dilde custom title yoksa localization key'e düşsün (TR fallback YAPMA)
+            var customProjectTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
+            _menuProjectsTitle = !string.IsNullOrWhiteSpace(customProjectTitle) ? customProjectTitle : L["Projects"];
+            var customCollectionTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_collections_title", L.CurrentLanguage, fallbackToTurkish: false);
+            _menuCollectionsTitle = !string.IsNullOrWhiteSpace(customCollectionTitle) ? customCollectionTitle : L["Collections"];
+
+            _siteFont = await SettingsSvc.GetSettingAsync("site_font_family", "'Inter', sans-serif");
+            var fontSizeStr = await SettingsSvc.GetSettingAsync("site_font_size", "16");
+            _siteFontSize = int.TryParse(fontSizeStr, out var fs) ? fs : 16;
+            _siteTextColor = await SettingsSvc.GetSettingAsync("site_text_color", "#1e293b");
+            _siteHeadingColor = await SettingsSvc.GetSettingAsync("site_heading_color", "#1e293b");
+            _siteAccentColor = await SettingsSvc.GetSettingAsync("site_accent_color", "#c41e1e");
+            _siteSecondaryColor = await SettingsSvc.GetSettingAsync("site_secondary_color", "#475569");
+            _siteHeaderBgColor = await SettingsSvc.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+
+            // ?_preview=ID query'i varsa o tema'nın renk + font + layout/footer varyantı runtime override edilir.
+            // ApplyAsync henüz çağrılmaz — kullanıcı banner'daki "Uygula" butonuyla onaylar.
+            try
+            {
+                var query = new Uri(Nav.Uri).Query;
+                if (!string.IsNullOrEmpty(query))
+                {
+                    var qs = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query);
+                    if (qs.TryGetValue("_preview", out var pv) && int.TryParse(pv, out var previewId))
+                    {
+                        var pt = await ThemeSvc.GetByIdAsync(previewId);
+                        if (pt != null)
+                        {
+                            _previewThemeId = previewId;
+                            _previewThemeName = pt.Name;
+                            _siteAccentColor    = pt.AccentColor;
+                            _siteSecondaryColor = pt.SecondaryColor;
+                            _siteTextColor      = pt.TextColor;
+                            _siteHeadingColor   = pt.HeadingColor;
+                            _siteHeaderBgColor  = pt.HeaderBgColor;
+                            _siteFont           = pt.FontFamily;
+                            _siteFontSize       = pt.FontSize;
+                            _layoutVariant      = pt.LayoutVariant;
+                            _footerVariant      = pt.FooterVariant;
+                        }
+                    }
+                }
+            }
+            catch { /* preview opsiyonel — patlarsa normal akış */ }
+
+            _menuStyle = await SettingsSvc.GetSettingAsync("site_menu_style", "default");
+            if (string.IsNullOrWhiteSpace(_menuStyle)) _menuStyle = "default";
+            _menuCase = await SettingsSvc.GetSettingAsync("site_menu_case", "upper");
+            if (string.IsNullOrWhiteSpace(_menuCase)) _menuCase = "upper";
+
+            // Efektif tema override'ı: bugün bir bayram temasına denk geliyorsa onu uygula.
+            // (Fallback: site_settings — yukarıdaki GetSettingAsync çağrıları.)
+            try
+            {
+                var effective = await ThemeSvc.GetEffectiveAsync();
+                if (effective != null)
+                {
+                    _siteAccentColor    = effective.AccentColor;
+                    _siteSecondaryColor = effective.SecondaryColor;
+                    _siteTextColor      = effective.TextColor;
+                    _siteHeadingColor   = effective.HeadingColor;
+                    _siteHeaderBgColor  = effective.HeaderBgColor;
+                    _siteFont           = effective.FontFamily;
+                    _siteFontSize       = effective.FontSize;
+
+                    if (!string.IsNullOrWhiteSpace(effective.BackgroundMusicUrl) && effective.IsMusicEnabled)
+                    {
+                        _themeMusicUrl = effective.BackgroundMusicUrl;
+                        _themeMusicLabel = effective.Name;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[Theme] GetEffectiveAsync failed: {ex.Message}");
+            }
+
+            // Build Google Fonts URL
+            var fontName = _siteFont.Replace("'", "").Split(',')[0].Trim();
+            if (fontName != "Inter")
+            {
+                _googleFontsUrl = $"https://fonts.googleapis.com/css2?family={Uri.EscapeDataString(fontName)}:wght@300;400;500;600;700;800&display=swap";
+            }
+            _fontLoaded = true;
+
+            StateHasChanged();
+        }
+        else if (!string.IsNullOrEmpty(_themeMusicUrl) && !_themeMusicAutoTried)
+        {
+            // Ziyaretçi önceki oturumda müziği aktif etmişse sessizce devam ettir.
+            _themeMusicAutoTried = true;
+            try
+            {
+                var resumed = await JS.InvokeAsync<bool>("GioWeb.themeMusic.tryResume", _themeMusicAudio);
+                if (resumed) { _themeMusicPlaying = true; StateHasChanged(); }
+            }
+            catch { /* browser otomatik oynatmayı engelledi — kullanıcı butonla başlatacak */ }
+        }
+    }
+
+    private async Task ToggleThemeMusic()
+    {
+        try
+        {
+            _themeMusicPlaying = await JS.InvokeAsync<bool>("GioWeb.themeMusic.toggle", _themeMusicAudio);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Theme] ToggleThemeMusic failed: {ex.Message}");
+        }
+    }
+
+    private void ToggleSupport() 
+    { 
+        _isSupportOpen = !_isSupportOpen; 
+        if(_isSupportOpen) LiveSupport.MarkAsReadAsync(_sessionId);
+        StateHasChanged();
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _searchQuery = e.Value?.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(_searchQuery) || _searchQuery.Length < 2) { _searchResults.Clear(); return; }
+
+        using var db = await DbFactory.CreateDbContextAsync();
+        var q = _searchQuery.ToLower();
+        
+        var prods = await db.Products.Include(p => p.Category).Include(p => p.Collection).Include(p => p.Images)
+            .Where(p => p.IsActive && (
+                p.NameTr.ToLower().Contains(q) || 
+                p.NameEn.ToLower().Contains(q) || 
+                p.NameDe.ToLower().Contains(q) || 
+                p.Slug.ToLower().Contains(q) || 
+                p.Id.ToString().Contains(q) || 
+                (p.Category != null && (p.Category.NameTr.ToLower().Contains(q) || p.Category.NameEn.ToLower().Contains(q))) ||
+                (p.Collection != null && (p.Collection.NameTr.ToLower().Contains(q) || p.Collection.NameEn.ToLower().Contains(q)))
+            ))
+            .Take(10).ToListAsync();
+
+        var projs = await db.Projects.Include(p => p.Images)
+            .Where(p => p.IsActive && (p.TitleTr.ToLower().Contains(q) || p.TitleEn.ToLower().Contains(q) || p.Slug.ToLower().Contains(q)))
+            .Take(5).ToListAsync();
+
+        _searchResults = prods.Select(p => new SearchResult {
+            Name = L.GetLocalizedProperty(p, "Name"), Category = p.Category != null ? L.GetLocalizedProperty(p.Category, "Name") : L["Product"], Image = !string.IsNullOrEmpty(p.ImageUrl) ? p.ImageUrl : (p.Images.FirstOrDefault()?.ImageUrl ?? ""), Code = p.Id.ToString("0000"), Type = "product", Slug = p.Slug, Brand = "Proffice"
+        }).ToList();
+
+        _searchResults.AddRange(projs.Select(p => new SearchResult {
+            Name = L.GetLocalizedProperty(p, "Title"), Category = L["Project"], Image = p.Images.FirstOrDefault()?.ImageUrl ?? "", Code = p.Id.ToString("0000"), Type = "project", Slug = p.Slug
+        }));
+    }
+
+    private async Task ProcessSupportMsg()
+    {
+        if (string.IsNullOrWhiteSpace(_supportInMsg) || _supportTyping) return;
+        var msg = _supportInMsg; _supportInMsg = "";
+        await LiveSupport.SendMessageAsync(_sessionId, msg, false);
+        _supportTyping = true; StateHasChanged();
+        
+        string[] searchKeywords = { "masa", "doxa", "sandalye", "ofis", "koltuk", "mobilya" };
+        var lowerMsg = msg.ToLower();
+        
+        if (searchKeywords.Any(k => lowerMsg.Contains(k)) || lowerMsg.Contains("getir") || lowerMsg.Contains("ara")) {
+            var term = searchKeywords.FirstOrDefault(k => lowerMsg.Contains(k)) ?? lowerMsg.Split(' ').OrderByDescending(x => x.Length).FirstOrDefault() ?? "doxa";
+            await Task.Delay(800);
+            await LiveSupport.SendMessageAsync(_sessionId, $"Sizin için '{term}' ile ilgili ürünleri buldum, hemen listeliyorum...", true, "AI");
+            Nav.NavigateTo($"/urunler?q={term}");
+        } else {
+            try {
+                var langHint = L.CurrentLanguage == "en" ? "Answer in English." : (L.CurrentLanguage == "de" ? "Antworten Sie auf Deutsch." : "Türkçe cevap ver.");
+                var context = $"Proffice AI Assistant. Context: Office Furniture, Projects. {langHint}";
+                var aiRep = await AI.GetChatResponseAsync($"{context}\nUser: {msg}");
+                await LiveSupport.SendMessageAsync(_sessionId, aiRep, true, "AI");
+            } catch {
+                await LiveSupport.SendMessageAsync(_sessionId, L.CurrentLanguage == "en" ? "Representative notified." : "Temsilcimize bilgi verildi.", true, "Admin");
+            }
+        }
+        _supportTyping = false; StateHasChanged();
+    }
+
+    private async void HandleLiveMsg(string sessionId, SupportMessage msg)
+    {
+        if (sessionId == _sessionId) {
+            await InvokeAsync(() => {
+                if(!_liveChatHistory.Any(x => x.Id == msg.Id && msg.Id != 0)) {
+                    _liveChatHistory.Add(msg);
+                    if (msg.IsFromAdmin) { _isSupportOpen = true; _isAdminOnline = true; }
+                    StateHasChanged();
+                }
+            });
+        }
+    }
+
+    private void GoToResult(SearchResult res) { 
+        _isSearchOpen = false; _searchQuery = ""; _searchResults.Clear();
+        Nav.NavigateTo(res.Type == "product" ? $"/urunler/{res.Slug}" : $"/projeler/{res.Slug}"); 
+    }
+    private string ActiveClass(string path)
+    {
+        // Query string ve hash'i temizle, alt-rota için prefix match yap
+        // Örn. /urunler?cat=5 veya /urunler/masa-123 → "urunler" ile eşleşir
+        var current = Nav.ToBaseRelativePath(Nav.Uri);
+        var qIdx = current.IndexOf('?');
+        if (qIdx >= 0) current = current.Substring(0, qIdx);
+        var hIdx = current.IndexOf('#');
+        if (hIdx >= 0) current = current.Substring(0, hIdx);
+        var root = path.TrimStart('/');
+        if (string.IsNullOrEmpty(root))
+        {
+            return string.IsNullOrEmpty(current) ? "active" : "";
+        }
+        return (current == root || current.StartsWith(root + "/")) ? "active" : "";
+    }
+    private string GetNav(string key) => key;
+    private async Task OnLangChange(object value)
+    {
+        if (value is not string c) return;
+        await L.SetLanguageAsync(c);
+        await L.PersistToBrowserAsync(JS);
+        // Dil değişince menü başlıklarını ve lokalize site ayarlarını yeniden yükle
+        await ReloadLocalizedFieldsAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReloadLocalizedFieldsAsync()
+    {
+        _companyName = await SettingsSvc.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
+        _companyAddress = await SettingsSvc.GetLocalizedSettingAsync("company_address", L.CurrentLanguage);
+        _companyDistrict = await SettingsSvc.GetLocalizedSettingAsync("company_district", L.CurrentLanguage);
+        _companyCity = await SettingsSvc.GetLocalizedSettingAsync("company_city", L.CurrentLanguage);
+
+        var customProjectTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _menuProjectsTitle = !string.IsNullOrWhiteSpace(customProjectTitle) ? customProjectTitle : L["Projects"];
+        var customCollectionTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_collections_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _menuCollectionsTitle = !string.IsNullOrWhiteSpace(customCollectionTitle) ? customCollectionTitle : L["Collections"];
+
+        var pageTitle = await SettingsSvc.GetLocalizedSettingAsync("page_title", L.CurrentLanguage);
+        if (!string.IsNullOrEmpty(pageTitle)) { try { await JS.InvokeVoidAsync("GioWeb.setTitle", pageTitle); } catch { } }
+    }
+    private async Task ApplyPreviewedTheme()
+    {
+        if (!_previewThemeId.HasValue) return;
+        try
+        {
+            await ThemeSvc.ApplyAsync(_previewThemeId.Value);
+            // Preview query'sini URL'den çıkar ve refresh et — kalıcı uygulanmış hali görünsün
+            var uri = new Uri(Nav.Uri);
+            Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), forceLoad: true);
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"[Preview Apply] {ex.Message}"); }
+    }
+
+    private void ClosePreview()
+    {
+        var uri = new Uri(Nav.Uri);
+        Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), forceLoad: true);
+    }
+
+    public void Dispose() { LiveSupport.OnNewMessage -= HandleLiveMsg; Wishlist.OnChange -= StateHasChanged; }
+
+    public class SearchResult { public string Name { get; set; } = ""; public string Category { get; set; } = ""; public string Image { get; set; } = ""; public string Code { get; set; } = ""; public string Type { get; set; } = ""; public string Slug { get; set; } = ""; public string? Brand { get; set; } }
+}

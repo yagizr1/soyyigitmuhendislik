@@ -1,0 +1,164 @@
+@page "/hakkimizda"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@implements IDisposable
+
+<PageTitle>@(SS.GetCached("company_name_tr", L["AppTitle"])) — @L["About"]</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@L["About"]" Subtitle="@_subtitle"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(L["About"]) })" />
+}
+else
+{
+<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
+    <div class="pub-container" style="text-align: center;">
+        <RadzenText Text="@L["About"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
+        <RadzenText Text="@_subtitle" TextStyle="TextStyle.Subtitle1" Style="color: var(--text-secondary); margin-bottom: 0;" />
+    </div>
+</section>
+}
+
+<section class="pub-section" style="padding-bottom:100px;">
+    <div class="pub-container">
+        <RadzenRow Gap="4rem" AlignItems="AlignItems.Center">
+            <RadzenColumn Size="12" SizeMD="6">
+                <div class="about-content" style="padding-top:20px;">
+                    @{
+                        var aboutSubtitle = L.GetLocalizedProperty(_info, "Subtitle");
+                        if (string.IsNullOrWhiteSpace(aboutSubtitle)) aboutSubtitle = L["OurIdentity"];
+                    }
+                    <RadzenText Text="@aboutSubtitle" TextStyle="TextStyle.Overline" Style="color:var(--primary); font-weight:800; letter-spacing:2px; margin-bottom:10px;" />
+                    <h2 style="font-weight: 800; font-size: 2.8rem; line-height: 1.2; color: var(--heading-color, var(--primary)); margin-bottom: 30px;">
+                        @{
+                            var aboutTitle = L.GetLocalizedProperty(_info, "Title");
+                            if (string.IsNullOrWhiteSpace(aboutTitle)) aboutTitle = L["ProfessionalSolutions"];
+                        }
+                        @aboutTitle
+                    </h2>
+                    <div style="font-size: 1.2rem; line-height: 1.8; color: var(--text-primary); margin-bottom: 40px;">
+                        @((MarkupString)L.GetLocalizedProperty(_info, "Content"))
+                    </div>
+
+                    <div class="about-stats" style="display:flex; gap:40px; border-top:1px solid #f1f5f9; padding-top:40px;">
+                        <div class="stat-item">
+                            <span class="stat-num" style="font-size: 2.8rem; font-weight: 800; color: var(--primary); display: block;">@(_info?.ProjectsCount)+</span>
+                            <span style="color: var(--text-secondary); font-weight: 600; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;">@_customProjectsTitle</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-num" style="font-size: 2.8rem; font-weight: 800; color: var(--primary); display: block;">@(_info?.ExperienceYears)+</span>
+                            <span style="color: var(--text-secondary); font-weight: 600; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;">@L["YearsExperience"]</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-num" style="font-size: 2.8rem; font-weight: 800; color: var(--primary); display: block;">@(_info?.HappyCustomers)+</span>
+                            <span style="color: var(--text-secondary); font-weight: 600; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;">@L["HappyCustomers"]</span>
+                        </div>
+                    </div>
+                </div>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="6">
+                <!-- MASONRY GALLERY -->
+                <div class="about-gallery-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                    @if (_info?.Images.Any() == true)
+                    {
+                        @foreach (var (img, index) in _info.Images.OrderBy(x => x.SortOrder).Select((value, i) => (value, i)))
+                        {
+                            <div class="gallery-item" style="@(index == 0 ? "grid-column: span 2; height: 350px;" : "height: 200px;") overflow: hidden; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+                                <img src="@img.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; transition: 0.6s;" class="zoom-img" />
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div style="grid-column: span 2; height: 400px; background: #f8fafc; border: 2px dashed #e2e8f0; border-radius: 16px; display: flex; align-items: center; justify-content: center;">
+                            <RadzenIcon Icon="photo_library" Style="font-size: 4rem; color: #cbd5e1;" />
+                        </div>
+                    }
+                </div>
+            </RadzenColumn>
+        </RadzenRow>
+    </div>
+</section>
+
+<section class="pub-section bg-light" style="padding: 100px 0;">
+    <div class="pub-container">
+        <h2 class="section-title">@L["WorkingWith"]</h2>
+        <div style="display:flex; flex-wrap:wrap; gap:40px; justify-content:center; align-items:center; margin-top:50px;">
+            @foreach(var b in _brands) {
+                var brandHref = b.ClickAction == 1
+                    ? $"/urunler?brand={b.Id}"
+                    : (!string.IsNullOrWhiteSpace(b.WebsiteUrl) ? b.WebsiteUrl : null);
+                var brandTarget = b.ClickAction == 1 ? "_self" : "_blank";
+                @if (!string.IsNullOrEmpty(brandHref))
+                {
+                    <a href="@brandHref" target="@brandTarget" rel="@(brandTarget == "_blank" ? "noopener" : null)"
+                       class="brand-item" style="width:200px; text-align:center; cursor:pointer; padding:30px; border-radius:20px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,0.04); border:1px solid #ffffff; transition:0.4s; text-decoration:none; display:block;"
+                       title="@(b.ClickAction == 1 ? $"{b.Name} ürünlerini gör" : b.Name)">
+                        <div style="height:80px; display:flex; align-items:center; justify-content:center; margin-bottom:15px;">
+                            <img src="@b.ImageUrl" style="max-width:100%; max-height:100%; object-fit:contain; filter: grayscale(100%); opacity: 0.6; transition:0.4s;" class="brand-logo" alt="@b.Name" />
+                        </div>
+                    </a>
+                }
+                else
+                {
+                    <div class="brand-item" style="width:200px; text-align:center; padding:30px; border-radius:20px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,0.04); border:1px solid #ffffff; transition:0.4s;">
+                        <div style="height:80px; display:flex; align-items:center; justify-content:center; margin-bottom:15px;">
+                            <img src="@b.ImageUrl" style="max-width:100%; max-height:100%; object-fit:contain; filter: grayscale(100%); opacity: 0.6; transition:0.4s;" class="brand-logo" title="@b.Name" />
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</section>
+
+<style>
+    .brand-item:hover { transform: translateY(-8px); box-shadow: 0 20px 40px rgba(0,0,0,0.08) !important; border-color: var(--rz-primary-light); }
+    .brand-item:hover .brand-logo { filter: grayscale(0%) !important; opacity: 1 !important; transform: scale(1.08); }
+    .section-title { text-align: center; font-weight: 800; margin-bottom: 40px; font-size: 2.22rem; color: var(--heading-color, var(--primary)); }
+    .zoom-img:hover { transform: scale(1.1); }
+</style>
+
+@code {
+    private AboutContent? _info;
+    private List<Brand> _brands = new();
+    private string _headerBg = "#fdf2e9";
+    private string _subtitle = "";
+    private string _customProjectsTitle = "";
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += HandleLangChange;
+        _pageVariant = await SS.GetProductsVariantAsync();
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _subtitle = await SS.GetLocalizedSettingAsync("company_short_desc", L.CurrentLanguage, L["AboutHeaderSubtitle"]);
+        
+        using var db = await DbFactory.CreateDbContextAsync();
+        _info = await db.About.Include(a => a.Images).FirstOrDefaultAsync();
+        _brands = await db.Brands.Where(b => b.IsActive && !b.IsHidden).OrderBy(b => b.SortOrder).ToListAsync();
+        var custom = await SS.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _customProjectsTitle = !string.IsNullOrEmpty(custom) ? custom : L["Projects"];
+        StateHasChanged();
+    }
+
+    private async void HandleLangChange()
+    {
+        await InvokeAsync(async () => {
+            await LoadDataAsync();
+        });
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= HandleLangChange;
+    }
+}

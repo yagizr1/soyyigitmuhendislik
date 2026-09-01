@@ -1,0 +1,65 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+
+@*
+   Frues Home-1 hero: sol metin + sağ büyük görsel, prev/next ok.
+   Sliders tablosundan ilk N item; her slide kendi başlık/alt/CTA/görsel.
+*@
+
+@if (Sliders?.Any() == true)
+{
+    var current = Sliders[_index % Sliders.Count];
+    <section class="frues1-hero">
+        <div class="pub-container frues1-hero-grid">
+            <div class="frues1-hero-text">
+                <div class="frues1-hero-eyebrow">@(L["Catalog"])</div>
+                <h1 class="frues1-hero-title">@L.GetLocalizedProperty(current, "Title")</h1>
+                <p class="frues1-hero-sub">@L.GetLocalizedProperty(current, "Subtitle")</p>
+                <a class="frues1-hero-cta" href="@(string.IsNullOrEmpty(current.Link) ? "/urunler" : current.Link)">SHOP NOW</a>
+            </div>
+            <div class="frues1-hero-image">
+                <img src="@current.ImageUrl" alt="@L.GetLocalizedProperty(current, "Title")" />
+            </div>
+        </div>
+        @if (Sliders.Count > 1)
+        {
+            <button class="frues1-arrow frues1-arrow-prev" @onclick="Prev" aria-label="Önceki"><i class="fa-solid fa-chevron-left"></i></button>
+            <button class="frues1-arrow frues1-arrow-next" @onclick="Next" aria-label="Sonraki"><i class="fa-solid fa-chevron-right"></i></button>
+        }
+    </section>
+}
+
+<style>
+    .frues1-hero { position: relative; background: #fafaf7; padding: 60px 0 80px; overflow: hidden; }
+    .frues1-hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; min-height: 480px; }
+    .frues1-hero-text { padding-right: 20px; }
+    .frues1-hero-eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 1px; color: var(--primary, #6b8e5a); margin-bottom: 18px; text-transform: uppercase; }
+    .frues1-hero-title { font-size: 4rem; font-weight: 900; line-height: 1.05; letter-spacing: -2px; color: #0f172a; margin: 0 0 24px; font-family: var(--font); }
+    .frues1-hero-sub { font-size: 1.05rem; color: #555; line-height: 1.6; margin: 0 0 32px; max-width: 480px; }
+    .frues1-hero-cta { display: inline-block; padding: 14px 32px; background: #1a1a1a; color: #fff !important; font-size: 0.85rem; font-weight: 800; letter-spacing: 2px; text-decoration: none; border-radius: 0; transition: 0.25s; text-transform: uppercase; }
+    .frues1-hero-cta:hover { background: var(--primary, #6b8e5a); transform: translateY(-2px); }
+    .frues1-hero-image { display: flex; justify-content: center; align-items: center; }
+    .frues1-hero-image img { max-width: 100%; max-height: 520px; object-fit: contain; }
+    .frues1-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 1px solid #e5e5df; cursor: pointer; color: #1a1a1a; font-size: 1rem; display: flex; align-items: center; justify-content: center; z-index: 10; transition: 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .frues1-arrow:hover { background: var(--primary, #6b8e5a); color: #fff; border-color: transparent; }
+    .frues1-arrow-prev { left: 30px; }
+    .frues1-arrow-next { right: 30px; }
+
+    @@media (max-width: 991px) {
+        .frues1-hero-grid { grid-template-columns: 1fr; gap: 28px; min-height: auto; }
+        .frues1-hero-title { font-size: 2.4rem; letter-spacing: -1px; }
+        .frues1-hero { padding: 40px 0 56px; }
+        .frues1-arrow { width: 40px; height: 40px; }
+        .frues1-arrow-prev { left: 10px; }
+        .frues1-arrow-next { right: 10px; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Slider> Sliders { get; set; } = new();
+    private int _index = 0;
+    private void Prev() { _index = (_index - 1 + Sliders.Count) % Sliders.Count; }
+    private void Next() { _index = (_index + 1) % Sliders.Count; }
+}

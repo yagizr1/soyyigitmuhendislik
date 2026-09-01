@@ -1,0 +1,239 @@
+@model GioNextB2C.Web.ViewComponents.FruesCartDrawerModel
+@{
+    var basket = Model.Basket;
+    var lines = basket?.Basketlines ?? new List<GioNextB2C.Db.Entities.Concrete.BasketLine>();
+    var isEmpty = !lines.Any();
+    string NormImg(string s) { if (string.IsNullOrWhiteSpace(s)) return null; var t = s.Trim(); if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t; return "/" + t.TrimStart('/'); }
+    var lang = (System.Threading.Thread.CurrentThread.CurrentUICulture?.TwoLetterISOLanguageName ?? "tr").ToLowerInvariant();
+    var cartTitle = lang switch
+    {
+        "en" => "Shopping Cart",
+        "ar" => "سلة التسوق",
+        "de" => "Warenkorb",
+        "fr" => "Panier",
+        "ru" => "Корзина",
+        "es" => "Carrito",
+        "it" => "Carrello",
+        _ => "Sepetim"
+    };
+}
+
+<aside class="frues-cart-drawer" id="fruesCartDrawer" aria-hidden="true">
+    <div class="frues-cart-drawer-overlay" onclick="window.fruesCloseCart && window.fruesCloseCart()"></div>
+    <div class="frues-cart-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="fruesCartDrawerTitle">
+        <header class="frues-cart-drawer-head">
+            <h2 id="fruesCartDrawerTitle">@cartTitle</h2>
+            <button type="button" class="frues-cart-drawer-close" aria-label="Kapat" onclick="window.fruesCloseCart && window.fruesCloseCart()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </header>
+
+        @* FREE shipping progress — her iki state'te (boş + dolu) görünür *@
+        @if (Model.FreeShippingThreshold > 0)
+        {
+            <div class="frues-cart-shipping-bar">
+                <div class="frues-cart-shipping-msg">
+                    <i class="fa-solid fa-star frues-cart-shipping-star"></i>
+                    @if (Model.Remaining > 0)
+                    {
+                        <span>Ücretsiz kargo için <strong>@Model.Remaining.ToString("C")</strong> daha alışveriş yapın</span>
+                    }
+                    else
+                    {
+                        <span>🎉 Tebrikler! Kargonuz ücretsiz</span>
+                    }
+                </div>
+                <div class="frues-cart-progress">
+                    <div class="frues-cart-progress-bar" style="width:@(Model.ProgressPct)%;"></div>
+                </div>
+            </div>
+        }
+
+        @if (isEmpty)
+        {
+            <div class="frues-cart-empty">
+                <div class="frues-cart-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10 22h44l-4 36a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z"/>
+                        <path d="M22 22V14a10 10 0 0 1 20 0v8"/>
+                    </svg>
+                </div>
+                <h3>Sepetiniz Boş</h3>
+                <p>Mevcut ürünleri inceleyip mağazadan beğendiklerinizi sepete ekleyebilirsiniz.</p>
+                <a href="/kategoriler" class="frues-cart-empty-cta" onclick="window.fruesCloseCart && window.fruesCloseCart();">ALIŞVERİŞE DEVAM ET</a>
+            </div>
+        }
+        else
+        {
+            <div class="frues-cart-drawer-list">
+                @foreach (var item in lines)
+                {
+                    var p = item.ProductsBasket;
+                    var img = NormImg(p?.ProductImages?.FirstOrDefault()?.ImageUrl) ?? NormImg(p?.resim);
+                    var name = string.IsNullOrEmpty(p?.StokAciklamaB2C) ? p?.stokAciklamasi : p.StokAciklamaB2C;
+                    var price = p?.B2Csatisfiyati ?? 0;
+                    <div class="frues-cart-item" data-product-id="@(item.ProductsBasket?.ID ?? item.ProductId)">
+                        <div class="frues-cart-item-img">
+                            @if (!string.IsNullOrEmpty(img))
+                            { <img src="@img" alt="@name" /> }
+                            else
+                            { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="@name" /> }
+                        </div>
+                        <div class="frues-cart-item-body">
+                            <div class="frues-cart-item-name">@name</div>
+                            <div class="frues-cart-item-price">@price.ToString("C")</div>
+                            <div class="frues-cart-item-row">
+                                <div class="frues-cart-qty">
+                                    <button type="button" class="frues-cart-qty-btn" onclick="window.fruesUpdateCartQty && window.fruesUpdateCartQty(@(item.ProductsBasket?.ID ?? item.ProductId), -1)">−</button>
+                                    <span class="frues-cart-qty-val">@item.Quantity</span>
+                                    <button type="button" class="frues-cart-qty-btn" onclick="window.fruesUpdateCartQty && window.fruesUpdateCartQty(@(item.ProductsBasket?.ID ?? item.ProductId), 1)">+</button>
+                                </div>
+                                <button type="button" class="frues-cart-remove" onclick="window.fruesRemoveCartItem && window.fruesRemoveCartItem(@(item.ProductsBasket?.ID ?? item.ProductId))">Kaldır</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @* Cross-sell — hem boş hem dolu state'te göster *@
+        @if (Model.CrossSell.Any())
+        {
+            <div class="frues-cart-crossell">
+                <div class="frues-cart-crossell-head">
+                    <span>Şunlar da ilgini çekebilir</span>
+                    <div class="frues-cart-crossell-nav">
+                        <button type="button" class="frues-cart-crossell-arrow" aria-label="Önceki" onclick="window.fruesCrossellScroll && window.fruesCrossellScroll(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" class="frues-cart-crossell-arrow" aria-label="Sonraki" onclick="window.fruesCrossellScroll && window.fruesCrossellScroll(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="frues-cart-crossell-track" id="fruesCrossellTrack">
+                    @foreach (var p in Model.CrossSell.Take(4))
+                    {
+                        var img = NormImg(p.ProductImages?.FirstOrDefault()?.ImageUrl) ?? NormImg(p.resim);
+                        <div class="frues-cart-crossell-item">
+                            <div class="frues-cart-crossell-img">
+                                @if (!string.IsNullOrEmpty(img))
+                                { <img src="@img" alt="@p.StokAciklamaB2C" /> }
+                                else
+                                { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="" /> }
+                            </div>
+                            <div class="frues-cart-crossell-info">
+                                <div class="frues-cart-crossell-name">@(string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C)</div>
+                                <div class="frues-cart-crossell-price">@p.B2Csatisfiyati.ToString("C")</div>
+                                <button type="button" class="frues-cart-crossell-add" onclick="window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID)">+ Sepete Ekle</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (!isEmpty)
+        {
+            @* Tools: Order Note / Coupon / Shipping accordion *@
+            <div class="frues-cart-tools">
+                <button type="button" class="frues-cart-tool-btn" data-tool="note" onclick="window.fruesCartTools && window.fruesCartTools.toggle('note')">
+                    <i class="fa-regular fa-pen-to-square"></i><span>Sipariş Notu</span>
+                </button>
+                <button type="button" class="frues-cart-tool-btn" data-tool="coupon" onclick="window.fruesCartTools && window.fruesCartTools.toggle('coupon')">
+                    <i class="fa-solid fa-ticket"></i><span>Kupon Kodu</span>
+                </button>
+                <button type="button" class="frues-cart-tool-btn" data-tool="shipping" onclick="window.fruesCartTools && window.fruesCartTools.toggle('shipping')">
+                    <i class="fa-solid fa-truck"></i><span>Kargo</span>
+                </button>
+            </div>
+            <div class="frues-cart-tool-panel" data-tool-panel="note">
+                <label class="frues-cart-tool-label">Siparişiniz için bir not ekleyin</label>
+                <textarea id="fruesOrderNote" placeholder="Örn: Hediye paketi yapılsın..." rows="3"></textarea>
+            </div>
+            <div class="frues-cart-tool-panel" data-tool-panel="coupon">
+                <label class="frues-cart-tool-label">İndirim kuponu</label>
+                @if (!string.IsNullOrEmpty(Model.AppliedCouponCode))
+                {
+                    <div class="frues-cart-coupon-applied">
+                        <div>
+                            <strong>@Model.AppliedCouponCode</strong>
+                            <span class="frues-cart-coupon-discount">−@Model.CouponDiscount.ToString("C")</span>
+                        </div>
+                        <button type="button" class="frues-cart-coupon-remove" onclick="window.fruesRemoveCoupon && window.fruesRemoveCoupon()">Kaldır</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="frues-cart-coupon-row">
+                        <input type="text" id="fruesCouponInput" placeholder="Kupon kodunuz" autocomplete="off">
+                        <button type="button" class="frues-cart-coupon-apply" onclick="window.fruesApplyCoupon && window.fruesApplyCoupon()">UYGULA</button>
+                    </div>
+                    <p class="frues-cart-tool-hint" id="fruesCouponMsg" style="display:none;"></p>
+                }
+            </div>
+            <div class="frues-cart-tool-panel" data-tool-panel="shipping">
+                @if (Model.FreeShippingThreshold > 0)
+                {
+                    <p class="frues-cart-tool-hint"><i class="fa-solid fa-truck"></i> <strong>@Model.FreeShippingThreshold.ToString("C")</strong> üzeri alışverişlerde kargo <strong>ücretsiz</strong>.</p>
+                }
+                else
+                {
+                    <p class="frues-cart-tool-hint">Kargo ücreti ödeme adımında hesaplanır.</p>
+                }
+            </div>
+
+            <div class="frues-cart-drawer-foot">
+                @if (!string.IsNullOrEmpty(Model.AppliedCouponCode))
+                {
+                    <div class="frues-cart-subtotal-row">
+                        <span>Ara Toplam</span>
+                        <span>@basket.Total.ToString("C")</span>
+                    </div>
+                    <div class="frues-cart-discount-row">
+                        <span>İndirim (@Model.AppliedCouponCode)</span>
+                        <span>−@Model.CouponDiscount.ToString("C")</span>
+                    </div>
+                }
+                <div class="frues-cart-total-row">
+                    <span class="frues-cart-total-label">Toplam</span>
+                    <span class="frues-cart-total-val">@Model.FinalTotal.ToString("C")</span>
+                </div>
+                <div class="frues-cart-tax-note">Vergiler ve kargo ödeme adımında hesaplanır.</div>
+                <div class="frues-cart-actions">
+                    <a href="/adres/0" class="frues-cart-action frues-cart-action-primary">ÖDEMEYE GEÇ</a>
+                    <a href="/cart" class="frues-cart-action frues-cart-action-secondary">SEPETE GİT</a>
+                </div>
+            </div>
+        }
+    </div>
+</aside>
+
+<script>
+(function () {
+    if (window.fruesCartDrawer) return;
+    var root = document.getElementById('fruesCartDrawer');
+    if (!root) return;
+    window.fruesCartDrawer = {
+        open: function () { root.classList.add('open'); root.setAttribute('aria-hidden', 'false'); document.body.classList.add('frues-cart-drawer-open'); },
+        close: function () { root.classList.remove('open'); root.setAttribute('aria-hidden', 'true'); document.body.classList.remove('frues-cart-drawer-open'); },
+        toggle: function () { root.classList.toggle('open'); var open = root.classList.contains('open'); root.setAttribute('aria-hidden', open ? 'false' : 'true'); document.body.classList.toggle('frues-cart-drawer-open', open); },
+        updateQty: function (productId, delta) {
+            var url = delta > 0 ? '/basketadd?productId=' + productId + '&quantity=1' : '/basketazalt?productId=' + productId;
+            fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { location.reload(); }).catch(function () { location.reload(); });
+        },
+        remove: function (productId) {
+            fetch('/basketdelete?productId=' + productId, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function () { location.reload(); }).catch(function () { location.reload(); });
+        }
+    };
+    // Tools accordion + kupon — window.fruesCartTools ve window.fruesApplyCoupon global helper'lar
+    // _view-frues.cshtml head içinde tanımlı (AJAX refresh sonrası kaybolmaz).
+    // Order note autosave
+    var note = document.getElementById('fruesOrderNote');
+    if (note) {
+        try { note.value = localStorage.getItem('fruesOrderNote') || ''; } catch (e) { }
+        note.addEventListener('blur', function () { try { localStorage.setItem('fruesOrderNote', note.value || ''); } catch (e) { } });
+    }
+    var coupon = document.getElementById('fruesCouponInput');
+    if (coupon) { try { coupon.value = localStorage.getItem('fruesCouponCode') || ''; } catch (e) { } }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && window.fruesCloseCart) window.fruesCloseCart(); });
+})();
+</script>

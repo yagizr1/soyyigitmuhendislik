@@ -1,0 +1,24 @@
+/* Frues 3 Dual — avocado green / Poppins / Shopify Frues home-3 birebir palet. */
+.frues-site[data-theme="frues3-dual"] {
+    --font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --primary: #5b8a3c;            /* avocado green — sağ hero kart + logo aksanı + badge */
+    --secondary: #f6f8f1;
+    --accent: #5b8a3c;
+    --heading-color: #1a2e1a;
+    --cta-bg: #ffffff;             /* beyaz pill — Shopify demo */
+    --cta-color: #111111;
+    --cta-radius: 0;
+}
+
+.frues-site[data-theme="frues3-dual"] { background: #fff; }
+.frues-site[data-theme="frues3-dual"] .frues-main { background: #fff; }
+.frues-site[data-theme="frues3-dual"] section { background: #fff; }
+.frues-site[data-theme="frues3-dual"] .frues-hero { background: #fff; }
+.frues-site[data-theme="frues3-dual"] .frues-hero-image img { border-radius: 0; box-shadow: none; }
+.frues-site[data-theme="frues3-dual"] .frues-card-img-wrap { border-radius: 0; }
+.frues-site[data-theme="frues3-dual"] .frues-card-cta { border-radius: 0; }
+/* Newsletter — Shopify demo avocado tonu (#8aa66b) */
+.frues-site[data-theme="frues3-dual"] .frues-newsletter { background: #9eb87a !important; }
+
+/* Logo metni avocado */
+.frues-site[data-theme="frues3-dual"] .frues-logo-text { color: var(--primary); }

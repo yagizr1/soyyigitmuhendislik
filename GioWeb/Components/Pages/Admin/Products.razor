@@ -1,0 +1,291 @@
+@page "/admin/products"
+
+
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>GioWeb - @L["Products"]</PageTitle>
+<h3 class="page-title">@L["Products"]</h3>
+
+<style>
+    .responsive-grid .rz-column-title {
+        white-space: normal !important;
+        text-overflow: clip !important;
+        line-height: 1.2 !important;
+        overflow: visible !important;
+        display: block !important;
+    }
+</style>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <RadzenButton Text="@L["Add"]" Icon="add" Click="@OnAdd" ButtonStyle="ButtonStyle.Primary" />
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]"
+                   value="@_searchQuery"
+                   @oninput="@(e => { _searchQuery = e.Value?.ToString() ?? ""; _ = SaveState(); })"
+                   style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => { _searchQuery = ""; _ = SaveState(); })" />
+            }
+        </div>
+        <RadzenSelectBar Value="@_isCardView" ValueChanged="@(async (bool v) => { _isCardView = v; await SaveState(); })" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <!-- DESKTOP GRID -->
+<RadzenDataGrid Data="@_products.GlobalFilter(_searchQuery)" TItem="Product" AllowSorting="true" AllowFiltering="true"
+                AllowPaging="true" PageSize="20" class="responsive-grid"
+                CurrentPage="@_gridPage" PageChanged="@OnGridPageChanged">
+    <Columns>
+        <RadzenDataGridColumn TItem="Product" Property="Id" Title="@L["ID"]" Width="60px" />
+        <RadzenDataGridColumn TItem="Product" Title="@L["Image"]" Width="80px" Filterable="false" Sortable="false">
+            <Template Context="p">
+                @if (!string.IsNullOrEmpty(p.ImageUrl))
+                {
+                    <RadzenImage Path="@p.ImageUrl" Style="width: 50px; height: 50px; border-radius: 8px; object-fit: contain; border: 1px solid #eee; background: white;" />
+                }
+                else
+                {
+                    <div style="width: 50px; height: 50px; border-radius: 8px; display:flex; align-items:center; justify-content:center; background: #f8fafc; border: 1px dashed #cbd5e1;">
+                        <RadzenIcon Icon="image" Style="font-size: 1.5rem; color: #cbd5e1;" />
+                    </div>
+                }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Property="ProductCode" Title="@L["ProductCode"]" Width="100px" />
+        <RadzenDataGridColumn TItem="Product" Title="@L["Dimensions"]" Width="120px">
+            <Template Context="p">
+                @($"{p.Width ?? "-"} x {p.Depth ?? "-"} x {p.Height ?? "-"}")
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Title"]">
+            <Template Context="p">@(L.GetLocalizedProperty(p, "Name"))</Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Alternative"]" Width="95px" Filterable="false" Sortable="false">
+            <Template Context="p">
+                <div style="text-align:center;">
+                    <RadzenBadge BadgeStyle="@(p.ProductAlternatives?.Any() == true ? BadgeStyle.Info : BadgeStyle.Light)" IsCircular="true" Text="@(p.ProductAlternatives?.Count.ToString() ?? "0")" />
+                </div>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Dimensions"]" Width="75px" Filterable="false" Sortable="false">
+            <Template Context="p">
+                @if (p.Variants?.Any() == true)
+                {
+                    <div style="text-align:center;">
+                        <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@($"📐 {p.Variants.Count}")" Style="font-size:0.7rem;" />
+                    </div>
+                }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Property="IsMaster" Title="@L["MasterProduct"]" Width="95px">
+            <Template Context="p">
+                <RadzenBadge BadgeStyle="@(p.IsMaster ? BadgeStyle.Success : BadgeStyle.Warning)" Text="@(p.IsMaster ? L["Yes"] : L["No"])" />
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Categories"]" Width="140px">
+            <Template Context="p">@(L.GetLocalizedProperty(p.Category, "Name"))</Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Brand"]" Width="130px">
+            <Template Context="p">@(p.Brand?.Name ?? "-")</Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Property="Price" Title="@L["Price"]" Width="90px" FormatString="{0:N2}" />
+        <RadzenDataGridColumn TItem="Product" Property="IsFeatured" Title="@L["Featured"]" Width="85px">
+            <Template Context="p">
+                <div style="text-align:center;"><RadzenSwitch Value="@p.IsFeatured" Change="@(v => ToggleField(p, false, v))" /></div>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Property="IsActive" Title="@L["IsActive"]" Width="85px">
+            <Template Context="p">
+                <div style="text-align:center;"><RadzenSwitch Value="@p.IsActive" Change="@(v => ToggleField(p, true, v))" /></div>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="Product" Title="@L["Actions"]" Width="120px" Sortable="false" Filterable="false">
+            <Template Context="p">
+                <div style="display:flex; gap:4px;">
+                    <div data-tooltip="@L["Edit"]">
+                        <RadzenButton Icon="edit" Size="ButtonSize.Small" Click="@(() => Nav.NavigateTo($"/admin/products/edit/{p.Id}"))" ButtonStyle="ButtonStyle.Info" />
+                    </div>
+                    <div data-tooltip="@L["Delete"]">
+                        <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(p))" ButtonStyle="ButtonStyle.Danger" />
+                    </div>
+                </div>
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <!-- CARDS (FLEX WRAP) -->
+    <RadzenDataList Data="@_products.GlobalFilter(_searchQuery)" TItem="Product" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true"
+                    CurrentPage="@_listPage" PageChanged="@OnListPageChanged">
+        <Template Context="p">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <RadzenBadge BadgeStyle="@(p.IsMaster ? BadgeStyle.Success : BadgeStyle.Warning)" Text="@(p.IsMaster ? L["MasterProduct"] : L["Variation"])" Style="font-size:0.7rem;" />
+                    <span style="font-weight:800; color:#94a3b8; font-size:0.8rem;">ID: @p.Id</span>
+                </div>
+                <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px;">
+                    <img src="@(p.ImageUrl ?? "/images/placeholder.png")" style="width:80px; height:80px; border-radius:10px; object-fit:contain; border:1px solid #f1f5f9; padding:5px; background:white;" />
+                    <div style="flex:1;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@(L.GetLocalizedProperty(p, "Name"))</h4>
+                        <div style="font-size:0.75rem; color:#64748b; font-weight:600; margin-bottom:5px;">@(L.GetLocalizedProperty(p.Category, "Name")) | @(p.Brand?.Name ?? "-")</div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:1rem; font-weight:900; color:#c41e1e;">@p.Price.ToString("C2")</span>
+                            @if (p.ProductAlternatives?.Any() == true) { <RadzenBadge BadgeStyle="BadgeStyle.Info" IsCircular="true" Text="@(p.ProductAlternatives.Count.ToString())" title="@L["AlternativeCount"]" /> }
+                            @if (p.Variants?.Any() == true) { <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="@($"📐 {p.Variants.Count}")" Style="font-size:0.65rem;" title="@L["DimensionVariants"]" /> }
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:10px;">
+                        <span style="display:flex; align-items:center; gap:5px; font-size:0.8rem; color:#475569; font-weight:700;"><RadzenSwitch Value="@p.IsActive" Change="@(v => ToggleField(p, true, v))" Style="transform:scale(0.8);" /> @L["IsActive"]</span>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <div data-tooltip="@L["Edit"]" style="display:inline-flex; position:relative; z-index:1001;">
+                            <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => Nav.NavigateTo($"/admin/products/edit/{p.Id}"))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" />
+                        </div>
+                        <div data-tooltip="@L["Delete"]" style="display:inline-flex; position:relative; z-index:1001;">
+                            <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => OnDelete(p))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" />
+                        </div>
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@implements IDisposable
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private int _gridPage = 0;
+    private int _listPage = 0;
+    private List<Product> _products = new();
+
+    // sessionStorage anahtarları — sayfadan ayrılıp dönünce arama / görünüm / sayfa korunsun.
+    private const string StateKey = "admin_products_state";
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        await LoadData();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RestoreState();
+            // RestoreState içinde width-fallback'i sadece state yoksa kullanırız.
+        }
+    }
+
+    private async Task RestoreState()
+    {
+        var changed = false;
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("sessionStorage.getItem", StateKey);
+            if (!string.IsNullOrEmpty(raw))
+            {
+                // Format: "q|view|gridPage|listPage" — basit pipe ayrımı, JSON gerekmesin.
+                var parts = raw.Split('|');
+                if (parts.Length >= 1) { _searchQuery = parts[0]; changed = true; }
+                if (parts.Length >= 2 && bool.TryParse(parts[1], out var v)) { _isCardView = v; changed = true; }
+                if (parts.Length >= 3 && int.TryParse(parts[2], out var gp)) { _gridPage = gp; changed = true; }
+                if (parts.Length >= 4 && int.TryParse(parts[3], out var lp)) { _listPage = lp; changed = true; }
+            }
+            else
+            {
+                // İlk açılışta mobil ise kart görünümü
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992) { _isCardView = true; changed = true; }
+            }
+        }
+        catch { }
+        if (changed) StateHasChanged();
+    }
+
+    private async Task SaveState()
+    {
+        try
+        {
+            var raw = $"{_searchQuery}|{_isCardView}|{_gridPage}|{_listPage}";
+            await JS.InvokeVoidAsync("sessionStorage.setItem", StateKey, raw);
+        }
+        catch { }
+    }
+
+    private async Task OnGridPageChanged(PagerEventArgs args) { _gridPage = args.PageIndex; await SaveState(); }
+    private async Task OnListPageChanged(PagerEventArgs args) { _listPage = args.PageIndex; await SaveState(); }
+
+    private async Task LoadData()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        // Yalnızca ana ürünler listelenir; alt ürünler (IsMaster=false) ana ürüne tıklanınca görünür.
+        _products = await db.Products.IgnoreQueryFilters().Where(p => p.IsMaster).Include(p => p.Category).Include(p => p.Brand).Include(p => p.ProductAlternatives).Include(p => p.Variants).OrderByDescending(p => p.Id).ToListAsync();
+    }
+
+    private void OnAdd() => Nav.NavigateTo("/admin/products/edit/0");
+
+    // Grid'ten doğrudan Aktif / Öne Çıkan değiştirme.
+    private async Task ToggleField(Product p, bool isActiveField, bool value)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var e = await db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == p.Id);
+        if (e == null) return;
+        if (isActiveField) { e.IsActive = value; p.IsActive = value; }
+        else { e.IsFeatured = value; p.IsFeatured = value; }
+        await db.SaveChangesAsync();
+        Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+    }
+
+    private async Task OnDelete(Product p)
+    {
+        var name = L.GetLocalizedProperty(p, "Name");
+        if (string.IsNullOrWhiteSpace(name)) name = p.NameTr ?? $"#{p.Id}";
+        var msg = $"\"{name}\" ürününü silmek istediğinize emin misiniz?";
+        var confirm = await Dialog.Confirm(msg, L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] });
+        if (confirm != true) return;
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            // İlişki kayıtlarını her iki yönde de temizle (AlternativeProductId FK'sı Restrict).
+            var links = await db.ProductAlternatives
+                .Where(x => x.ProductId == p.Id || x.AlternativeProductId == p.Id)
+                .ToListAsync();
+            if (links.Count > 0) db.ProductAlternatives.RemoveRange(links);
+            var e = await db.Products.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == p.Id);
+            if (e != null) db.Products.Remove(e);
+            await db.SaveChangesAsync();
+            await LoadData();
+            Notification.Notify(NotificationSeverity.Success, L["Delete"], $"\"{name}\" silindi.");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+}

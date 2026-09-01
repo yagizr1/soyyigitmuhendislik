@@ -1,0 +1,25 @@
+@model GioNextB2C.Web.Models.SettingsViewModel
+@foreach (var item in Model.PageList)
+{
+    <div class="fx-page">
+        <div class="pub-container">
+            <div class="fx-page-head">
+                <h1>@item.PageName</h1>
+            </div>
+
+            <div class="fx-card">
+                <div class="fx-card__body fx-prose">
+                    @Html.Raw(item.PageContent)
+                </div>
+            </div>
+
+            <div class="fx-card" style="margin-top:16px;">
+                <div class="fx-cta-band">
+                    <div class="fx-cta-band__title">Daha Fazlası için</div>
+                    <div class="fx-cta-band__subtitle">Bizimle İletişime Geçin</div>
+                    <a href="/iletisim" class="fx-btn fx-btn--primary fx-btn--lg">İletişime Geç</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}

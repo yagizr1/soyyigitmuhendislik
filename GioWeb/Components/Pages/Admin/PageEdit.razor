@@ -1,0 +1,172 @@
+@page "/admin/pages/edit/{Id:int}"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject GroqAiService AI
+
+<PageTitle>GioWeb - @(_isNew ? L["Add"] : L["Edit"]) @L["Pages"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+    <h3 class="page-title" style="margin:0;">@(_isNew ? L["Add"] : L["Edit"]) — @L["Pages"]</h3>
+</div>
+
+<RadzenCard>
+    <RadzenTabs>
+        <Tabs>
+            <RadzenTabsItem Text="TR 🇹🇷">
+                <div style="margin-bottom:16px;">
+                    <RadzenLabel Text="@L["PageTitle"]" style="font-weight:bold; display:block; margin-bottom:4px;" />
+                    <RadzenTextBox @bind-Value="_edit.TitleTr" Style="width:100%;" />
+                </div>
+                <div class="form-group">
+                    <RadzenLabel Text="@L["ContentEditor"]" style="font-weight:bold; display:block; margin-bottom:8px;" />
+                    <RadzenHtmlEditor @bind-Value="_edit.ContentTr" Style="height: 400px;" />
+                </div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="EN 🇬🇧">
+                <div style="display:flex; justify-content:flex-end; margin-bottom: 8px;">
+                    <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("English"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" IsBusy="_aiLoading" />
+                </div>
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleEn"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleEn" Style="width:100%;" /></div>
+                <div class="form-group">
+                    <RadzenLabel Text="@L["ContentEn"]" style="font-weight:bold; display:block; margin-bottom:8px;" />
+                    <RadzenHtmlEditor @bind-Value="_edit.ContentEn" Style="height: 400px;" />
+                </div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="DE 🇩🇪">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("German"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleDe"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleDe" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentDe" Style="height: 400px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="FR 🇫🇷">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("French"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleFr"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleFr" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentFr" Style="height: 400px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="ES 🇪🇸">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Spanish"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleEs"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleEs" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentEs" Style="height: 400px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="IT 🇮🇹">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Italian"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleIt"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleIt" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentIt" Style="height: 400px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="PT 🇵🇹">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Portuguese"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitlePt"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitlePt" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentPt" Style="height: 400px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="AR 🇦🇪">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Arabic"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleAr"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleAr" Style="width:100%;" /></div>
+                <RadzenHtmlEditor @bind-Value="_edit.ContentAr" Style="height: 400px;" />
+            </RadzenTabsItem>
+        </Tabs>
+    </RadzenTabs>
+
+    <div style="background: #f8fafc; padding: 25px; border-radius: 12px; border: 1px solid #e2e8f0; margin-top: 25px;">
+        <RadzenRow Gap="1.5rem">
+            <RadzenColumn Size="12" SizeMD="6">
+                <RadzenLabel Text="@L["Slug"]" style="font-weight:bold; display:block; margin-bottom:6px; color:#475569;" />
+                <RadzenTextBox @bind-Value="_edit.Slug" Style="width:100%; height:42px; border-radius:8px;" Placeholder="sayfa-uzantisi" />
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="6">
+                <div style="display:flex; align-items:center; gap:10px; margin-top:25px;">
+                    <RadzenSwitch @bind-Value="_edit.IsActive" />
+                    <RadzenLabel Text="@L["IsActive"]" style="font-weight:600;" />
+                </div>
+            </RadzenColumn>
+        </RadzenRow>
+    </div>
+
+    <div style="margin-top:30px; display:flex; gap:12px; border-top:1px solid #eee; padding-top:20px;">
+        <RadzenButton Text="@L["Save"]" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" Style="padding:0 30px;" />
+        <RadzenButton Text="@L["Cancel"]" Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Click="@(() => Nav.NavigateTo("/admin/pages"))" />
+        
+        <RadzenButton Text="@L["TranslateAllAi"]" Icon="translate" Click="@OnTranslateAll" 
+                      Style="background: #6f42c1; color: white;" IsBusy="_aiLoading" 
+                      Disabled="@(string.IsNullOrEmpty(_edit.TitleTr))" />
+    </div>
+</RadzenCard>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Page _edit = new() { IsActive = true };
+    private bool _isNew => Id == 0;
+    private bool _aiLoading;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) 
+    { 
+        if (firstRender && !_isNew) 
+        { 
+            using var db = await DbFactory.CreateDbContextAsync(); 
+            var p = await db.Pages.FindAsync(Id); 
+            if (p != null) _edit = p; 
+            StateHasChanged(); 
+        } 
+    }
+
+    private async Task OnSave()
+    {
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            if (string.IsNullOrWhiteSpace(_edit.Slug) && !string.IsNullOrWhiteSpace(_edit.TitleTr)) 
+                _edit.Slug = _edit.TitleTr.ToLower().Replace(" ", "-").Replace("ı","i").Replace("ö","o").Replace("ü","u").Replace("ç","c").Replace("ş","s").Replace("ğ","g");
+            
+            if (_isNew) { db.Pages.Add(_edit); } 
+            else 
+            {
+                var existing = await db.Pages.FindAsync(Id);
+                if (existing != null) db.Entry(existing).CurrentValues.SetValues(_edit);
+            }
+            
+            await db.SaveChangesAsync();
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+            await Task.Delay(500);
+            Nav.NavigateTo("/admin/pages");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private async Task OnTranslateAll()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.TitleTr)) return;
+        var langs = new[] { "English", "German", "French", "Spanish", "Italian", "Portuguese", "Arabic" };
+        _aiLoading = true; StateHasChanged();
+        try {
+            foreach (var lang in langs) await OnTranslate(lang);
+            Notification.Notify(NotificationSeverity.Success, L["TranslateAllAi"], "✅");
+        } catch { }
+        _aiLoading = false; StateHasChanged();
+    }
+
+    private async Task OnTranslate(string targetLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(_edit.TitleTr)) return;
+        _aiLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var trTitle = await AI.TranslateAsync(_edit.TitleTr, targetLanguage);
+            var trContent = string.IsNullOrWhiteSpace(_edit.ContentTr) ? "" : await AI.TranslateAsync(_edit.ContentTr, targetLanguage);
+
+            if (targetLanguage == "English") { _edit.TitleEn = trTitle; _edit.ContentEn = trContent; }
+            else if (targetLanguage == "German") { _edit.TitleDe = trTitle; _edit.ContentDe = trContent; }
+            else if (targetLanguage == "French") { _edit.TitleFr = trTitle; _edit.ContentFr = trContent; }
+            else if (targetLanguage == "Spanish") { _edit.TitleEs = trTitle; _edit.ContentEs = trContent; }
+            else if (targetLanguage == "Italian") { _edit.TitleIt = trTitle; _edit.ContentIt = trContent; }
+            else if (targetLanguage == "Portuguese") { _edit.TitlePt = trTitle; _edit.ContentPt = trContent; }
+            else if (targetLanguage == "Arabic") { _edit.TitleAr = trTitle; _edit.ContentAr = trContent; }
+        }
+        catch { }
+        _aiLoading = false; StateHasChanged();
+    }
+}

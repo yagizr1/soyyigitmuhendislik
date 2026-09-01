@@ -1,0 +1,152 @@
+@*
+    Faz 7+8 — Müşteri AI chatbot + Canlı Destek widget. İki sekmeli.
+    Layout'a dahil edilebilir: @await Html.PartialAsync("_AiChatbotWidget")
+*@
+@{
+    var custUserId = Context.Session.GetString("userid") ?? "0";
+}
+<div id="ai-chatbot-widget" style="position:fixed; bottom: 20px; right: 20px; z-index:1090;">
+    <button id="ai-chat-toggle" type="button"
+            style="width:60px; height:60px; border-radius:50%; border:none; background: linear-gradient(135deg,#667eea,#764ba2); color:white; font-size:1.6rem; box-shadow: 0 6px 20px rgba(0,0,0,.2); cursor:pointer;">
+        💬
+    </button>
+    <div id="ai-chat-panel" style="display:none; position:absolute; bottom: 80px; right:0; width: 380px; max-height: 560px; background: var(--surface); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.2); overflow:hidden; flex-direction:column;">
+        <div style="background: linear-gradient(135deg,#667eea,#764ba2); color:white; padding: 12px 16px; display:flex; justify-content:space-between; align-items:center;">
+            <strong>Yardım Merkezi</strong>
+            <button id="ai-chat-close" style="background:transparent; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">×</button>
+        </div>
+        <!-- Tab bar -->
+        <div style="display:flex; background:#f8f9fa; border-bottom: 1px solid #e9ecef;">
+            <button id="tabAi" class="hw-tab hw-active" data-tab="ai" style="flex:1; padding: 10px 12px; border:none; background:transparent; cursor:pointer; font-weight: 600; border-bottom: 3px solid #667eea; color:#667eea;">🤖 AI</button>
+            <button id="tabLive" class="hw-tab" data-tab="live" style="flex:1; padding: 10px 12px; border:none; background:transparent; cursor:pointer; font-weight: 600; border-bottom: 3px solid transparent; color:#6c757d;">💬 Canlı Destek</button>
+        </div>
+
+        <!-- AI panel -->
+        <div id="hw-ai-panel" style="display:flex; flex-direction:column; height: 440px;">
+            <div id="ai-chat-messages" style="flex:1; padding: 14px; overflow-y:auto; font-size: 0.9rem; background:#f8f9fa;">
+                <div style="background: var(--surface); padding: 10px 14px; border-radius: 12px; margin-bottom: 10px;">
+                    Merhaba! 👋 Ürünler, sipariş, kargo veya iade hakkında sorabilirsiniz.
+                </div>
+            </div>
+            <div style="padding: 10px; border-top: 1px solid #eee; display:flex; gap: 8px;">
+                <input id="ai-chat-input" type="text" placeholder="Mesaj yazın..." style="flex:1; padding: 8px 12px; border-radius: 999px; border: 1px solid #dee2e6;" />
+                <button id="ai-chat-send" style="background: var(--theme-primary); color:white; border:none; border-radius: 999px; padding: 8px 16px; cursor:pointer;">→</button>
+            </div>
+        </div>
+
+        <!-- Live support panel -->
+        <div id="hw-live-panel" style="display:none; flex-direction:column; height: 440px;">
+            <div id="live-status" style="padding: 8px 12px; background: #fff3cd; color: #856404; font-size: 0.8rem; text-align:center;">⏳ Bağlanıyor...</div>
+            <div id="live-messages" style="flex:1; padding: 14px; overflow-y:auto; font-size: 0.9rem; background:#f8f9fa;">
+                <div style="background: var(--surface); padding: 10px 14px; border-radius: 12px; margin-bottom: 10px; color: #6c757d; font-style: italic; text-align: center;">
+                    Mesajınız operatörlerimize iletilecek. Genelde birkaç dakika içinde yanıt alırsınız.
+                </div>
+            </div>
+            <div style="padding: 10px; border-top: 1px solid #eee; display:flex; gap: 8px;">
+                <input id="live-input" type="text" placeholder="Mesajınız..." style="flex:1; padding: 8px 12px; border-radius: 999px; border: 1px solid #dee2e6;" />
+                <button id="live-send" style="background: #11998e; color:white; border:none; border-radius: 999px; padding: 8px 16px; cursor:pointer;">→</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@@8.0.0/dist/browser/signalr.min.js"></script>
+<script>
+(function(){
+    const customerId = parseInt('@custUserId') || 0;
+    const toggle = document.getElementById('ai-chat-toggle');
+    const panel  = document.getElementById('ai-chat-panel');
+    const close  = document.getElementById('ai-chat-close');
+
+    toggle.addEventListener('click', () => panel.style.display === 'flex' ? panel.style.display='none' : panel.style.display='flex');
+    close.addEventListener('click', () => panel.style.display='none');
+
+    // Tab switch
+    document.querySelectorAll('.hw-tab').forEach(b => {
+        b.addEventListener('click', () => {
+            document.querySelectorAll('.hw-tab').forEach(x => { x.style.borderBottomColor='transparent'; x.style.color='#6c757d'; });
+            b.style.borderBottomColor = b.id === 'tabAi' ? '#667eea' : '#11998e';
+            b.style.color = b.id === 'tabAi' ? '#667eea' : '#11998e';
+            document.getElementById('hw-ai-panel').style.display = b.dataset.tab === 'ai' ? 'flex' : 'none';
+            document.getElementById('hw-live-panel').style.display = b.dataset.tab === 'live' ? 'flex' : 'none';
+            if (b.dataset.tab === 'live') ensureLiveConnection();
+        });
+    });
+
+    // ---- AI tab ----
+    function addAi(role, text){
+        const div = document.createElement('div');
+        div.style.cssText = role === 'user'
+            ? 'background:#667eea;color:#fff;padding:10px 14px;border-radius:12px;margin:6px 0 6px auto;max-width:78%;text-align:right;'
+            : 'background: var(--surface);padding:10px 14px;border-radius:12px;margin:6px auto 6px 0;max-width:88%;';
+        div.textContent = text;
+        const msgs = document.getElementById('ai-chat-messages');
+        msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+    }
+    async function askAi(){
+        const input = document.getElementById('ai-chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+        addAi('user', text);
+        input.value = '';
+        const ph = document.createElement('div');
+        ph.style.cssText = 'background: var(--surface);padding:10px 14px;border-radius:12px;margin:6px auto 6px 0;max-width:88%;color:#999;';
+        ph.textContent = '...';
+        document.getElementById('ai-chat-messages').appendChild(ph);
+        const fd = new FormData(); fd.append('message', text);
+        try {
+            const r = await fetch('/api/chat/public', { method: 'POST', body: fd });
+            const data = await r.json();
+            ph.remove(); addAi('bot', data.answer || 'Üzgünüm, şu an yanıt veremiyorum.');
+        } catch { ph.remove(); addAi('bot', 'Bağlantı hatası.'); }
+    }
+    document.getElementById('ai-chat-send').addEventListener('click', askAi);
+    document.getElementById('ai-chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') askAi(); });
+
+    // ---- Live support tab ----
+    let conn = null;
+    let threadId = localStorage.getItem('supportThreadId');
+    if (!threadId) { threadId = 'cust-' + Math.random().toString(36).substr(2,12); localStorage.setItem('supportThreadId', threadId); }
+
+    function addLive(sender, text, time){
+        const div = document.createElement('div');
+        div.style.cssText = sender === 'customer'
+            ? 'background:#11998e;color:#fff;padding:10px 14px;border-radius:12px;margin:6px 0 6px auto;max-width:78%;text-align:right;'
+            : sender === 'operator'
+            ? 'background: var(--surface);padding:10px 14px;border-radius:12px;margin:6px auto 6px 0;max-width:88%;'
+            : 'background:#fff3cd;color:#856404;padding:8px 14px;border-radius:12px;margin:6px auto;text-align:center;font-style:italic;font-size:0.85rem;';
+        div.innerHTML = (text||'').replace(/[<>]/g,'') + (time?`<small style="display:block;opacity:.6;margin-top:4px;">${time}</small>`:'');
+        const msgs = document.getElementById('live-messages');
+        msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+    }
+    async function ensureLiveConnection(){
+        if (conn) return;
+        const status = document.getElementById('live-status');
+        try {
+            conn = new signalR.HubConnectionBuilder().withUrl('/hubs/support').withAutomaticReconnect().build();
+            conn.on('MessageReceived', (msg) => {
+                if (msg.threadId !== threadId) return;
+                if (msg.sender === 'customer') return; // kendi mesajımız zaten ekranda
+                addLive(msg.sender, msg.body, msg.createdAt);
+            });
+            await conn.start();
+            await conn.invoke('JoinThread', threadId);
+            status.style.background = '#d4edda'; status.style.color = '#155724';
+            status.textContent = '✓ Bağlı (Thread: ' + threadId.substr(0,12) + '...)';
+        } catch (e) {
+            status.textContent = '⚠ Bağlanılamadı: ' + e.message;
+        }
+    }
+    async function sendLive(){
+        const input = document.getElementById('live-input');
+        const text = input.value.trim();
+        if (!text || !conn) return;
+        input.value = '';
+        addLive('customer', text, '');
+        try { await conn.invoke('CustomerSend', threadId, text, customerId); }
+        catch (e) { addLive('system', 'Gönderim hatası', ''); }
+    }
+    document.getElementById('live-send').addEventListener('click', sendLive);
+    document.getElementById('live-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendLive(); });
+})();
+</script>

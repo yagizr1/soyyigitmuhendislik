@@ -1,0 +1,134 @@
+@page "/admin/messages"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject IJSRuntime JS
+
+<PageTitle>GioWeb - @L["Messages"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <h3 class="page-title" style="margin:0;">📩 @L["Messages"]</h3>
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <!-- DESKTOP GRID -->
+    <RadzenDataGrid Data="@_items.GlobalFilter(_searchQuery)" TItem="ContactMessage" AllowSorting="true" AllowFiltering="true" AllowPaging="true" PageSize="20"
+                    RowRender="@OnRowRender" class="responsive-grid">
+    <Columns>
+        <RadzenDataGridColumn TItem="ContactMessage" Property="Id" Title="@L["ID"]" Width="60px" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="Name" Title="@L["Name"]" Width="150px" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="Email" Title="@L["Email"]" Width="200px" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="Phone" Title="@L["Phone"]" Width="130px" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="Subject" Title="@L["Subject"]" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="CreatedAt" Title="@L["Date"]" Width="140px" FormatString="{0:dd.MM.yyyy HH:mm}" />
+        <RadzenDataGridColumn TItem="ContactMessage" Property="IsRead" Title="@L["IsRead"]" Width="90px">
+            <Template Context="m"><RadzenSwitch Value="@m.IsRead" Disabled="true" /></Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ContactMessage" Title="@L["Actions"]" Width="150px" Sortable="false">
+            <Template Context="m">
+                <RadzenButton Icon="visibility"  Size="ButtonSize.Small" Click="@(() => OnView(m))" ButtonStyle="ButtonStyle.Info" class="me-1" data-tooltip="@L["ViewRead"]" />
+                <RadzenButton Icon="delete"   Size="ButtonSize.Small" Click="@(() => OnDelete(m))" ButtonStyle="ButtonStyle.Danger" data-tooltip="@L["Delete"]" />
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <!-- CARDS (FLEX WRAP) -->
+    <RadzenDataList Data="@_items.GlobalFilter(_searchQuery)" TItem="ContactMessage" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="c">
+            <RadzenCard Style="@(c.IsRead ? "width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;" : "width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px; border-left:4px solid #f59e0b;")">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <RadzenBadge BadgeStyle="@(c.IsRead ? BadgeStyle.Light : BadgeStyle.Warning)" Text="@(c.IsRead ? L["IsRead"] : L["NewPost"])" Style="font-size:0.7rem;" />
+                    @c.CreatedAt.ToString("dd.MMM HH:mm")
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:15px;">
+                    <h4 style="margin:0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@c.Name</h4>
+                    <RadzenIcon Icon="email" Style="font-size:16px;vertical-align:text-bottom;"/> @c.Email
+                    <RadzenIcon Icon="phone" Style="font-size:16px;vertical-align:text-bottom;"/> @c.Phone
+                    <p style="margin:10px 0 0 0; font-size:0.9rem; color:#334155; font-weight:bold;">@c.Subject</p>
+                </div>
+                <div style="display:flex; justify-content:flex-end; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="visibility"  Size="ButtonSize.Small" Click="@(() => OnView(c))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" data-tooltip="@L["ViewRead"]" />
+                        <RadzenButton Icon="delete"   Size="ButtonSize.Small" Click="@(() => OnDelete(c))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" data-tooltip="@L["Delete"]" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@if (_selected != null)
+{
+    <div class="dialog-overlay" @onclick="@(() => _selected = null)">
+        <div class="dialog-box" @onclick:stopPropagation="true">
+            <h4>📩 @_selected.Subject</h4>
+            <p><strong>@L["Name"]:</strong> @_selected.Name</p>
+            <p><strong>@L["Email"]:</strong> @_selected.Email</p>
+            <p><strong>@L["Phone"]:</strong> @_selected.Phone</p>
+            <p><strong>@L["Date"]:</strong> @_selected.CreatedAt.ToString("dd.MM.yyyy HH:mm")</p>
+            <hr />
+            <p style="white-space:pre-wrap;">@_selected.Message</p>
+            <div style="margin-top:16px;text-align:right;">
+                <RadzenButton Text="@L["Close"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _selected = null)" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private List<ContactMessage> _items = new();
+    private ContactMessage? _selected;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) 
+    { 
+        if (firstRender) 
+        { 
+            try
+            {
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992) _isCardView = true;
+            }
+            catch { }
+            await LoadData(); 
+            StateHasChanged(); 
+        } 
+    }
+    
+    private async Task LoadData() { using var db = await DbFactory.CreateDbContextAsync(); _items = await db.ContactMessages.OrderByDescending(m => m.CreatedAt).ToListAsync(); }
+
+    private async Task OnView(ContactMessage m)
+    {
+        _selected = m;
+        if (!m.IsRead)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var e = await db.ContactMessages.FindAsync(m.Id);
+            if (e != null) { e.IsRead = true; await db.SaveChangesAsync(); m.IsRead = true; }
+        }
+    }
+
+    private async Task OnDelete(ContactMessage m) { if (await Dialog.Confirm(L["DeleteConfirm"], L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) == true) { using var db = await DbFactory.CreateDbContextAsync(); var e = await db.ContactMessages.FindAsync(m.Id); if (e != null) { db.ContactMessages.Remove(e); await db.SaveChangesAsync(); } await LoadData(); } }
+
+    private void OnRowRender(RowRenderEventArgs<ContactMessage> args) { args.Attributes.Add("style", args.Data.IsRead ? "" : "font-weight:bold;"); }
+}

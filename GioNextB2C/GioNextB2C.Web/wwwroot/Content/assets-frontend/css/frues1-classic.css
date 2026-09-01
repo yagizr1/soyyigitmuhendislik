@@ -1,0 +1,11 @@
+/* Frues 1 Classic — sage green / Poppins / dark CTA. */
+.frues-site[data-theme="frues1-classic"] {
+    --font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --primary: #6b8e5a;
+    --secondary: #fafaf7;
+    --accent: #6b8e5a;
+    --heading-color: #0f172a;
+    --cta-bg: #1a1a1a;
+    --cta-color: #ffffff;
+    --cta-radius: 0;
+}

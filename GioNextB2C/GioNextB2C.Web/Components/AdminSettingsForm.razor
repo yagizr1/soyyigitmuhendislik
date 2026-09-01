@@ -1,0 +1,1244 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components
+@using GioNextB2C.Web.Components.Shared
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Hosting
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject GioNextB2C.Web.Sevices.Localization.AppLocalizer L
+@inject IWebHostEnvironment Env
+@inject IHttpClientFactory HttpFactory
+@inject GioNextB2C.Web.Sevices.Ai.IBulkTranslationService BulkSvc
+
+<style>
+    .settings-tabs { display:flex; flex-wrap:wrap; gap:6px; background:#fff; border-radius:12px; padding:10px; box-shadow:0 1px 3px rgba(0,0,0,.04); margin-bottom:14px; }
+    .settings-tabs button { padding:10px 16px; background:#f8fafc; border:1.5px solid #e2e8f0; cursor:pointer; font-weight:700; color:#475569; border-radius:10px; display:inline-flex; align-items:center; gap:6px; font-size:.86rem; white-space:nowrap; transition:all .15s; }
+    .settings-tabs button .material-icons { color:#94a3b8; transition:color .15s; }
+    .settings-tabs button:hover { transform: translateY(-1px); border-color:#cbd5e1; background:#fff; }
+
+    /* Renkli tema — her tab kendi gradient'i + ikon rengi (hover) */
+    .settings-tabs button[data-tab="general"]:hover { border-color:#c0392b; } .settings-tabs button[data-tab="general"]:hover .material-icons { color:#c0392b; }
+    .settings-tabs button[data-tab="company"]:hover { border-color:#6366f1; } .settings-tabs button[data-tab="company"]:hover .material-icons { color:#6366f1; }
+    .settings-tabs button[data-tab="seo"]:hover { border-color:#16a34a; } .settings-tabs button[data-tab="seo"]:hover .material-icons { color:#16a34a; }
+    .settings-tabs button[data-tab="payment"]:hover { border-color:#f97316; } .settings-tabs button[data-tab="payment"]:hover .material-icons { color:#f97316; }
+    .settings-tabs button[data-tab="social"]:hover { border-color:#0ea5e9; } .settings-tabs button[data-tab="social"]:hover .material-icons { color:#0ea5e9; }
+    .settings-tabs button[data-tab="tracking"]:hover { border-color:#8b5cf6; } .settings-tabs button[data-tab="tracking"]:hover .material-icons { color:#8b5cf6; }
+    .settings-tabs button[data-tab="filter"]:hover { border-color:#06b6d4; } .settings-tabs button[data-tab="filter"]:hover .material-icons { color:#06b6d4; }
+    .settings-tabs button[data-tab="rewards"]:hover { border-color:#f59e0b; } .settings-tabs button[data-tab="rewards"]:hover .material-icons { color:#f59e0b; }
+    .settings-tabs button[data-tab="menu"]:hover { border-color:#dc2626; } .settings-tabs button[data-tab="menu"]:hover .material-icons { color:#dc2626; }
+    .settings-tabs button[data-tab="notify"]:hover { border-color:#3b82f6; } .settings-tabs button[data-tab="notify"]:hover .material-icons { color:#3b82f6; }
+    .settings-tabs button[data-tab="ai"]:hover { border-color:#ec4899; } .settings-tabs button[data-tab="ai"]:hover .material-icons { color:#ec4899; }
+    .settings-tabs button[data-tab="bulkai"]:hover { border-color:#7c3aed; } .settings-tabs button[data-tab="bulkai"]:hover .material-icons { color:#7c3aed; }
+
+    /* Aktif tab — gradient arka plan + beyaz metin + shadow */
+    .settings-tabs button.active { color:#fff !important; border-color:transparent !important; }
+    .settings-tabs button.active .material-icons { color:#fff !important; }
+    .settings-tabs button[data-tab="general"].active { background:linear-gradient(135deg,#c0392b,#a93226); box-shadow:0 4px 12px rgba(192,57,43,.35); }
+    .settings-tabs button[data-tab="company"].active { background:linear-gradient(135deg,#6366f1,#4f46e5); box-shadow:0 4px 12px rgba(99,102,241,.35); }
+    .settings-tabs button[data-tab="seo"].active { background:linear-gradient(135deg,#16a34a,#059669); box-shadow:0 4px 12px rgba(22,163,74,.35); }
+    .settings-tabs button[data-tab="payment"].active { background:linear-gradient(135deg,#f97316,#ea580c); box-shadow:0 4px 12px rgba(249,115,22,.35); }
+    .settings-tabs button[data-tab="social"].active { background:linear-gradient(135deg,#0ea5e9,#0284c7); box-shadow:0 4px 12px rgba(14,165,233,.35); }
+    .settings-tabs button[data-tab="tracking"].active { background:linear-gradient(135deg,#8b5cf6,#7c3aed); box-shadow:0 4px 12px rgba(139,92,246,.35); }
+    .settings-tabs button[data-tab="filter"].active { background:linear-gradient(135deg,#06b6d4,#0891b2); box-shadow:0 4px 12px rgba(6,182,212,.35); }
+    .settings-tabs button[data-tab="rewards"].active { background:linear-gradient(135deg,#f59e0b,#b45309); box-shadow:0 4px 12px rgba(245,158,11,.35); }
+    .settings-tabs button[data-tab="menu"].active { background:linear-gradient(135deg,#dc2626,#991b1b); box-shadow:0 4px 12px rgba(220,38,38,.35); }
+    .settings-tabs button[data-tab="notify"].active { background:linear-gradient(135deg,#3b82f6,#1d4ed8); box-shadow:0 4px 12px rgba(59,130,246,.35); }
+    .settings-tabs button[data-tab="ai"].active { background:linear-gradient(135deg,#ec4899,#be185d); box-shadow:0 4px 12px rgba(236,72,153,.35); }
+    .settings-tabs button[data-tab="bulkai"].active { background:linear-gradient(135deg,#7c3aed,#5b21b6); box-shadow:0 4px 12px rgba(124,58,237,.35); }
+
+    @@media (max-width: 768px) {
+        .settings-tabs { padding: 10px; gap: 8px; justify-content: center; }
+        .settings-tabs button { padding: 12px; font-size: 0; flex: 0 0 auto; min-width: 48px; width: 48px; height: 48px; justify-content: center; position: relative; gap: 0; }
+        .settings-tabs button .tab-label { display: none; }
+        .settings-tabs button .material-icons { font-size: 22px !important; }
+
+        /* Modern tooltip — hover ve aktif basışta görünür */
+        .settings-tabs button::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%) translateY(4px);
+            background: linear-gradient(135deg, #1a1d24, #0f172a);
+            color: #fff;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: .76rem;
+            font-weight: 700;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+            box-shadow: 0 6px 16px rgba(0,0,0,.25);
+            z-index: 100;
+        }
+        .settings-tabs button::before {
+            content: '';
+            position: absolute;
+            bottom: calc(100% + 2px);
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #0f172a;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s;
+            z-index: 100;
+        }
+        .settings-tabs button:hover::after, .settings-tabs button:focus::after, .settings-tabs button.active::after {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .settings-tabs button:hover::before, .settings-tabs button:focus::before, .settings-tabs button.active::before {
+            opacity: 1;
+        }
+    }
+    .settings-tabs button.active { background:#fff; color:#c0392b; border-bottom:2px solid #c0392b; margin-bottom:-2px; }
+    .settings-form { background:#fff; border-radius:0 0 8px 8px; padding:32px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .form-row { margin-bottom:18px; }
+    .form-row label { display:block; font-weight:600; color:#1a1d24; margin-bottom:6px; font-size:.9rem; }
+    .form-row input[type="text"], .form-row input[type="email"], .form-row input[type="url"], .form-row textarea, .form-row select { width:100%; padding:10px 14px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; }
+    .form-row textarea { min-height:100px; resize:vertical; font-family:inherit; }
+    .form-row .help { color:#6c757d; font-size:.8rem; margin-top:4px; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .form-grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+    @@media (max-width: 768px) { .form-grid, .form-grid-3 { grid-template-columns: 1fr; } }
+    .brand-panel { background:linear-gradient(135deg,#fef9c3,#fef3c7); border:1px solid #fcd34d; border-radius:14px; padding:20px 22px; margin:18px 0; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+    .brand-panel-head { display:flex; align-items:center; gap:10px; margin-bottom:16px; padding-bottom:12px; border-bottom:1px dashed #fcd34d; }
+    .brand-panel-head .ico { width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#fff; display:flex; align-items:center; justify-content:center; }
+    .brand-panel-head h4 { margin:0; font-size:1rem; font-weight:700; color:#92400e; }
+    .brand-panel-head p { margin:0; font-size:.78rem; color:#92400e; opacity:.8; }
+    .brand-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    @@media (max-width: 880px) { .brand-grid { grid-template-columns: 1fr; } }
+    .brand-field { background:#fff; border-radius:12px; padding:16px; border:1px solid #fef3c7; }
+    .brand-field-label { font-weight:700; color:#92400e; font-size:.82rem; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+
+    /* Modern section blocks */
+    .fs-section { background:#fff; border:1px solid #ececec; border-radius:14px; margin-bottom:18px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.03); position:relative; transition:all .2s; }
+    .fs-section::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .fs-section.blue::before { background:linear-gradient(180deg,#4facfe,#00f2fe); }
+    .fs-section.green::before { background:linear-gradient(180deg,#43e97b,#38f9d7); }
+    .fs-section.orange::before { background:linear-gradient(180deg,#ff9966,#ff5e62); }
+    .fs-section.purple::before { background:linear-gradient(180deg,#a18cd1,#fbc2eb); }
+    .fs-section.pink::before { background:linear-gradient(180deg,#f093fb,#f5576c); }
+    .fs-section.cyan::before { background:linear-gradient(180deg,#4facfe,#a8edea); }
+    .fs-section:hover { box-shadow:0 8px 20px rgba(0,0,0,.05); }
+    .fs-head { padding:16px 22px 14px 26px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #f4f4f4; background:#fafafa; }
+    .fs-head-ico { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; }
+    .fs-section.blue .fs-head-ico { background:linear-gradient(135deg,#4facfe,#00f2fe); }
+    .fs-section.green .fs-head-ico { background:linear-gradient(135deg,#43e97b,#38f9d7); }
+    .fs-section.orange .fs-head-ico { background:linear-gradient(135deg,#ff9966,#ff5e62); }
+    .fs-section.purple .fs-head-ico { background:linear-gradient(135deg,#a18cd1,#fbc2eb); }
+    .fs-section.pink .fs-head-ico { background:linear-gradient(135deg,#f093fb,#f5576c); }
+    .fs-section.cyan .fs-head-ico { background:linear-gradient(135deg,#4facfe,#a8edea); }
+    .fs-head h4 { margin:0; font-size:1rem; font-weight:700; color:#1a1d24; }
+    .fs-head p { margin:2px 0 0; font-size:.78rem; color:#6b7280; }
+    .fs-body { padding:18px 22px 20px 26px; }
+    .fs-body .form-row { margin-bottom:14px; }
+    .fs-body .form-row:last-child { margin-bottom:0; }
+
+    .fs-toggle { display:flex; align-items:center; gap:12px; padding:10px 14px; background:#fafafa; border-radius:10px; border:1px solid #f0f0f0; margin-bottom:8px; cursor:pointer; transition:all .15s; }
+    .fs-toggle:hover { background:#f1f5f9; }
+    .fs-toggle input[type="checkbox"] { width:18px; height:18px; cursor:pointer; accent-color:#c0392b; }
+    .fs-toggle label { margin:0; cursor:pointer; flex:1; user-select:none; font-weight:500; }
+    .save-bar { position:sticky; bottom:0; background:#fff; padding:16px 24px; border-top:1px solid #ecedef; display:flex; justify-content:flex-end; gap:8px; margin:24px -32px -32px; }
+    .btn-save { background:#c0392b; color:#fff; border:none; padding:10px 24px; border-radius:6px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+    .btn-save:hover { background:#a93226; }
+</style>
+
+<div class="settings-tabs">
+    <button data-tab="general" data-tip="@L["TabGeneral"]" class="@(activeTab == "general" ? "active" : "")" @onclick='() => activeTab = "general"'><span class="material-icons" style="font-size:18px;">business</span><span class="tab-label">@L["TabGeneral"]</span></button>
+    <button data-tab="company" data-tip="@L["TabCompany"]" class="@(activeTab == "company" ? "active" : "")" @onclick='() => activeTab = "company"'><span class="material-icons" style="font-size:18px;">corporate_fare</span><span class="tab-label">@L["TabCompany"]</span></button>
+    <button data-tab="seo" data-tip="@L["TabSeo"]" class="@(activeTab == "seo" ? "active" : "")" @onclick='() => activeTab = "seo"'><span class="material-icons" style="font-size:18px;">search</span><span class="tab-label">@L["TabSeo"]</span></button>
+    <button data-tab="payment" data-tip="@L["TabPayment"]" class="@(activeTab == "payment" ? "active" : "")" @onclick='() => activeTab = "payment"'><span class="material-icons" style="font-size:18px;">payments</span><span class="tab-label">@L["TabPayment"]</span></button>
+    <button data-tab="social" data-tip="@L["TabSocial"]" class="@(activeTab == "social" ? "active" : "")" @onclick='() => activeTab = "social"'><span class="material-icons" style="font-size:18px;">share</span><span class="tab-label">@L["TabSocial"]</span></button>
+    <button data-tab="tracking" data-tip="@L["TabTracking"]" class="@(activeTab == "tracking" ? "active" : "")" @onclick='() => activeTab = "tracking"'><span class="material-icons" style="font-size:18px;">analytics</span><span class="tab-label">@L["TabTracking"]</span></button>
+    <button data-tab="filter" data-tip="@L["TabFilter"]" class="@(activeTab == "filter" ? "active" : "")" @onclick='() => activeTab = "filter"'><span class="material-icons" style="font-size:18px;">filter_alt</span><span class="tab-label">@L["TabFilter"]</span></button>
+    <button data-tab="rewards" data-tip="@L["TabRewards"]" class="@(activeTab == "rewards" ? "active" : "")" @onclick='() => activeTab = "rewards"'><span class="material-icons" style="font-size:18px;">card_giftcard</span><span class="tab-label">@L["TabRewards"]</span></button>
+    <button data-tab="menu" data-tip="@L["TabMenu"]" class="@(activeTab == "menu" ? "active" : "")" @onclick='() => activeTab = "menu"'><span class="material-icons" style="font-size:18px;">menu</span><span class="tab-label">@L["TabMenu"]</span></button>
+    <button data-tab="notify" data-tip="@L["TabNotify"]" class="@(activeTab == "notify" ? "active" : "")" @onclick='() => activeTab = "notify"'><span class="material-icons" style="font-size:18px;">notifications_active</span><span class="tab-label">@L["TabNotify"]</span></button>
+    <button data-tab="ai" data-tip="@L["TabAi"]" class="@(activeTab == "ai" ? "active" : "")" @onclick='() => activeTab = "ai"'><span class="material-icons" style="font-size:18px;">smart_toy</span><span class="tab-label">@L["TabAi"]</span></button>
+    <button data-tab="bulkai" data-tip="@L["TabBulkAi"]" class="@(activeTab == "bulkai" ? "active" : "")" @onclick='() => activeTab = "bulkai"'><span class="material-icons" style="font-size:18px;">translate</span><span class="tab-label">@L["TabBulkAi"]</span></button>
+</div>
+
+<div class="settings-form">
+    @if (settings == null)
+    {
+        <p>Yükleniyor...</p>
+    }
+    else
+    {
+        @if (activeTab == "general")
+        {
+            <script>
+                (function(){
+                    var LS_KEY = 'gn_admin_menuMode';
+                    var sel = document.getElementById('adminNavModeSelect');
+                    if (sel) {
+                        try { var v = localStorage.getItem(LS_KEY) || 'default'; sel.value = v; } catch(e) {}
+                    }
+                    window.__setAdminNavMode = function(m) {
+                        try { localStorage.setItem(LS_KEY, m); } catch(e) {}
+                        var nav = document.getElementById('adminNav');
+                        if (nav) nav.setAttribute('data-mode', m);
+                        // mevcut modebar varsa ilgili butonu da işaretle
+                        var btns = document.querySelectorAll('#navModeGroup button[data-mode]');
+                        btns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-mode') === m); });
+                    };
+                })();
+            </script>
+
+            <div class="form-row"><label>Şirket Adı</label><input type="text" @bind="settings.CompanyName" /></div>
+            <div class="form-grid-3">
+                <div class="form-row"><label>Telefon</label><input type="text" @bind="settings.Phone" /></div>
+                <div class="form-row"><label>Mobil (WhatsApp 9 önekiyle)</label><input type="text" @bind="settings.Mobile" /></div>
+                <div class="form-row"><label>Çalışma Saatleri</label><input type="text" @bind="settings.WorkTime" /></div>
+            </div>
+            <div class="form-grid">
+                <div class="form-row"><label>E-posta</label><input type="email" @bind="settings.Email" /></div>
+                <div class="form-row"><label>Site Adresi</label><input type="text" @bind="settings.SiteAddress" /></div>
+            </div>
+            <div class="form-row"><label>Adres</label><textarea @bind="settings.Address"></textarea></div>
+
+            <div class="brand-panel">
+                <div class="brand-panel-head">
+                    <div class="ico"><span class="material-icons">palette</span></div>
+                    <div style="flex:1;">
+                        <h4>Marka Kimliği — Logo, Kısa Logo & Favicon</h4>
+                        <p>Görsel seç, panodan yapıştır veya kırp/düzenle. Kısa logo sidebar daraltıldığında görüntülenir. Değişiklikleri uyguladıktan sonra Kaydet'e bas.</p>
+                    </div>
+                </div>
+                <div class="brand-grid" style="grid-template-columns:repeat(3,1fr);">
+                    <div class="brand-field">
+                        <div class="brand-field-label"><span class="material-icons" style="font-size:16px;">image</span> Site Logosu</div>
+                        <ImagePicker @bind-Value="settings.Logo" Folder="branding" Aspect="" Placeholder="/Content/branding/.." />
+                        <div style="margin-top:8px;font-size:.74rem;color:#92400e;opacity:.75;">Önerilen: yatay PNG/SVG. Şeffaf zemin.</div>
+                    </div>
+                    <div class="brand-field">
+                        <div class="brand-field-label"><span class="material-icons" style="font-size:16px;">bookmark</span> Kısa Logo (Brand Mark)</div>
+                        <ImagePicker @bind-Value="settings.LogoSmall" Folder="branding" Aspect="1:1" Placeholder="/Content/branding/.." />
+                        <div style="margin-top:8px;font-size:.74rem;color:#92400e;opacity:.75;">Önerilen: kare PNG/SVG. Sidebar daraltıldığında kullanılır.</div>
+                    </div>
+                    <div class="brand-field">
+                        <div class="brand-field-label"><span class="material-icons" style="font-size:16px;">favorite</span> Favicon (32×32)</div>
+                        <ImagePicker @bind-Value="settings.FaviconPath" Folder="branding" Aspect="1:1" Placeholder="/Content/branding/.." />
+                        <div style="margin-top:8px;font-size:.74rem;color:#92400e;opacity:.75;">Önerilen: 32×32 veya 64×64 PNG/ICO.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section blue" style="margin-top:18px;">
+                <div class="fs-head">
+                    <div class="fs-head-ico" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"><span class="material-icons">map</span></div>
+                    <div><h4>Harita Adresi (Google / Yandex)</h4><p>Google: Haritalar → işletme → <strong>Paylaş → Haritayı yerleştir</strong> → iframe kodunu/URL'i yapıştır. Düz adres / yer adı da yazılabilir.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>Harita Embed Kodu veya Adres</label><textarea @bind="settings.Map" placeholder="<iframe ..." style="min-height:90px;font-family:Menlo,monospace;font-size:.82rem;"></textarea></div>
+                    @if (!string.IsNullOrWhiteSpace(settings.Map))
+                    {
+                        var rawMap = settings.Map.Trim();
+                        string mapSrc = null;
+                        if (rawMap.StartsWith("<iframe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var m = System.Text.RegularExpressions.Regex.Match(rawMap, @"src\s*=\s*[""'](?<u>[^""']+)[""']", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                            if (m.Success) mapSrc = m.Groups["u"].Value;
+                        }
+                        else if (rawMap.StartsWith("http"))
+                        {
+                            mapSrc = rawMap;
+                        }
+                        else if (rawMap.Length > 0)
+                        {
+                            mapSrc = "https://www.google.com/maps?q=" + Uri.EscapeDataString(rawMap) + "&output=embed";
+                        }
+                        if (!string.IsNullOrEmpty(mapSrc))
+                        {
+                            <div style="margin-top:10px;border-radius:12px;overflow:hidden;border:1px solid #dbeafe;box-shadow:0 4px 12px rgba(59,130,246,.12);">
+                                <iframe src="@mapSrc" style="width:100%;height:300px;border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                            </div>
+                            <div style="margin-top:8px;font-size:.78rem;color:#1e40af;display:flex;align-items:center;gap:6px;">
+                                <span class="material-icons" style="font-size:14px;">info</span>
+                                Önizleme — alanı değiştirip başka yere tıklayınca güncellenir.
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="fs-section orange" style="margin-top:18px;">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">info</span></div>
+                    <div><h4>Hakkımızda Açıklaması</h4><p>"/hakkimizda" sayfasında ve footer'da görünür. Firmanızı/portalı tanıtan kısa açıklama metni.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>Hakkımızda Metni</label><textarea @bind="settings.AboutText" placeholder="Firmanızı/portalı tanıtan açıklama metni" style="min-height:120px;"></textarea></div>
+                </div>
+            </div>
+
+            <div class="fs-section green">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">grid_view</span></div>
+                    <div><h4>Kategori Showcase Sayısı (Frues3 Anasayfa)</h4><p>Anasayfada renkli kart grid'inde gösterilecek kategori adedi. Varsayılan 5 (demo birebir). 2-5 arası destekler.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="display:flex;align-items:center;gap:14px;padding:8px 0;flex-wrap:wrap;">
+                        <label style="font-weight:600;color:#374151;font-size:.92rem;">Kart Sayısı:</label>
+                        <select @bind="settings.CategoryShowcaseCount" style="padding:8px 14px;border:1.5px solid #d1d5db;border-radius:8px;font-size:.95rem;font-weight:600;background:#fff;min-width:100px;">
+                            <option value="2">2 kart</option>
+                            <option value="3">3 kart</option>
+                            <option value="4">4 kart</option>
+                            <option value="5">5 kart (varsayılan)</option>
+                        </select>
+                        <span style="font-size:.78rem;color:#6b7280;">DB'deki kategori sayısı bu rakamdan azsa hepsi gösterilir.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section orange">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">verified</span></div>
+                    <div><h4>Trust Badge Bandı (Ücretsiz Kargo / İade / Destek / Güvenli Ödeme)</h4><p>Anasayfa altındaki 4 sütunlu güven bandını göster veya gizle.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="display:flex;align-items:center;gap:14px;padding:8px 0;">
+                        @{
+                            var featuresVisible = settings.FeaturesVisible ?? true;
+                        }
+                        <button @onclick="() => settings.FeaturesVisible = !(settings.FeaturesVisible ?? true)" style="@($"width:48px;height:26px;background:{(featuresVisible ? "#16a34a" : "#ced4da")};border-radius:999px;border:none;position:relative;cursor:pointer;transition:background .2s;")">
+                            <span style="@($"position:absolute;top:3px;left:{(featuresVisible ? 25 : 3)}px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;display:block;")"></span>
+                        </button>
+                        <span style="@($"font-size:.95rem;font-weight:600;color:{(featuresVisible ? "#16a34a" : "#6b7280")};")">@(featuresVisible ? "Görünür" : "Gizli")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">view_compact</span></div>
+                    <div><h4>Hero Hizalama (Frues3 Anasayfa)</h4><p>Büyük hero kartında "Bolkar Dağları'nın..." başlık ve butonun yatay hizalaması.</p></div>
+                </div>
+                <div class="fs-body">
+                    @{
+                        var currentHeroAlign = string.IsNullOrWhiteSpace(settings.HeroAlign) ? "left" : settings.HeroAlign;
+                    }
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+                        <label style="cursor:pointer;border:2px solid @(currentHeroAlign == "left" ? "#2563eb" : "#e5e7eb");border-radius:14px;padding:18px 22px;background:@(currentHeroAlign == "left" ? "#eff6ff" : "#fff");min-width:200px;display:flex;align-items:center;gap:12px;">
+                            <input type="radio" name="heroalign" value="left" checked="@(currentHeroAlign == "left")" @onchange="@(() => settings.HeroAlign = "left")" style="width:18px;height:18px;accent-color:#2563eb;" />
+                            <div>
+                                <div style="font-weight:700;color:#111;font-size:.95rem;">⬅ Sola Yaslı</div>
+                                <div style="font-size:.78rem;color:#6b7280;margin-top:2px;">Başlık ve buton sol tarafta</div>
+                            </div>
+                        </label>
+                        <label style="cursor:pointer;border:2px solid @(currentHeroAlign == "right" ? "#2563eb" : "#e5e7eb");border-radius:14px;padding:18px 22px;background:@(currentHeroAlign == "right" ? "#eff6ff" : "#fff");min-width:200px;display:flex;align-items:center;gap:12px;">
+                            <input type="radio" name="heroalign" value="right" checked="@(currentHeroAlign == "right")" @onchange="@(() => settings.HeroAlign = "right")" style="width:18px;height:18px;accent-color:#2563eb;" />
+                            <div>
+                                <div style="font-weight:700;color:#111;font-size:.95rem;">Sağa Yaslı ➡</div>
+                                <div style="font-size:.78rem;color:#6b7280;margin-top:2px;">Başlık ve buton sağ tarafta</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">tips_and_updates</span></div>
+                    <div><h4>Tooltip Şablonu</h4><p>Sitedeki butonların üzerine gelince çıkan ipucu balonu stili. Frontend'de tüm sayfaları etkiler.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+                        @{
+                            var currentTt = string.IsNullOrWhiteSpace(settings.TooltipStyle) ? "classic" : settings.TooltipStyle;
+                        }
+                        @foreach (var t in TooltipStyles)
+                        {
+                            var ttCode = t.Code;
+                            var isActive = currentTt == ttCode;
+                            var cardStyle = "cursor:pointer;border:2px solid " + (isActive ? "#7c3aed" : "#e5e7eb") + ";border-radius:14px;padding:18px 16px;background:" + (isActive ? "#faf5ff" : "#fff") + ";transition:all .18s;display:flex;flex-direction:column;gap:10px;position:relative;";
+                            var pillStyle = "display:inline-block;background:" + t.PreviewBg + ";color:" + t.PreviewColor + ";padding:6px 12px;border-radius:" + t.PreviewBorder + ";font-size:.74rem;font-weight:700;letter-spacing:.3px;" + t.PreviewExtra;
+                            <label style="@cardStyle">
+                                <input type="radio" name="ttstyle" value="@ttCode" checked="@isActive" @onchange="@(() => settings.TooltipStyle = ttCode)" style="position:absolute;top:12px;right:12px;width:18px;height:18px;accent-color:#7c3aed;" />
+                                <div style="display:flex;justify-content:center;padding:18px 0 6px;">
+                                    <span style="@pillStyle">Tooltip</span>
+                                </div>
+                                <div>
+                                    <div style="font-weight:700;color:#111;font-size:.95rem;">@t.Name</div>
+                                    <div style="font-size:.78rem;color:#6b7280;margin-top:3px;line-height:1.35;">@t.Desc</div>
+                                </div>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "company")
+        {
+            <style>
+                .cb-hero { background: linear-gradient(135deg,#eef2ff,#e0e7ff); border: 2px solid #c7d2fe; border-radius: 16px; padding: 22px 26px; margin-bottom: 18px; display: flex; align-items: center; gap: 16px; }
+                .cb-hero-ico { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg,#6366f1,#4f46e5); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; box-shadow: 0 6px 18px rgba(99,102,241,.3); }
+                .cb-hero-ico .material-icons { font-size: 32px; }
+                .cb-hero h4 { margin: 0 0 4px; color: #3730a3; font-size: 1.1rem; font-weight: 800; }
+                .cb-hero p { margin: 0; color: #4338ca; font-size: .88rem; line-height: 1.5; }
+
+                .cb-lang-bar { display: flex; gap: 6px; background: #f8fafc; padding: 8px; border-radius: 14px; margin-bottom: 18px; overflow-x: auto; }
+                .cb-lang { padding: 10px 16px; border: none; background: transparent; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: .88rem; color: #475569; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; white-space: nowrap; }
+                .cb-lang:hover { background: #fff; color: #1a1d24; }
+                .cb-lang.active { background: linear-gradient(135deg,#6366f1,#4f46e5); color: #fff; box-shadow: 0 4px 12px rgba(99,102,241,.3); }
+                .cb-lang .flag { font-size: 1.1rem; }
+
+                .cb-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 22px; margin-bottom: 14px; position: relative; overflow: hidden; }
+                .cb-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+                .cb-card.identity::before { background: linear-gradient(180deg,#6366f1,#4f46e5); }
+                .cb-card.location::before { background: linear-gradient(180deg,#16a34a,#059669); }
+                .cb-card.description::before { background: linear-gradient(180deg,#f59e0b,#b45309); }
+                .cb-card h5 { margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #1a1d24; display: flex; align-items: center; gap: 8px; }
+                .cb-card h5 .material-icons { font-size: 20px; }
+                .cb-card-sub { color: #64748b; font-size: .82rem; margin: 0 0 14px; }
+                .cb-card .form-row label { font-weight: 700; color: #475569; font-size: .82rem; text-transform: uppercase; letter-spacing: .3px; }
+                .cb-card .form-row input, .cb-card .form-row textarea { padding: 11px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: .9rem; transition: all .15s; width: 100%; box-sizing: border-box; }
+                .cb-card .form-row input:focus, .cb-card .form-row textarea:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
+
+                .cb-ai-bar { background: linear-gradient(135deg,#faf5ff,#f3e8ff); border: 1.5px solid #c4b5fd; border-radius: 14px; padding: 16px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+                .cb-ai-bar-info { display: flex; gap: 12px; align-items: center; }
+                .cb-ai-bar-ico { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg,#7c3aed,#5b21b6); color: #fff; display: flex; align-items: center; justify-content: center; }
+                .cb-ai-bar-info strong { display: block; color: #5b21b6; }
+                .cb-ai-bar-info small { color: #6d28d9; font-size: .8rem; }
+            </style>
+
+            <div class="cb-hero">
+                <div class="cb-hero-ico"><span class="material-icons">corporate_fare</span></div>
+                <div style="flex:1;">
+                    <h4>🏢 Firma Bilgileri (Çoklu Dil)</h4>
+                    <p>GioWeb tarzı 8 dilli firma kimliği. TR alanlarını doldur, <strong>AI ile tek tıkla</strong> 7 dile çevir.</p>
+                </div>
+            </div>
+
+            <div class="cb-lang-bar">
+                <button class="cb-lang @(companyLang == "Tr" ? "active" : "")" @onclick='@(() => companyLang = "Tr")'><span class="flag">🇹🇷</span> TÜRKÇE</button>
+                <button class="cb-lang @(companyLang == "En" ? "active" : "")" @onclick='@(() => companyLang = "En")'><span class="flag">🇬🇧</span> ENGLISH</button>
+                <button class="cb-lang @(companyLang == "Ar" ? "active" : "")" @onclick='@(() => companyLang = "Ar")'><span class="flag">🇸🇦</span> العربية</button>
+                <button class="cb-lang @(companyLang == "De" ? "active" : "")" @onclick='@(() => companyLang = "De")'><span class="flag">🇩🇪</span> DEUTSCH</button>
+                <button class="cb-lang @(companyLang == "Fr" ? "active" : "")" @onclick='@(() => companyLang = "Fr")'><span class="flag">🇫🇷</span> FRANÇAIS</button>
+                <button class="cb-lang @(companyLang == "Ru" ? "active" : "")" @onclick='@(() => companyLang = "Ru")'><span class="flag">🇷🇺</span> РУССКИЙ</button>
+                <button class="cb-lang @(companyLang == "Es" ? "active" : "")" @onclick='@(() => companyLang = "Es")'><span class="flag">🇪🇸</span> ESPAÑOL</button>
+                <button class="cb-lang @(companyLang == "It" ? "active" : "")" @onclick='@(() => companyLang = "It")'><span class="flag">🇮🇹</span> ITALIANO</button>
+            </div>
+
+            <div class="cb-card identity">
+                <h5><span class="material-icons" style="color:#6366f1;">badge</span> Şirket Kimliği</h5>
+                <p class="cb-card-sub">Firma adı ve site başlığı bilgileri (@companyLang.ToUpper())</p>
+                <div class="form-grid">
+                    <div class="form-row"><label>Firma Kısa Adı</label><input @bind="@(CompanyShortNameRef)" placeholder="Darya Farm" /></div>
+                    <div class="form-row"><label>Site Başlığı</label><input @bind="@(SiteTitleRef)" placeholder="Darya Farm" /></div>
+                </div>
+                <div class="form-row"><label>Firma Tam Adı (Ticari Ünvan)</label><input @bind="@(CompanyFullNameRef)" placeholder="DARYA FARM DOĞAL SAĞLIKLI ORGANİK GIDA ÜRÜNLERİ LİMİTED ŞİRKETİ" /></div>
+            </div>
+
+            <div class="cb-card location">
+                <h5><span class="material-icons" style="color:#16a34a;">location_on</span> Adres Bilgileri</h5>
+                <p class="cb-card-sub">Firma fiziksel adresi ve konum bilgileri (@companyLang.ToUpper())</p>
+                <div class="form-row"><label>Adres</label><textarea @bind="@(AddressRef)" dir="@(companyLang == "Ar" ? "rtl" : "ltr")" placeholder="Beytepe Mah. Kanuni Sultan Süleyman Bulvarı Site Girişi No:72AA" style="min-height:80px;"></textarea></div>
+                <div class="form-grid">
+                    <div class="form-row"><label>İl</label><input @bind="@(CityRef)" placeholder="ANKARA" /></div>
+                    <div class="form-row"><label>İlçe</label><input @bind="@(DistrictRef)" placeholder="Çankaya" /></div>
+                </div>
+            </div>
+
+            <div class="cb-card description">
+                <h5><span class="material-icons" style="color:#f59e0b;">campaign</span> Firma Tanıtım Metni</h5>
+                <p class="cb-card-sub">Hakkımızda / footer / SEO için kısa tanıtım (@companyLang.ToUpper())</p>
+                <div class="form-row"><label>Kısa Açıklama</label><textarea @bind="@(CompanyShortDescriptionRef)" dir="@(companyLang == "Ar" ? "rtl" : "ltr")" placeholder="Darya Farm olarak sağlıklı yaşama değer katıyoruz." style="min-height:100px;"></textarea></div>
+            </div>
+
+            <div class="cb-ai-bar">
+                <div class="cb-ai-bar-info">
+                    <div class="cb-ai-bar-ico"><span class="material-icons">translate</span></div>
+                    <div>
+                        <strong>🌐 Tüm dilleri AI ile doldur</strong>
+                        <small>TR alanlarını oku, 7 dile (EN/AR/DE/FR/RU/ES/IT) tek tıkla çevir</small>
+                    </div>
+                </div>
+                <AiTranslateAllButton EntityType="Settings" EntityId="0" SourceLang="tr" ButtonText="AI ile 7 Dile Çevir"
+                    FieldMap="@(new Dictionary<string, Func<string>>{
+                        ["CompanyShortName"]  = () => settings.CompanyShortNameTr,
+                        ["CompanyFullName"]   = () => settings.CompanyFullNameTr,
+                        ["SiteTitle"]         = () => settings.SiteTitleTr,
+                        ["Address"]           = () => settings.AddressTr,
+                        ["City"]              = () => settings.CityTr,
+                        ["District"]          = () => settings.DistrictTr,
+                        ["CompanyShortDesc"]  = () => settings.CompanyShortDescriptionTr
+                    })"
+                    Setters="@(new Dictionary<string, Action<string, string>>{
+                        ["CompanyShortName"]  = (l, v) => SetCompanyLang("CompanyShortName", l, v),
+                        ["CompanyFullName"]   = (l, v) => SetCompanyLang("CompanyFullName", l, v),
+                        ["SiteTitle"]         = (l, v) => SetCompanyLang("SiteTitle", l, v),
+                        ["Address"]           = (l, v) => SetCompanyLang("Address", l, v),
+                        ["City"]              = (l, v) => SetCompanyLang("City", l, v),
+                        ["District"]          = (l, v) => SetCompanyLang("District", l, v),
+                        ["CompanyShortDesc"]  = (l, v) => SetCompanyLang("CompanyShortDescription", l, v)
+                    })"
+                    OnComplete="StateHasChanged" />
+            </div>
+        }
+        else if (activeTab == "seo")
+        {
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">title</span></div>
+                    <div><h4>Site Meta Bilgileri</h4><p>Tarayıcı sekmesi ve Google arama sonuçlarında görünen bilgiler</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>Site Başlığı (Title)</label><input type="text" @bind="settings.Title" /><div class="help">Tarayıcı sekmesinde ve Google'da görünür · İdeal 50-60 karakter</div></div>
+                    <div class="form-row"><label>Site Açıklaması (Description)</label><textarea @bind="settings.Description"></textarea><div class="help">Google arama sonuçlarında 155 karakter altı ideal</div></div>
+                    <div class="form-row"><label>Anahtar Kelimeler (virgülle ayrılmış)</label><input type="text" @bind="settings.Keyword" placeholder="örn: e-ticaret, online alışveriş, kampanya" /></div>
+                </div>
+            </div>
+            <div class="fs-section green">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">verified</span></div>
+                    <div><h4>Site Doğrulama</h4><p>Google Search Console ve Facebook Business Manager bağlantısı için kodlar</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-grid">
+                        <div class="form-row"><label>Google Site Verification</label><input type="text" @bind="settings.GgUID" placeholder="google-site-verification kodu" /></div>
+                        <div class="form-row"><label>Facebook Domain Verification</label><input type="text" @bind="settings.FacebookDomainVerification" placeholder="facebook-domain-verification kodu" /></div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "payment")
+        {
+            <div class="form-row" style="display:flex;align-items:center;gap:16px;">
+                <input type="checkbox" @bind="settings.KartIleOdeme" id="cbKart" style="width:18px;height:18px;" />
+                <label for="cbKart" style="margin:0;">💳 Kredi Kartı ile Ödeme</label>
+            </div>
+            <div class="form-row" style="display:flex;align-items:center;gap:16px;">
+                <input type="checkbox" @bind="settings.HavaleIleOdeme" id="cbHavale" style="width:18px;height:18px;" />
+                <label for="cbHavale" style="margin:0;">🏦 Havale / EFT ile Ödeme</label>
+            </div>
+            <div class="form-row" style="display:flex;align-items:center;gap:16px;">
+                <input type="checkbox" @bind="settings.KapidaOdeme" id="cbKapida" style="width:18px;height:18px;" />
+                <label for="cbKapida" style="margin:0;">📦 Kapıda Ödeme</label>
+            </div>
+            <hr />
+            <div style="background:#e3f2fd; border-left:4px solid #2196f3; padding:14px 18px; border-radius:6px; margin:14px 0; display:flex; gap:12px; align-items:flex-start;">
+                <span class="material-icons" style="color:#2196f3;">info</span>
+                <div style="flex:1;">
+                    <strong style="display:block; margin-bottom:4px;">Sanal POS yapılandırması Sanal POS Yönetimi sayfasında</strong>
+                    <p style="margin:0 0 8px 0; font-size:.88rem; color:#444;">
+                        iyzico, PayTR, MokaPos, İş Bankası, Garanti BBVA, Akbank, Yapı Kredi, Ziraat gibi ödeme sağlayıcılarının
+                        anahtar/şifre/3D Secure ayarları artık <strong>Sanal POS Yönetimi</strong> sayfasından yönetiliyor.
+                        Aktif yapılan tek bir POS sağlayıcısı müşteri ödemelerinde kullanılır.
+                    </p>
+                    <a href="/admin/sanalpos" style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; background:#c0392b; color:#fff; border-radius:6px; text-decoration:none; font-weight:600; font-size:.85rem;">
+                        <span class="material-icons" style="font-size:18px;">credit_card</span> Sanal POS Yönetimi'ne Git
+                    </a>
+                </div>
+            </div>
+            <div class="form-row"><label>Ücretsiz Kargo Tutarı (₺)</label><input type="text" @bind="ucretsizKargoStr" /></div>
+        }
+        else if (activeTab == "social")
+        {
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">share</span></div>
+                    <div><h4>Sosyal Medya Hesapları</h4><p>Sitenin footer ve header'ında görünen sosyal medya linkleri</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>📘 Facebook URL</label><input type="url" @bind="settings.Facebook" placeholder="https://facebook.com/sayfa-adi" /></div>
+                    <div class="form-row"><label>📷 Instagram URL</label><input type="url" @bind="settings.Instagram" placeholder="https://instagram.com/kullanici-adi" /></div>
+                    <div class="form-row"><label>🐦 Twitter / X URL</label><input type="url" @bind="settings.Twitter" placeholder="https://twitter.com/kullanici-adi" /></div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "tracking")
+        {
+            <div class="fs-section pink">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">analytics</span></div>
+                    <div><h4>Google Analytics & GTM</h4><p>Ziyaretçi takibi ve dönüşüm ölçümü için Google izleme kodu</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>Google Analytics / GTM ID</label><input type="text" @bind="settings.GgUID" placeholder="G-XXXXXXXXXX veya GTM-XXXXXXX" /><div class="help">GA4 veya Google Tag Manager kodu</div></div>
+                </div>
+            </div>
+            <div class="fs-section cyan">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">code</span></div>
+                    <div><h4>Facebook Pixel</h4><p>Meta reklamları için piksel takip kodu (HTML olarak yapıştır)</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row"><label>Pixel Script (head içine)</label><textarea @bind="settings.FacebooxPixelScript" placeholder="&lt;script&gt;..&lt;/script&gt;" style="font-family:Menlo,monospace;"></textarea></div>
+                    <div class="form-row"><label>Pixel NoScript (body içine)</label><textarea @bind="settings.FacebooxPixelNonScript" placeholder="&lt;noscript&gt;..&lt;/noscript&gt;" style="font-family:Menlo,monospace;"></textarea></div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "filter")
+        {
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">filter_alt</span></div>
+                    <div><h4>Filtre Sidebar Modu</h4><p>Ürün listeleme sayfalarında filtre panelinin nasıl açılacağını seç</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="form-row">
+                        <label>Sidebar Modu</label>
+                        <select @bind="settings.FilterMode">
+                            <option value="Toggle">Toggle (Filter butonu → yandan açılır, grid sıkışır)</option>
+                            <option value="Always">Her zaman açık (sürekli görünür)</option>
+                            <option value="Drawer">Drawer (overlay olarak açılır)</option>
+                        </select>
+                        <div class="help">Önerilen: Toggle. Mobilde otomatik Drawer'a düşer.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section green">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">tune</span></div>
+                    <div><h4>Aktif Filtre Bileşenleri</h4><p>Filtre panelinde görünen alanları seç</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="fs-toggle"><input type="checkbox" id="cbFCat" checked="@(settings.FilterShowCategories ?? true)" @onchange="e => settings.FilterShowCategories = (bool)e.Value" /><label for="cbFCat">📁 Kategoriler + alt kategoriler (ağaç)</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbFPrice" checked="@(settings.FilterShowPrice ?? true)" @onchange="e => settings.FilterShowPrice = (bool)e.Value" /><label for="cbFPrice">💰 Fiyat aralığı (slider)</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbFColor" checked="@(settings.FilterShowColor ?? false)" @onchange="e => settings.FilterShowColor = (bool)e.Value" /><label for="cbFColor">🎨 Renk (sadece seçili kategorilerde)</label></div>
+                    @if (settings.FilterShowColor ?? false)
+                    {
+                        <div class="form-row" style="margin-left:30px;margin-top:10px;">
+                            <label>Renk filtresinin görüneceği Kategori ID'leri (virgülle ayır)</label>
+                            <input type="text" @bind="settings.FilterColorCategoryIds" placeholder="örn: 12,15,22 — Giyim/Ayakkabı vb." />
+                            <div class="help">Boş bırakırsan TÜM kategorilerde görünür.</div>
+                        </div>
+                    }
+                    <div class="fs-toggle"><input type="checkbox" id="cbFTag" checked="@(settings.FilterShowTag ?? false)" @onchange="e => settings.FilterShowTag = (bool)e.Value" /><label for="cbFTag">🏷 Etiket / Tag</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbFBrand" checked="@(settings.FilterShowBrand ?? true)" @onchange="e => settings.FilterShowBrand = (bool)e.Value" /><label for="cbFBrand">🏭 Marka</label></div>
+                </div>
+            </div>
+
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">search</span></div>
+                    <div><h4>Canlı Arama Önerisi</h4><p>Header arama input'una yazınca anında öneri dropdown'ı</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="fs-toggle"><input type="checkbox" id="cbLiveSuggest" checked="@(settings.SearchLiveSuggest ?? true)" @onchange="e => settings.SearchLiveSuggest = (bool)e.Value" /><label for="cbLiveSuggest">🔍 Canlı öneri dropdown'ı aktif</label></div>
+                    @if (settings.SearchLiveSuggest ?? true)
+                    {
+                        <div class="form-row" style="margin-top:10px;">
+                            <label>Önerilen ürün sayısı (limit)</label>
+                            <input type="number" min="1" max="30" @bind="suggestLimitInt" style="width:120px;" />
+                            <div class="help">Varsayılan 8. Maksimum 30.</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="fs-section orange">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">sort</span></div>
+                    <div><h4>Sıralama Seçenekleri</h4><p>"Featured" dropdown'ında gösterilecek sıralama seçenekleri</p></div>
+                </div>
+                <div class="fs-body">
+                    <div class="fs-toggle"><input type="checkbox" id="cbSFeatured" checked="@SortHas("featured")" @onchange='e => SortToggle("featured", (bool)e.Value)' /><label for="cbSFeatured">⭐ Öne Çıkanlar (Vitrinurun)</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbSPriceAsc" checked="@SortHas("price_asc")" @onchange='e => SortToggle("price_asc", (bool)e.Value)' /><label for="cbSPriceAsc">↑ Fiyat: Düşük → Yüksek</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbSPriceDesc" checked="@SortHas("price_desc")" @onchange='e => SortToggle("price_desc", (bool)e.Value)' /><label for="cbSPriceDesc">↓ Fiyat: Yüksek → Düşük</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbSNewest" checked="@SortHas("newest")" @onchange='e => SortToggle("newest", (bool)e.Value)' /><label for="cbSNewest">🆕 En Yeni</label></div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "rewards")
+        {
+            <style>
+                .pn-hero { background: linear-gradient(135deg,#fff8e1,#fef3c7); border: 2px solid #fbbf24; border-radius: 16px; padding: 22px 26px; margin-bottom: 18px; display: flex; align-items: center; gap: 16px; }
+                .pn-hero-ico { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg,#f59e0b,#b45309); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; box-shadow: 0 6px 18px rgba(245,158,11,.3); }
+                .pn-hero-ico .material-icons { font-size: 32px; }
+                .pn-hero h4 { margin: 0 0 4px; color: #92400e; font-size: 1.1rem; font-weight: 800; }
+                .pn-hero p { margin: 0; color: #b45309; font-size: .88rem; line-height: 1.5; }
+                .pn-switch { position: relative; display: inline-flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+                .pn-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+                .pn-switch-track { width: 52px; height: 28px; background: #cbd5e1; border-radius: 999px; position: relative; transition: background .25s; }
+                .pn-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; background: #fff; border-radius: 50%; transition: transform .25s; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+                .pn-switch input:checked + .pn-switch-track { background: linear-gradient(135deg,#16a34a,#059669); }
+                .pn-switch input:checked + .pn-switch-track::after { transform: translateX(24px); }
+                .pn-switch-label { font-weight: 800; font-size: 1rem; color: #1a1d24; }
+                .pn-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 22px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.04); position: relative; overflow: hidden; }
+                .pn-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+                .pn-card.earn::before { background: linear-gradient(180deg,#16a34a,#059669); }
+                .pn-card.spend::before { background: linear-gradient(180deg,#7c3aed,#5b21b6); }
+                .pn-card.limits::before { background: linear-gradient(180deg,#f59e0b,#b45309); }
+                .pn-card h5 { margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #1a1d24; display: flex; align-items: center; gap: 8px; }
+                .pn-card h5 .material-icons { font-size: 20px; }
+                .pn-card-sub { color: #64748b; font-size: .82rem; margin: 0 0 14px; }
+                .pn-preview { background: linear-gradient(135deg,#f0fdf4,#dcfce7); border-radius: 12px; padding: 16px 20px; margin-top: 14px; display: flex; align-items: center; gap: 16px; }
+                .pn-preview-ico { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg,#16a34a,#059669); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+                .pn-preview-formula { font-family: 'Menlo', monospace; font-size: .92rem; color: #14532d; font-weight: 700; }
+                .pn-preview-result { color: #166534; font-size: .82rem; }
+            </style>
+
+            <div class="pn-hero">
+                <div class="pn-hero-ico"><span class="material-icons">card_giftcard</span></div>
+                <div style="flex:1;">
+                    <h4>🎁 Puan (Sadakat) Sistemi</h4>
+                    <p>Müşteriler sipariş tutarına göre puan kazanır, alışverişlerinde indirim olarak kullanır. Kazanım hiyerarşisi: <strong>Ürün → Kategori → Global</strong></p>
+                </div>
+                <label class="pn-switch">
+                    <input type="checkbox" id="cbPuanAktif" checked="@(settings.PuanAktif == 1)" @onchange="e => settings.PuanAktif = (bool)e.Value ? (byte)1 : (byte)0" />
+                    <span class="pn-switch-track"></span>
+                    <span class="pn-switch-label">@(settings.PuanAktif == 1 ? "AKTİF" : "PASİF")</span>
+                </label>
+            </div>
+
+            <div class="pn-card earn">
+                <h5><span class="material-icons" style="color:#16a34a;">trending_up</span> Kazanım Kuralları</h5>
+                <p class="pn-card-sub">Müşteri sipariş verdiğinde ne kadar puan kazanır?</p>
+                <div class="form-grid">
+                    <div class="form-row"><label>1 Puan = ? ₺</label><input type="number" step="0.01" min="0.01" @bind="settings.PuanTlDegeri" /><div class="help">Puanın TL karşılığı (sepette indirim hesabı için)</div></div>
+                    <div class="form-row"><label>Genel Puan Oranı (%)</label><input type="number" step="0.01" min="0" @bind="settings.PuanGlobalOrani" /><div class="help">Ürün/Kategori oranı yoksa devreye girer</div></div>
+                </div>
+                <div class="form-row"><label>Ödeme Bonusu Oranı (%)</label><input type="number" step="0.01" min="0" @bind="settings.PuanOdemeBonusOrani" /><div class="help">Erken ödeme veya manuel bonus için referans oran</div></div>
+
+                <div class="pn-preview">
+                    <div class="pn-preview-ico"><span class="material-icons">calculate</span></div>
+                    <div>
+                        <div class="pn-preview-formula">100₺ × %@settings.PuanGlobalOrani = @((100m * settings.PuanGlobalOrani / 100m).ToString("N2")) puan</div>
+                        <div class="pn-preview-result">Karşılığı: ₺@(((decimal)(100m * settings.PuanGlobalOrani / 100m) * settings.PuanTlDegeri).ToString("N2")) sepette indirim</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pn-card spend">
+                <h5><span class="material-icons" style="color:#7c3aed;">shopping_cart</span> Harcama Kuralları</h5>
+                <p class="pn-card-sub">Müşteri puanlarını nasıl ve ne kadar kullanabilir?</p>
+                <div class="form-grid">
+                    <div class="form-row"><label>Sepette Min. Kullanım (puan)</label><input type="number" min="0" @bind="settings.PuanMinKullanim" /><div class="help">0 = limit yok · Örn. 100 = minimum 100 puan kullanılabilir</div></div>
+                    <div class="form-row">
+                        <label>Sepette Maks. Kullanım (% sepet)</label>
+                        <input type="number" min="1" max="100" @bind="settings.PuanMaxKullanimYuzde" />
+                        <div class="help">Sepetin en fazla %X kadarı puanla ödenebilir</div>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (activeTab == "menu")
+        {
+            <style>
+                .mn-hero { background: linear-gradient(135deg,#fef2f2,#fee2e2); border: 2px solid #fecaca; border-radius: 16px; padding: 22px 26px; margin-bottom: 18px; display: flex; align-items: center; gap: 16px; }
+                .mn-hero-ico { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg,#c0392b,#a93226); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; box-shadow: 0 6px 18px rgba(192,57,43,.3); }
+                .mn-hero-ico .material-icons { font-size: 32px; }
+                .mn-hero h4 { margin: 0 0 4px; color: #991b1b; font-size: 1.1rem; font-weight: 800; }
+                .mn-hero p { margin: 0; color: #b91c1c; font-size: .88rem; line-height: 1.5; }
+
+                .mn-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 16px; margin-bottom: 18px; }
+                .mn-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 22px; position: relative; overflow: hidden; }
+                .mn-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+                .mn-card.style::before { background: linear-gradient(180deg,#c0392b,#a93226); }
+                .mn-card.limit::before { background: linear-gradient(180deg,#3b82f6,#1d4ed8); }
+                .mn-card.behavior::before { background: linear-gradient(180deg,#16a34a,#059669); }
+                .mn-card h5 { margin: 0 0 6px; font-size: 1rem; font-weight: 800; color: #1a1d24; display: flex; align-items: center; gap: 8px; }
+                .mn-card-sub { color: #64748b; font-size: .8rem; margin: 0 0 14px; }
+
+                .mn-mode-list { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+                .mn-mode-opt { padding: 14px 12px; border-radius: 12px; border: 2px solid #e2e8f0; cursor: pointer; text-align: center; font-weight: 700; font-size: .85rem; background: #fff; color: #475569; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: all .15s; }
+                .mn-mode-opt:hover { background: #f8fafc; border-color: #cbd5e1; }
+                .mn-mode-opt.active { background: linear-gradient(135deg,#c0392b,#a93226); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(192,57,43,.3); }
+                .mn-mode-opt .material-icons { font-size: 28px; }
+                .mn-mode-opt small { font-size: .72rem; opacity: .85; font-weight: 600; }
+            </style>
+
+            <div class="mn-hero">
+                <div class="mn-hero-ico"><span class="material-icons">menu_open</span></div>
+                <div style="flex:1;">
+                    <h4>🍔 Menü Yönetimi</h4>
+                    <p>Admin panelinin sol kenardaki menü davranışı, görsel modu ve limitleri. Değişiklikler <strong>anında uygulanır</strong>.</p>
+                </div>
+            </div>
+
+            <div class="mn-card style">
+                <h5><span class="material-icons" style="color:#c0392b;">style</span> Görsel Mod</h5>
+                <p class="mn-card-sub">Yönetim panelindeki sol menünün grup açma biçimi (tarayıcıda kalıcı)</p>
+                <div class="mn-mode-list" id="adminNavModeList">
+                    <div class="mn-mode-opt" data-mode="default" onclick="window.__setAdminNavMode && window.__setAdminNavMode('default')">
+                        <span class="material-icons">view_headline</span>
+                        <span>VARSAYILAN</span>
+                        <small>düz menü, tümü açık</small>
+                    </div>
+                    <div class="mn-mode-opt" data-mode="accordion" onclick="window.__setAdminNavMode && window.__setAdminNavMode('accordion')">
+                        <span class="material-icons">splitscreen</span>
+                        <span>AKORDİYON</span>
+                        <small>tek grup açık</small>
+                    </div>
+                    <div class="mn-mode-opt" data-mode="tree" onclick="window.__setAdminNavMode && window.__setAdminNavMode('tree')">
+                        <span class="material-icons">account_tree</span>
+                        <span>TREE</span>
+                        <small>ağaç — aç/kapa</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mn-grid">
+                <div class="mn-card limit">
+                    <h5><span class="material-icons" style="color:#3b82f6;">format_list_numbered</span> Üst Menü Limiti</h5>
+                    <p class="mn-card-sub">Ön yüzde üstte gösterilen ana menü öğesi sayısı</p>
+                    <div class="form-row"><label>Menü Limiti</label><input type="number" min="3" max="30" @bind="settings.MenuLimit" /><div class="help">Önerilen: 5-8 arası. Geri kalan "..." menüsünde toplanır.</div></div>
+                </div>
+
+                <div class="mn-card behavior">
+                    <h5><span class="material-icons" style="color:#16a34a;">touch_app</span> Tıklama Davranışı</h5>
+                    <p class="mn-card-sub">Kategori tıklama tek/çift tıklama davranışı</p>
+                    <div class="form-row"><label>Hover Geciktirme (ms)</label><input type="number" min="0" max="2000" placeholder="200" /><div class="help">Hover ile alt menü açma gecikmesi</div></div>
+                </div>
+            </div>
+
+            <script>
+                (function(){
+                    var LS_KEY = 'gn_admin_menuMode';
+                    var current = 'default';
+                    try { current = localStorage.getItem(LS_KEY) || 'default'; } catch(e) {}
+                    function paint(m) {
+                        var opts = document.querySelectorAll('#adminNavModeList .mn-mode-opt');
+                        opts.forEach(function(o){ o.classList.toggle('active', o.getAttribute('data-mode') === m); });
+                    }
+                    paint(current);
+                    window.__setAdminNavMode = function(m) {
+                        try { localStorage.setItem(LS_KEY, m); } catch(e) {}
+                        var nav = document.getElementById('adminNav');
+                        if (nav) nav.setAttribute('data-mode', m);
+                        paint(m);
+                        var btns = document.querySelectorAll('#navModeGroup button[data-mode]');
+                        btns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-mode') === m); });
+                    };
+                })();
+            </script>
+        }
+        else if (activeTab == "notify")
+        {
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico" style="background:linear-gradient(135deg,#0ea5e9,#0284c7);"><span class="material-icons">send</span></div>
+                    <div><h4>Telegram Bot Bildirimleri</h4><p>Yeni sipariş / müşteri / ödeme / kargo olaylarında admin'e anlık bildirim</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="background:linear-gradient(135deg,#dbeafe,#bfdbfe);border-left:4px solid #2563eb;padding:14px 16px;border-radius:10px;margin-bottom:16px;font-size:.86rem;line-height:1.6;color:#1e3a8a;">
+                        <strong>📘 Kurulum:</strong>
+                        <ol style="margin:6px 0 0 18px;padding:0;">
+                            <li>Telegram'da <a href="https://t.me/BotFather" target="_blank" style="color:#1d4ed8;font-weight:700;">@@BotFather</a>'a <code>/newbot</code> yazın → token alın</li>
+                            <li>Token'ı aşağıya yapıştırın, <strong>Kaydet</strong> deyin</li>
+                            <li>Bota Telegram'dan <code>/start</code> yazın (kişisel veya grup)</li>
+                            <li>Chat ID'yi öğrenmek için bot ile mesajlaşıp <a href="https://api.telegram.org/bot{TOKEN}/getUpdates" target="_blank" style="color:#1d4ed8;font-weight:700;">api.telegram.org/bot[TOKEN]/getUpdates</a> ziyaret edin</li>
+                            <li>Hangi olayların bildirilmesini istediğinizi işaretleyin → <strong>Test Mesajı Gönder</strong></li>
+                        </ol>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-row"><label>Bot Token</label><input type="text" @bind="settings.TelegramBotToken" placeholder="123456:ABC-DEF..." style="font-family:Menlo,monospace;" /></div>
+                        <div class="form-row"><label>Chat ID</label><input type="text" @bind="settings.TelegramChatId" placeholder="123456789 veya -100..." style="font-family:Menlo,monospace;" /></div>
+                    </div>
+
+                    <div style="margin:14px 0 6px;font-weight:700;color:#475569;font-size:.86rem;">Hangi olaylar bildirilsin?</div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbTgNewOrder" checked="@settings.TelegramNotifyNewOrder" @onchange="e => settings.TelegramNotifyNewOrder = (bool)e.Value" /><label for="cbTgNewOrder">🛒 Yeni sipariş geldiğinde bildir</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbTgNewCustomer" checked="@settings.TelegramNotifyNewCustomer" @onchange="e => settings.TelegramNotifyNewCustomer = (bool)e.Value" /><label for="cbTgNewCustomer">👤 Yeni müşteri kaydında bildir</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbTgPayment" checked="@settings.TelegramNotifyPayment" @onchange="e => settings.TelegramNotifyPayment = (bool)e.Value" /><label for="cbTgPayment">💳 Sanal POS tahsilatı yapıldığında bildir</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbTgShipped" checked="@settings.TelegramNotifyOrderShipped" @onchange="e => settings.TelegramNotifyOrderShipped = (bool)e.Value" /><label for="cbTgShipped">🚚 Sipariş kargoya verildiğinde bildir</label></div>
+                    <div class="fs-toggle"><input type="checkbox" id="cbTgDelivered" checked="@settings.TelegramNotifyOrderDelivered" @onchange="e => settings.TelegramNotifyOrderDelivered = (bool)e.Value" /><label for="cbTgDelivered">✅ Kargo teslim edildiğinde bildir</label></div>
+
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
+                        <button type="button" @onclick="TestTelegram" disabled="@telegramTesting" style="padding:10px 20px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:.88rem;display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;box-shadow:0 4px 12px rgba(14,165,233,.3);">
+                            @if (telegramTesting) { <span class="material-icons" style="font-size:16px;animation:spin 1s linear infinite;">sync</span> <text>Gönderiliyor...</text> }
+                            else { <span class="material-icons" style="font-size:16px;">send</span> <text>🧪 Test Mesajı Gönder</text> }
+                        </button>
+                        @if (!string.IsNullOrEmpty(telegramTestMsg))
+                        {
+                            <span style="padding:8px 14px;border-radius:8px;font-size:.84rem;background:@(telegramTestOk ? "#d1fae5" : "#fee2e2");color:@(telegramTestOk ? "#065f46" : "#991b1b");font-weight:600;">@telegramTestMsg</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="fs-section orange">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">mark_email_unread</span></div>
+                    <div><h4>Müşteri Sipariş Durumu E-postaları</h4><p>Sipariş aşamalarında müşteriye otomatik bilgilendirme e-postası</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="background:linear-gradient(135deg,#fff8e1,#fef3c7);border-left:4px solid #f59e0b;padding:12px 16px;border-radius:10px;margin-bottom:14px;font-size:.84rem;color:#92400e;line-height:1.5;">
+                        💡 <strong>Şablon Değişkenleri:</strong> <code>{{Name}}</code>, <code>{{OrderNo}}</code>, <code>{{Total}}</code>, <code>{{Date}}</code>, <code>{{Email}}</code>, <code>{{Company}}</code>, <code>{{Phone}}</code>, <code>{{Address}}</code>
+                    </div>
+
+                    <div class="fs-toggle"><input type="checkbox" id="cbEmReceived" checked="@settings.EmailNotifyOrderReceived" @onchange="e => settings.EmailNotifyOrderReceived = (bool)e.Value" /><label for="cbEmReceived">🛒 <strong>Siparişiniz alındı</strong> — sipariş oluşturulunca</label></div>
+                    @if (settings.EmailNotifyOrderReceived) { <div class="form-row" style="margin-left:30px;"><label style="font-size:.78rem;">Şablon (HTML)</label><textarea @bind="settings.EmailTemplateOrderReceived" placeholder="Boş = varsayılan şablon" style="min-height:90px;font-family:Menlo,monospace;font-size:.8rem;"></textarea></div> }
+
+                    <div class="fs-toggle"><input type="checkbox" id="cbEmPrepared" checked="@settings.EmailNotifyOrderPrepared" @onchange="e => settings.EmailNotifyOrderPrepared = (bool)e.Value" /><label for="cbEmPrepared">📦 <strong>Siparişiniz hazırlandı</strong> — admin "Hazırlandı" işaretleyince</label></div>
+                    @if (settings.EmailNotifyOrderPrepared) { <div class="form-row" style="margin-left:30px;"><label style="font-size:.78rem;">Şablon (HTML)</label><textarea @bind="settings.EmailTemplateOrderPrepared" placeholder="Boş = varsayılan şablon" style="min-height:90px;font-family:Menlo,monospace;font-size:.8rem;"></textarea></div> }
+
+                    <div class="fs-toggle"><input type="checkbox" id="cbEmShipped" checked="@settings.EmailNotifyOrderShipped" @onchange="e => settings.EmailNotifyOrderShipped = (bool)e.Value" /><label for="cbEmShipped">🚚 <strong>Siparişiniz kargoya verildi</strong> — admin "Kargoda" işaretleyince</label></div>
+                    @if (settings.EmailNotifyOrderShipped) { <div class="form-row" style="margin-left:30px;"><label style="font-size:.78rem;">Şablon (HTML)</label><textarea @bind="settings.EmailTemplateOrderShipped" placeholder="Boş = varsayılan şablon" style="min-height:90px;font-family:Menlo,monospace;font-size:.8rem;"></textarea></div> }
+
+                    <div class="fs-toggle"><input type="checkbox" id="cbEmDelivered" checked="@settings.EmailNotifyOrderDelivered" @onchange="e => settings.EmailNotifyOrderDelivered = (bool)e.Value" /><label for="cbEmDelivered">✅ <strong>Siparişiniz teslim edildi</strong> — admin "Teslim" işaretleyince</label></div>
+                    @if (settings.EmailNotifyOrderDelivered) { <div class="form-row" style="margin-left:30px;"><label style="font-size:.78rem;">Şablon (HTML)</label><textarea @bind="settings.EmailTemplateOrderDelivered" placeholder="Boş = varsayılan şablon" style="min-height:90px;font-family:Menlo,monospace;font-size:.8rem;"></textarea></div> }
+
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;">
+                        <input type="email" @bind="emailTestAddress" placeholder="ornek@firma.com — test e-postası gönder" style="flex:1;min-width:240px;padding:10px 14px;border:1.5px solid #e2e8f0;border-radius:10px;" />
+                        <select @bind="emailTestTemplate" style="padding:10px 14px;border:1.5px solid #e2e8f0;border-radius:10px;">
+                            <option value="received">🛒 Alındı</option>
+                            <option value="prepared">📦 Hazırlandı</option>
+                            <option value="shipped">🚚 Kargoda</option>
+                            <option value="delivered">✅ Teslim</option>
+                        </select>
+                        <button type="button" @onclick="TestEmail" disabled="@emailTesting" style="padding:10px 18px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;">
+                            @if (emailTesting) { <span class="material-icons" style="font-size:16px;animation:spin 1s linear infinite;">sync</span> <text>Gönderiliyor</text> }
+                            else { <span class="material-icons" style="font-size:16px;">forward_to_inbox</span> <text>Test E-postası Gönder</text> }
+                        </button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(emailTestMsg))
+                    {
+                        <div style="margin-top:10px;padding:10px 14px;border-radius:8px;font-size:.85rem;background:@(emailTestOk ? "#d1fae5" : "#fee2e2");color:@(emailTestOk ? "#065f46" : "#991b1b");">@emailTestMsg</div>
+                    }
+                </div>
+            </div>
+
+            <style>@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+        }
+        else if (activeTab == "ai")
+        {
+            <div class="fs-section cyan">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">smart_toy</span></div>
+                    <div><h4>AI Sağlayıcı Yapılandırması</h4><p>Groq/OpenAI/Replicate API anahtarları · appsettings.json düzenlemesine gerek yok</p></div>
+                </div>
+                <div class="fs-body">
+                    <AISettingsEdit />
+                </div>
+            </div>
+        }
+        else if (activeTab == "bulkai")
+        {
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico" style="background:linear-gradient(135deg,#7c3aed,#5b21b6);"><span class="material-icons">translate</span></div>
+                    <div><h4>Toplu AI Araçları</h4><p>Tek tıkla tüm ürünleri / blog / slayt / koleksiyon / duyuru / hero block kayıtlarını AI ile 7 dile çevir (TR → EN/AR/DE/FR/RU/ES/IT)</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="background:linear-gradient(135deg,#fff8e1,#fef3c7);border-left:4px solid #f59e0b;padding:12px 16px;border-radius:10px;margin-bottom:18px;font-size:.85rem;color:#92400e;line-height:1.6;">
+                        ⚠️ <strong>Uyarı:</strong> Bu işlemler arka planda çalışır ve <strong>uzun sürebilir</strong> (her kayıt için 1-3 sn). Sadece <strong>Türkçe alanı dolu ve diğer dilleri boş</strong> olan kayıtları çevirir, mevcut çevirileri korur. AI Ayarları'nda Groq/OpenAI anahtarı tanımlı olmalı.
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+                        @{
+                            var bulkCards = new (string key, string title, string desc, string color, string endpoint)[]
+                            {
+                                ("products",      "🛒 Ürünler",        "Tüm ürünlerin isim ve açıklamalarını 8 dile otomatik çevirir.",   "linear-gradient(135deg,#c0392b,#a93226)", "/admin/ai/bulk/products"),
+                                ("blog",          "📝 Blog",           "Tüm blog yazılarını (başlık, özet, içerik) otomatik çevirir.",     "linear-gradient(135deg,#3498db,#2874a6)", "/admin/ai/bulk/blog"),
+                                ("sliders",       "🎬 Slaytlar",       "Tüm slaytları (başlık, alt başlık) otomatik çevirir.",              "linear-gradient(135deg,#f97316,#ea580c)", "/admin/ai/bulk/sliders"),
+                                ("announcements", "📢 Duyurular",      "Tüm duyuruları (başlık, içerik) otomatik çevirir.",                 "linear-gradient(135deg,#16a34a,#15803d)", "/admin/ai/bulk/announcements"),
+                                ("heroes",        "🌟 Hero Block'lar",  "Tüm hero block'ları (headline, sub-headline) otomatik çevirir.",   "linear-gradient(135deg,#1a1d24,#000)",    "/admin/ai/bulk/heroes"),
+                                ("collections",   "🗂 Koleksiyonlar",  "Tüm koleksiyonları (isim, açıklama) otomatik çevirir.",            "linear-gradient(135deg,#7c3aed,#5b21b6)", "/admin/ai/bulk/collections"),
+                                ("categories",    "📁 Kategoriler",    "Tüm kategorilerin isimlerini 8 dile otomatik çevirir.",             "linear-gradient(135deg,#0ea5e9,#0369a1)", "/admin/ai/bulk/categories"),
+                                ("pages",         "📄 Sayfalar",       "Tüm sayfaları (başlık, içerik HTML) 8 dile otomatik çevirir.",       "linear-gradient(135deg,#ec4899,#be185d)", "/admin/ai/bulk/pages"),
+                            };
+                        }
+                        @foreach (var card in bulkCards)
+                        {
+                            var isBusy = busyKey == card.key;
+                            var hasResult = bulkResults.TryGetValue(card.key, out var res);
+                            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;">
+                                <h5 style="margin:0 0 6px;font-size:1rem;font-weight:800;color:#1a1d24;">@card.title</h5>
+                                <p style="margin:0 0 14px;color:#64748b;font-size:.84rem;line-height:1.5;">@card.desc</p>
+                                <button type="button" @onclick="@(() => RunBulk(card.key, card.endpoint, card.title))" disabled="@(busyKey != null)"
+                                        style="width:100%;padding:11px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:800;font-size:.85rem;background:@card.color;color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;@(busyKey != null && !isBusy ? "opacity:.4;cursor:not-allowed;" : "")">
+                                    @if (isBusy)
+                                    {
+                                        <span class="material-icons" style="font-size:18px;animation:spin 1s linear infinite;">sync</span>
+                                        <span>Çeviriliyor...</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="material-icons" style="font-size:18px;">translate</span>
+                                        <span>TÜMÜNÜ ÇEVİR</span>
+                                    }
+                                </button>
+                                @if (hasResult)
+                                {
+                                    <div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:@(res.success ? "#d1fae5" : "#fee2e2");color:@(res.success ? "#065f46" : "#991b1b");font-size:.78rem;line-height:1.5;">
+                                        <strong>@(res.success ? "✓ Tamam" : "❌ Hata")</strong><br />
+                                        Toplam: <strong>@res.total</strong> · Çevrildi: <strong>@res.translated</strong> · Atlandı: <strong>@res.skipped</strong>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <style>@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+        }
+
+        @if (activeTab != "ai" && activeTab != "bulkai")
+        {
+            <div class="save-bar">
+                <button class="btn-save" @onclick="Save"><span class="material-icons" style="font-size:18px;">save</span> Kaydet</button>
+            </div>
+        }
+    }
+</div>
+<RadzenNotification />
+
+@code {
+    public class TooltipPreset
+    {
+        public string Code { get; set; }
+        public string Name { get; set; }
+        public string Desc { get; set; }
+        public string PreviewBg { get; set; }
+        public string PreviewColor { get; set; }
+        public string PreviewBorder { get; set; }
+        public string PreviewExtra { get; set; } = "";
+    }
+
+    private static readonly TooltipPreset[] TooltipStyles = new[]
+    {
+        new TooltipPreset { Code = "classic",  Name = "Klasik",   Desc = "Koyu kutu, üstte ok (varsayılan)",        PreviewBg = "#1a1a1a", PreviewColor = "#fff", PreviewBorder = "8px" },
+        new TooltipPreset { Code = "shopify",  Name = "Shopify",  Desc = "Siyah dikdörtgen, sade, altta (demo)",    PreviewBg = "#1a1a1a", PreviewColor = "#fff", PreviewBorder = "4px" },
+        new TooltipPreset { Code = "glass",    Name = "Glass",    Desc = "Yarı saydam pill, buzlu efekt",           PreviewBg = "rgba(15,23,42,.78)", PreviewColor = "#fff", PreviewBorder = "999px" },
+        new TooltipPreset { Code = "gradient", Name = "Gradient", Desc = "Marka rengi geçişi + glow",               PreviewBg = "linear-gradient(135deg,#5b8a3c,#1a2e1a)", PreviewColor = "#fff", PreviewBorder = "999px", PreviewExtra = "box-shadow:0 6px 16px rgba(91,138,60,.35);" },
+        new TooltipPreset { Code = "outline",  Name = "Outline",  Desc = "Beyaz arka plan + siyah border",          PreviewBg = "#fff", PreviewColor = "#1a1a1a", PreviewBorder = "6px", PreviewExtra = "border:1.5px solid #1a1a1a;box-shadow:3px 3px 0 #1a1a1a;" }
+    };
+
+    private Settings settings;
+    private string activeTab = "general";
+    private string ucretsizKargoStr = "0";
+    private int suggestLimitInt
+    {
+        get => settings?.SearchSuggestLimit ?? 8;
+        set => settings.SearchSuggestLimit = value < 1 ? 1 : (value > 30 ? 30 : value);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        settings = await Task.Run(() => Db.Settings.FirstOrDefault()) ?? new Settings();
+        ucretsizKargoStr = settings.UcretsizKargo.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        if (string.IsNullOrWhiteSpace(settings.FilterMode)) settings.FilterMode = "Toggle";
+        if (string.IsNullOrWhiteSpace(settings.FilterSortOptions)) settings.FilterSortOptions = "featured,price_asc,price_desc,newest";
+    }
+
+    private string logoUploadMsg = "";
+    private bool logoUploadOk = false;
+    private string faviconUploadMsg = "";
+    private bool faviconUploadOk = false;
+
+    private async Task UploadFile(InputFileChangeEventArgs e, string kind)
+    {
+        var file = e.File;
+        if (file == null) return;
+        if (file.Size > 8_000_000)
+        {
+            SetUploadMsg(kind, false, "Dosya 8 MB'tan büyük");
+            return;
+        }
+        var ext = System.IO.Path.GetExtension(file.Name)?.ToLowerInvariant() ?? "";
+        var ok = new[] { ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico" }.Contains(ext);
+        if (!ok)
+        {
+            SetUploadMsg(kind, false, "Desteklenmeyen format");
+            return;
+        }
+        try
+        {
+            var dir = System.IO.Path.Combine(Env.WebRootPath, "Content", "branding");
+            System.IO.Directory.CreateDirectory(dir);
+            var fileName = $"{kind}-{Guid.NewGuid():N}{ext}";
+            var fullPath = System.IO.Path.Combine(dir, fileName);
+            await using (var fs = new System.IO.FileStream(fullPath, System.IO.FileMode.Create))
+            {
+                await file.OpenReadStream(8_000_000).CopyToAsync(fs);
+            }
+            var url = $"/Content/branding/{fileName}";
+            if (kind == "favicon") settings.FaviconPath = url;
+            else settings.Logo = url;
+            SetUploadMsg(kind, true, $"✓ Yüklendi ({file.Size / 1024} KB)");
+        }
+        catch (Exception ex)
+        {
+            SetUploadMsg(kind, false, ex.Message);
+        }
+    }
+
+    private void SetUploadMsg(string kind, bool ok, string msg)
+    {
+        if (kind == "favicon") { faviconUploadOk = ok; faviconUploadMsg = msg; }
+        else { logoUploadOk = ok; logoUploadMsg = msg; }
+    }
+
+    private bool telegramTesting = false;
+    private string telegramTestMsg = "";
+    private bool telegramTestOk = false;
+    private bool emailTesting = false;
+    private string emailTestMsg = "";
+    private bool emailTestOk = false;
+    private string emailTestAddress = "";
+    private string emailTestTemplate = "received";
+    private string companyLang = "Tr";
+    private string busyKey = null;
+    private Dictionary<string, (bool success, int total, int translated, int skipped, string log)> bulkResults = new();
+
+    // ---- Firma Bilgileri çoklu dil bind helper'ları ----
+    private string CompanyShortNameRef
+    {
+        get => GetCompanyField("CompanyShortName", companyLang);
+        set => SetCompanyLang("CompanyShortName", companyLang, value);
+    }
+    private string CompanyFullNameRef
+    {
+        get => GetCompanyField("CompanyFullName", companyLang);
+        set => SetCompanyLang("CompanyFullName", companyLang, value);
+    }
+    private string SiteTitleRef
+    {
+        get => GetCompanyField("SiteTitle", companyLang);
+        set => SetCompanyLang("SiteTitle", companyLang, value);
+    }
+    private string AddressRef
+    {
+        get => GetCompanyField("Address", companyLang);
+        set => SetCompanyLang("Address", companyLang, value);
+    }
+    private string CityRef
+    {
+        get => GetCompanyField("City", companyLang);
+        set => SetCompanyLang("City", companyLang, value);
+    }
+    private string DistrictRef
+    {
+        get => GetCompanyField("District", companyLang);
+        set => SetCompanyLang("District", companyLang, value);
+    }
+    private string CompanyShortDescriptionRef
+    {
+        get => GetCompanyField("CompanyShortDescription", companyLang);
+        set => SetCompanyLang("CompanyShortDescription", companyLang, value);
+    }
+
+    private string GetCompanyField(string field, string lang)
+    {
+        if (settings == null) return "";
+        var propName = field + lang;
+        var prop = typeof(GioNextB2C.Db.Entities.Concrete.Settings).GetProperty(propName);
+        return prop?.GetValue(settings) as string ?? "";
+    }
+    private void SetCompanyLang(string field, string lang, string val)
+    {
+        if (settings == null) return;
+        var key = (lang ?? "").Length switch
+        {
+            2 => char.ToUpperInvariant(lang[0]) + char.ToLowerInvariant(lang[1]).ToString(),
+            _ => lang
+        };
+        var propName = field + key;
+        var prop = typeof(GioNextB2C.Db.Entities.Concrete.Settings).GetProperty(propName);
+        prop?.SetValue(settings, val);
+    }
+
+    private async Task RunBulk(string key, string endpoint, string title)
+    {
+        busyKey = key;
+        StateHasChanged();
+        try
+        {
+            // In-process çağrı (HTTP yerine doğrudan servis) — BaseAddress sorunu yok
+            (int total, int translated, int skipped, string log) r = key switch
+            {
+                "products"      => await BulkSvc.TranslateAllProductsAsync(),
+                "blog"          => await BulkSvc.TranslateAllBlogPostsAsync(),
+                "sliders"       => await BulkSvc.TranslateAllSlidersAsync(),
+                "announcements" => await BulkSvc.TranslateAllAnnouncementsAsync(),
+                "heroes"        => await BulkSvc.TranslateAllHeroBlocksAsync(),
+                "collections"   => await BulkSvc.TranslateAllCollectionsAsync(),
+                "categories"    => await BulkSvc.TranslateAllCategoriesAsync(),
+                _               => (0, 0, 0, "Bilinmeyen anahtar")
+            };
+            bulkResults[key] = (true, r.total, r.translated, r.skipped, r.log);
+            NotificationService.Notify(NotificationSeverity.Success, title,
+                r.translated > 0 ? $"{r.translated} kayıt çevrildi · {r.skipped} atlandı"
+                                 : $"Çevrilebilecek kayıt yok (Toplam {r.total})");
+        }
+        catch (Exception ex)
+        {
+            bulkResults[key] = (false, 0, 0, 0, ex.Message);
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+        busyKey = null;
+        StateHasChanged();
+    }
+
+    private async Task TestTelegram()
+    {
+        await Save();
+        telegramTesting = true;
+        telegramTestMsg = "";
+        StateHasChanged();
+        try
+        {
+            var http = HttpFactory.CreateClient();
+            var content = new MultipartFormDataContent
+            {
+                { new StringContent(settings.TelegramBotToken ?? ""), "botToken" },
+                { new StringContent(settings.TelegramChatId ?? ""), "chatId" }
+            };
+            var resp = await http.PostAsync("/admin/notify/telegram-test", content);
+            var json = await resp.Content.ReadAsStringAsync();
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            telegramTestOk = doc.RootElement.GetProperty("success").GetBoolean();
+            telegramTestMsg = (telegramTestOk ? "✓ " : "❌ ") + doc.RootElement.GetProperty("message").GetString();
+        }
+        catch (Exception ex) { telegramTestOk = false; telegramTestMsg = "❌ " + ex.Message; }
+        telegramTesting = false;
+        StateHasChanged();
+    }
+
+    private async Task TestEmail()
+    {
+        if (string.IsNullOrWhiteSpace(emailTestAddress) || !emailTestAddress.Contains("@"))
+        {
+            emailTestOk = false;
+            emailTestMsg = "❌ Geçerli bir e-posta adresi girin";
+            return;
+        }
+        await Save();
+        emailTesting = true;
+        emailTestMsg = "";
+        StateHasChanged();
+        try
+        {
+            var http = HttpFactory.CreateClient();
+            var content = new MultipartFormDataContent
+            {
+                { new StringContent(emailTestAddress), "toEmail" },
+                { new StringContent(emailTestTemplate), "templateKey" }
+            };
+            var resp = await http.PostAsync("/admin/notify/email-test", content);
+            var json = await resp.Content.ReadAsStringAsync();
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            emailTestOk = doc.RootElement.GetProperty("success").GetBoolean();
+            emailTestMsg = (emailTestOk ? "✓ " : "❌ ") + doc.RootElement.GetProperty("message").GetString();
+        }
+        catch (Exception ex) { emailTestOk = false; emailTestMsg = "❌ " + ex.Message; }
+        emailTesting = false;
+        StateHasChanged();
+    }
+
+    private bool SortHas(string key) => (settings?.FilterSortOptions ?? "").Split(',').Select(x => x.Trim()).Contains(key);
+    private void SortToggle(string key, bool on)
+    {
+        var list = (settings.FilterSortOptions ?? "").Split(',').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)).ToList();
+        if (on && !list.Contains(key)) list.Add(key);
+        if (!on) list.Remove(key);
+        settings.FilterSortOptions = string.Join(",", list);
+    }
+
+    private async Task Save()
+    {
+        if (decimal.TryParse(ucretsizKargoStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d)) settings.UcretsizKargo = d;
+        if (settings.id == 0) Db.Settings.Add(settings);
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Detail = "Site ayarları güncellendi", Duration = 2500 });
+    }
+}

@@ -1,0 +1,263 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .ct-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .ct-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .ct-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .ct-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .ct-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .ct-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .ct-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .ct-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .ct-stat-ico.main { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .ct-stat-ico.sub { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .ct-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .ct-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .ct-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .ct-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .ct-toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ct-search-wrap { position: relative; min-width: 280px; }
+    .ct-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .ct-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .ct-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .ct-view-toggle { display: inline-flex; background: #fff; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+    .ct-view-btn { padding: 8px 14px; background: transparent; border: none; cursor: pointer; color: #6c757d; display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 600; }
+    .ct-view-btn:hover { background: #f1f5f9; }
+    .ct-view-btn.active { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .ct-view-btn .material-icons { font-size: 16px; }
+    .ct-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .ct-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .25s; display: flex; flex-direction: column; }
+    .ct-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .ct-card-cover { aspect-ratio: 4/3; background: linear-gradient(135deg, #e0e7ff, #c7d2fe); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .ct-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .ct-card-cover .ph { color: #818cf8; font-size: 3.5rem; }
+    .ct-card-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .ct-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 800; backdrop-filter: blur(8px); }
+    .ct-pill.id { background: rgba(255,255,255,.85); color: #1a1d24; font-family: monospace; }
+    .ct-pill.main { background: rgba(40,167,69,.92); color: #fff; }
+    .ct-pill.sub { background: rgba(102,126,234,.92); color: #fff; }
+    .ct-card-body { padding: 14px 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .ct-card-name { font-weight: 700; font-size: 1.05rem; color: #1a1d24; margin: 0; line-height: 1.3; }
+    .ct-card-parent { font-size: .78rem; color: #64748b; display: flex; align-items: center; gap: 4px; }
+    .ct-card-parent .material-icons { font-size: 14px; color: #94a3b8; }
+    .ct-card-children { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+    .ct-child-chip { font-size: .7rem; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; }
+    .ct-card-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 6px; justify-content: flex-end; }
+    .ct-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all .15s; }
+    .ct-ic .material-icons { font-size: 15px; }
+    .ct-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .ct-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .ct-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .ct-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+
+    .grid-container { padding: 0; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .gw-action-btn { width: 32px; height: 32px; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #fff; margin-right: 4px; }
+    .gw-action-btn .material-icons { font-size: 16px; }
+    .gw-action-edit { background: #3498db; }
+    .gw-action-del { background: #c0392b; }
+</style>
+
+<div class="ct-stats">
+    <div class="ct-stat">
+        <div class="ct-stat-ico total"><span class="material-icons">category</span></div>
+        <div><div class="ct-stat-lbl">Toplam Kategori</div><div class="ct-stat-val">@allCategories.Count</div></div>
+    </div>
+    <div class="ct-stat">
+        <div class="ct-stat-ico main"><span class="material-icons">folder</span></div>
+        <div><div class="ct-stat-lbl">Ana Kategori</div><div class="ct-stat-val">@(allCategories.Count(c => (c.Pr_parent ?? 0) <= 0))</div></div>
+    </div>
+    <div class="ct-stat">
+        <div class="ct-stat-ico sub"><span class="material-icons">subdirectory_arrow_right</span></div>
+        <div><div class="ct-stat-lbl">Alt Kategori</div><div class="ct-stat-val">@(allCategories.Count(c => (c.Pr_parent ?? 0) > 0))</div></div>
+    </div>
+</div>
+
+<div class="ct-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">category</span> Kategori Yönetimi (@allCategories.Count)</h3>
+    <div class="ct-toolbar-right">
+        <div class="ct-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="ct-search" placeholder="Kategori adı, üst kategori veya ID ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        </div>
+        <div class="ct-view-toggle">
+            <button class="ct-view-btn @(viewMode == "card" ? "active" : "")" @onclick='() => viewMode = "card"'><span class="material-icons">grid_view</span> Kart</button>
+            <button class="ct-view-btn @(viewMode == "grid" ? "active" : "")" @onclick='() => viewMode = "grid"'><span class="material-icons">view_list</span> Tablo</button>
+        </div>
+        <button class="ct-btn-add" @onclick="OnAddCategory"><span class="material-icons">add</span> Yeni Kategori</button>
+    </div>
+</div>
+
+@if (filteredCategories == null || !filteredCategories.Any())
+{
+    <div class="ct-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">category</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Kategori bulunamadı</h4>
+        <p style="color:#999;margin:0;">Yeni Kategori ile ekle.</p>
+    </div>
+}
+else if (viewMode == "card")
+{
+    <div class="ct-grid">
+        @foreach (var c in filteredCategories)
+        {
+            var isMain = (c.Pr_parent ?? 0) <= 0;
+            var parentName = GetParentName(c.Pr_parent);
+            var children = allCategories.Where(x => x.Pr_parent == c.ID).Take(8).ToList();
+            var bannerSrc = !string.IsNullOrEmpty(c.ImagePath) ? (c.ImagePath.StartsWith("/") || c.ImagePath.StartsWith("http") ? c.ImagePath : "/" + c.ImagePath.TrimStart('/')) : null;
+            <RadzenCard class="ct-card" Style="padding:0;">
+                <div class="ct-card-cover">
+                    @if (!string.IsNullOrEmpty(bannerSrc))
+                    {
+                        <img src="@bannerSrc" alt="@c.Pr_name" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">@(isMain ? "folder" : "subdirectory_arrow_right")</span>
+                    }
+                    <div class="ct-card-overlay">
+                        <span class="ct-pill id">#@c.ID</span>
+                        <span class="@($"ct-pill {(isMain ? "main" : "sub")}")">@(isMain ? "🌐 ANA" : "↳ ALT")</span>
+                    </div>
+                </div>
+                <div class="ct-card-body">
+                    <h4 class="ct-card-name">@(string.IsNullOrEmpty(c.Pr_name) ? "(İsimsiz)" : c.Pr_name)</h4>
+                    @if (!isMain)
+                    {
+                        <div class="ct-card-parent"><span class="material-icons">arrow_upward</span> Üst: <strong>@parentName</strong></div>
+                    }
+                    @if (children.Any())
+                    {
+                        <div class="ct-card-children">
+                            <small style="color:#94a3b8;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Alt (@children.Count):</small>
+                            @foreach (var ch in children)
+                            {
+                                <span class="ct-child-chip">@ch.Pr_name</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="ct-card-foot">
+                    <button class="ct-ic edit" title="Düzenle" @onclick="@(() => OnEditCategory(c))"><span class="material-icons">edit</span></button>
+                    <button class="ct-ic sil" title="Sil" @onclick="@(() => OnDeleteCategory(c))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-container">
+        <RadzenDataGrid Data="@filteredCategories" TItem="Category" AllowPaging="true" PageSize="15"
+                        AllowSorting="true" AllowFiltering="false"
+                        AllowColumnResize="true" SelectionMode="DataGridSelectionMode.Single"
+                        Style="border: none;">
+            <Columns>
+                <RadzenDataGridColumn TItem="Category" Property="ID" Title="ID" Width="80px" />
+                <RadzenDataGridColumn TItem="Category" Property="Pr_name" Title="Kategori Adı" Width="350px">
+                    <Template Context="category">
+                        <span title="@(category.Pr_name ?? "")">@(category.Pr_name)</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Category" Property="Pr_parent" Title="Üst ID" Width="110px" TextAlign="TextAlign.Center" />
+                <RadzenDataGridColumn TItem="Category" Title="Üst Kategori" Width="300px">
+                    <Template Context="category">
+                        <span>@GetParentName(category.Pr_parent)</span>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Category" Title="İşlemler" Width="140px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
+                    <Template Context="category">
+                        <button class="gw-action-btn gw-action-edit" @onclick="@(() => OnEditCategory(category))" title="Düzenle"><span class="material-icons">edit</span></button>
+                        <button class="gw-action-btn gw-action-del" @onclick="@(() => OnDeleteCategory(category))" title="Sil"><span class="material-icons">delete</span></button>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </div>
+}
+
+<RadzenDialog />
+<RadzenNotification />
+
+@code {
+    List<Category> allCategories = new();
+    IEnumerable<Category> filteredCategories;
+    string searchText = "";
+    string viewMode = "card";
+
+    protected override void OnInitialized() => LoadCategories();
+
+    void LoadCategories()
+    {
+        allCategories = Db.Categories.OrderByDescending(c => c.ID).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            filteredCategories = allCategories;
+        }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredCategories = allCategories.Where(c =>
+                (c.Pr_name?.ToLowerInvariant().Contains(s) ?? false) ||
+                c.ID.ToString().Contains(s) ||
+                (GetParentName(c.Pr_parent)?.ToLowerInvariant().Contains(s) ?? false));
+        }
+    }
+
+    string GetParentName(int? parentId)
+    {
+        if (parentId == null || parentId <= 0) return "-";
+        var parent = allCategories.FirstOrDefault(c => c.ID == parentId);
+        return parent?.Pr_name ?? "-";
+    }
+
+    async Task OnAddCategory()
+    {
+        var newCategory = new Category();
+        var result = await DialogService.OpenAsync<CategoryEditDialog>("Yeni Kategori Ekle",
+            new Dictionary<string, object> { { "CategoryEntity", newCategory }, { "IsNew", true } },
+            new DialogOptions { Width = "600px", CssClass = "product-dialog" });
+        if (result == true) LoadCategories();
+    }
+
+    async Task OnEditCategory(Category category)
+    {
+        var result = await DialogService.OpenAsync<CategoryEditDialog>("Kategori Düzenle",
+            new Dictionary<string, object> { { "CategoryEntity", category }, { "IsNew", false } },
+            new DialogOptions { Width = "600px", CssClass = "product-dialog" });
+        if (result == true) LoadCategories();
+    }
+
+    async Task OnDeleteCategory(Category category)
+    {
+        var name = category.Pr_name ?? $"#{category.ID}";
+        var confirmed = await DialogService.Confirm($"'{name}' kategorisi silinecek. Emin misiniz?", "Kategori Sil",
+            new ConfirmOptions { OkButtonText = "Evet, Sil", CancelButtonText = "İptal" });
+        if (confirmed == true)
+        {
+            try
+            {
+                Db.Categories.Remove(category);
+                await Db.SaveChangesAsync();
+                LoadCategories();
+                NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"'{name}' silindi.");
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kategori silinirken hata oluştu: " + ex.Message);
+            }
+        }
+    }
+}

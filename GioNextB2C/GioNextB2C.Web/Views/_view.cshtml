@@ -1,0 +1,2274 @@
+@using Microsoft.AspNetCore.Http
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+
+@{ NatraDbContext themedb = new NatraDbContext(); }
+@{
+    GioNextB2C.Web.Models.SettingsViewModel themesettings = new GioNextB2C.Web.Models.SettingsViewModel();
+    themesettings.SettingsList = (from i in themedb.Settings select i).ToList();
+
+    // Aktif ThemeProfile lookup — yeni 5 modern tema için CSS değişken inject ve ek asset link sağlar.
+    // Mevcut natrav1/marketv1/marketv2/otov1 view'ları bozulmaz (ek katman, üzerine yazma var).
+    var activeSettings = themesettings.SettingsList.FirstOrDefault();
+    ThemeProfile activeThemeProfile = null;
+    // Preview override: ByThemeCode action'ı ViewBag.PreviewThemeProfile ile geçici tema profili geçer.
+    // Bu DB'deki Settings'i değiştirmez, sadece bu render için renk paletini override eder.
+    if (ViewBag.PreviewThemeProfile is ThemeProfile previewProfile)
+    {
+        activeThemeProfile = previewProfile;
+    }
+    else if (activeSettings != null)
+    {
+        if (activeSettings.ActiveThemeProfileId.HasValue)
+        {
+            activeThemeProfile = themedb.ThemeProfile.FirstOrDefault(t => t.ThemeProfileId == activeSettings.ActiveThemeProfileId.Value);
+        }
+        if (activeThemeProfile == null && !string.IsNullOrWhiteSpace(activeSettings.Theme))
+        {
+            activeThemeProfile = themedb.ThemeProfile.FirstOrDefault(t => t.Code == activeSettings.Theme);
+        }
+    }
+    var modernThemes = new[] { "modern-fashion", "marketplace-grid", "dark-luxury", "mobile-first", "bento-modern" };
+    var isModernTheme = activeThemeProfile != null && modernThemes.Contains(activeThemeProfile.Code);
+
+    // CSS path seçimi — Settings.Theme'i değil, RENDER EDİLEN view'a göre CSS yükle
+    // 1. ViewBag.ThemeCssCode (RenderTheme açıkça set eder)
+    // 2. Action ismi (marketv1, marketv2, otov1, natrav1, modernfashion vb. → kebab-case)
+    // 3. Settings.Theme fallback (en son çare)
+    string themeCssCode = ViewBag.ThemeCssCode as string;
+    if (string.IsNullOrEmpty(themeCssCode))
+    {
+        var routeAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+        // PascalCase → kebab-case (ModernFashion → modern-fashion)
+        var kebab = System.Text.RegularExpressions.Regex.Replace(routeAction, "(?<=[a-z])(?=[A-Z])", "-").ToLowerInvariant();
+        if (!string.IsNullOrEmpty(kebab) && kebab != "index")
+        {
+            themeCssCode = kebab;
+        }
+    }
+    if (string.IsNullOrEmpty(themeCssCode)) themeCssCode = activeSettings?.Theme;
+    if (string.IsNullOrEmpty(themeCssCode)) themeCssCode = "marketv1";
+
+    // Faz 6 — Aktif kültür ve RTL kontrolü
+    var currentCulture = System.Threading.Thread.CurrentThread.CurrentUICulture?.TwoLetterISOLanguageName ?? "tr";
+    var isRtl = currentCulture == "ar";
+}
+
+@foreach (var itheme in themesettings.SettingsList)
+{
+    @* data-color-scheme="light" zorunlu: frues-tokens.css'in prefers-color-scheme
+       bloğu :root:not([data-color-scheme]) ile eşleşiyor. Sabitlemezsek işletim
+       sistemi koyu moddayken fx- bileşenleri koyulaşır, eski bileşenler açık kalır. *@
+    <html lang="@currentCulture" dir="@(isRtl ? "rtl" : "ltr")" data-color-scheme="light">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="format-detection" content="telephone=no">
+        <title>@ViewBag.seoTitle</title>
+        <meta name="description" content="@ViewBag.seoDescription">
+        <meta name="keywords" content="@ViewBag.seoKeyword">
+        <meta name="author" content="@ViewBag.seoTitle">
+        <meta name="facebook-domain-verification" content="@ViewBag.facebookDomainVerification" />
+
+        <link rel="icon" type="image/png" href="~/Content/images/favicon.png">
+        <!-- fonts -->
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:400,400i,500,500i,700,700i">
+        <!-- css -->
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/bootstrap/css/bootstrap.css">
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/owl-carousel/assets/owl.carousel.min.css">
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/photoswipe.css">
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/default-skin/default-skin.css">
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/select2/css/select2.min.css">
+
+        @* Faz 4-8'de sepet/ödeme/hesap/statik sayfalar fx- bileşenlerine geçti (18 view).
+           Bu stiller yalnızca Frues düzeninde yükleniyordu; eski temalarda sayfalar
+           çıplak HTML olarak çıkıyordu. Tema CSS'inden ÖNCE yükleniyor: böylece
+           --primary / --theme-* gibi marka token'larını eski tema ezmeye devam eder,
+           frues-tokens.css yalnızca eksik olan semantic token'ları doldurur. *@
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901a">
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260901a">
+        <!-- Tema Ayarları-->
+
+        @{
+            var _cssRoot = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "wwwroot", "Content", "assets-frontend", "css");
+            var _themeCssExists = System.IO.File.Exists(System.IO.Path.Combine(_cssRoot, themeCssCode + ".css"));
+            var _themeHeaderExists = System.IO.File.Exists(System.IO.Path.Combine(_cssRoot, "style.header-" + themeCssCode + ".css"));
+        }
+        @if (_themeCssExists)
+        {
+            <link rel="stylesheet" href="~/Content/assets-frontend/css/@(themeCssCode).css">
+        }
+        else
+        {
+            <!-- Tema CSS bulunamadı: @(themeCssCode).css — marketv1 fallback yüklendi -->
+            <link rel="stylesheet" href="~/Content/assets-frontend/css/marketv1.css">
+        }
+        @if (_themeHeaderExists)
+        {
+            <link rel="stylesheet" href="~/Content/assets-frontend/css/style.header-@(themeCssCode).css" media="(min-width: 1200px)">
+        }
+        else
+        {
+            <link rel="stylesheet" href="~/Content/assets-frontend/css/style.header-marketv1.css" media="(min-width: 1200px)">
+        }
+
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/style.mobile-header-variant-one.css" media="(max-width: 1199px)">
+
+        @if (activeThemeProfile != null)
+        {
+            <!-- Tema profili: CSS değişkenleri + global override (mevcut temalarda da renk uygulanır) -->
+            <style>
+                :root {
+                    --theme-primary: @activeThemeProfile.PrimaryColor;
+                    --theme-secondary: @activeThemeProfile.SecondaryColor;
+                    --theme-accent: @activeThemeProfile.AccentColor;
+                    --theme-text: @(activeThemeProfile.TextColor ?? "#212529");
+                    --theme-bg: @(activeThemeProfile.BackgroundColor ?? "#ffffff");
+                }
+                /* Tema profili global override — Settings.Theme view'ı ne olursa olsun renk paleti uygulanır */
+                body { background: var(--theme-bg) !important; color: var(--theme-text) !important; @(string.IsNullOrEmpty(activeThemeProfile.FontFamily) ? "" : "font-family: " + activeThemeProfile.FontFamily + " !important;") }
+                .header, .header__megamenu, .site__header { background-color: var(--theme-bg) !important; }
+
+                /* Genel link rengi — text rengi (yumuşak) */
+                .header__topbar a, .header__topbar span, .header__topbar button {
+                    color: var(--theme-text) !important;
+                }
+                /* Sadece telefon icon+numarası primary (vurgu) */
+                .header__topbar [class*="phone"], .header__topbar [class*="contact-phone"],
+                .header__topbar .fa-phone, .header__topbar .fa-phone-alt, .header__topbar .fas.fa-phone,
+                .header__topbar .icon-phone, .header__topbar a[href^="tel:"],
+                [class*="phone-link"], [class*="phone-number"] {
+                    color: var(--theme-primary) !important;
+                }
+                /* Topbar elemanları arasında dikey ayraç (telefon ↔ üye girişi vs.) */
+                .header__topbar > * + *, .header__topbar [class*="indicator"] + [class*="indicator"] {
+                    border-left: 1px solid rgba(0,0,0,.1);
+                    padding-left: 14px;
+                    margin-left: 14px;
+                }
+                /* Hover'da link primary */
+                .header__topbar a:hover, .nav-links__item-link:hover { color: var(--theme-primary) !important; }
+
+                /* Buton & CTA — primary bg + beyaz text */
+                .btn-primary, .button--primary, button[type="submit"].btn-primary,
+                .product-card__addtocart-icon, .product__actions-item--addtocart .btn-primary,
+                .btn.btn-primary, [class*="addtocart"], [class*="add-to-cart"],
+                .header__searchform .btn, .search__button {
+                    background-color: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                }
+                /* Hover — paletten bağımsız, contrast korunur. Açık secondary'ye dönmek text'i öldürüyordu. */
+                .btn-primary:hover, .button--primary:hover, .btn.btn-primary:hover,
+                .product-card__addtocart-icon:hover, [class*="addtocart"]:hover, [class*="add-to-cart"]:hover {
+                    background-color: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                    filter: brightness(0.9);
+                    transform: translateY(-1px);
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                }
+
+                /* Fiyat — primary */
+                .product__price, .product-card__price, .price, .product-card__prices {
+                    color: var(--theme-primary) !important;
+                }
+
+                /* Kategoriler/Departman butonları */
+                .departments__button, [class*="departments__button"], .main-menu__item--has-submenu .main-menu__link,
+                .dropdown-toggle, [class*="categories-button"], .menu__list--root > li > a {
+                    background-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                }
+
+                /* Carousel/slider okları (Bootstrap, Slick, Swiper, Owl) */
+                .carousel-control-prev, .carousel-control-next,
+                .slick-prev, .slick-next, .swiper-button-prev, .swiper-button-next,
+                .owl-prev, .owl-next, .owl-nav button.owl-prev, .owl-nav button.owl-next,
+                .owl-theme .owl-nav [class*="owl-"],
+                [class*="carousel-arrow"], [class*="slider-arrow"], [class*="block-slideshow"] [class*="control"] {
+                    background-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                    border-color: var(--theme-primary) !important;
+                }
+                .owl-prev:hover, .owl-next:hover, .owl-nav button.owl-prev:hover, .owl-nav button.owl-next:hover {
+                    background-color: var(--theme-primary) !important;
+                    filter: brightness(0.9);
+                }
+                .carousel-control-prev-icon, .carousel-control-next-icon { filter: invert(0.9); }
+                .owl-dots .owl-dot.active span, .owl-dots .owl-dot:hover span { background: var(--theme-primary) !important; }
+
+                /* Tüm Kategoriler / main-menu hover */
+                /* Sadece SUBMENU OLMAYAN main-menu link'leri text rengi (Tüm Kategoriler hariç) */
+                .main-menu__list .main-menu__item:not(.main-menu__item--has-submenu) > .main-menu__link {
+                    color: var(--theme-text) !important;
+                }
+                /* Tüm Kategoriler — primary bg + beyaz text (yüksek özgüllük + yeniden) */
+                .main-menu .main-menu__item--has-submenu > .main-menu__link,
+                ul.main-menu__list > li.main-menu__item--has-submenu > a.main-menu__link {
+                    background-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                }
+                .main-menu .main-menu__item--has-submenu > .main-menu__link svg,
+                .main-menu .main-menu__item--has-submenu > .main-menu__link svg path { fill: #ffffff !important; }
+                .main-menu__link:hover, .main-menu__item:hover .main-menu__link,
+                .main-menu__item--has-submenu:hover .main-menu__link, .main-menu__item.main-menu__item--open .main-menu__link {
+                    background-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                }
+                .main-menu__item:hover .main-menu__link svg path,
+                .main-menu__item--has-submenu:hover .main-menu__link svg path { fill: #ffffff !important; }
+
+                /* ============ block-zone arrows (Haftanın Fırsatları, vs.) ============ */
+                /* Görünen arka plan .arrow__button:before pseudo'da — yellow #efa318 burayı boyuyor */
+                .arrow__button:before,
+                .block-zone__arrow .arrow__button:before,
+                .block-zone__arrow--prev .arrow__button:before,
+                .block-zone__arrow--next .arrow__button:before {
+                    background: var(--theme-primary) !important;
+                }
+                .arrow__button:hover:before { background: var(--theme-secondary) !important; }
+                .arrow__button { color: #ffffff !important; }
+                .arrow__button svg, .arrow__button svg path { fill: #ffffff !important; }
+
+                /* block-features (Ücretsiz Kargo / Destek / vb.) ikonları */
+                .block-features__item-icon svg path,
+                .block-features__item-icon svg circle,
+                .block-features__item-icon svg polygon,
+                .block-features__item-icon svg rect {
+                    fill: var(--theme-primary) !important;
+                    stroke: var(--theme-primary) !important;
+                }
+                .block-features__item-icon { color: var(--theme-primary) !important; }
+                .block-features__item-title, .block-features__item-icon svg { color: var(--theme-primary) !important; }
+
+                /* Badge & rozetler */
+                .badge-primary, .nav-pills .active a, .pagination .active a,
+                .badge.badge-primary, .product-card__badge--new,
+                [class*="status-badge--primary"] {
+                    background-color: var(--theme-primary) !important;
+                    color: #ffffff !important;
+                }
+
+                /* Footer — auto contrast: secondary bg açık ise text dark, koyu ise white */
+                @{
+                    string _fc(string hex, string light = "#ffffff", string dark = "#1a1a1a") {
+                        if (string.IsNullOrEmpty(hex)) return light;
+                        var h = hex.TrimStart('#');
+                        if (h.Length != 6) return light;
+                        try {
+                            int r = Convert.ToInt32(h.Substring(0, 2), 16);
+                            int g = Convert.ToInt32(h.Substring(2, 2), 16);
+                            int b = Convert.ToInt32(h.Substring(4, 2), 16);
+                            return ((r * 299 + g * 587 + b * 114) / 1000.0) >= 150 ? dark : light;
+                        } catch { return light; }
+                    }
+                    var _footerText = _fc(activeThemeProfile.SecondaryColor, "#ffffff", "#1a1a1a");
+                    var _footerTextSecondary = _fc(activeThemeProfile.SecondaryColor, "rgba(255,255,255,0.75)", "#555555");
+                }
+                .site-footer, .footer { background-color: var(--theme-secondary) !important; color: @_footerText !important; }
+                .footer a, .footer__copy, .site-footer a,
+                .site-footer h1, .site-footer h2, .site-footer h3, .site-footer h4, .site-footer h5, .site-footer h6,
+                .footer-links__title, .footer-contacts__title, .footer-newsletter__title { color: @_footerText !important; }
+                .site-footer dd, .site-footer dt, .site-footer p, .site-footer address,
+                .footer-contacts__contacts, .footer-newsletter__text { color: @_footerTextSecondary !important; }
+                .footer a:hover, .site-footer a:hover { color: var(--theme-accent) !important; }
+
+                /* Accent (ikinci aksan) */
+                .button--accent, .product-card__addtowishlist:hover, [class*="hot-badge"] {
+                    background-color: var(--theme-accent) !important;
+                    color: #ffffff !important;
+                }
+
+                /* ============ HOVER ile de açılsın (mevcut --trigger--click markup'ı için) ============ */
+                .header__indicators .indicator--trigger--click:hover .indicator__content,
+                .header__indicators .indicator:hover .indicator__content {
+                    opacity: 1 !important;
+                    visibility: visible !important;
+                    transform: rotateX(0deg) !important;
+                    transition-delay: 0s !important;
+                    z-index: 10 !important;
+                }
+                .header__indicators .indicator { /* hover bridge — boşluğu hover hassas tut */
+                    padding-bottom: 6px;
+                }
+
+                /* ============ MINI LOGIN DROPDOWN (account-menu) ============ */
+                .indicator__content { padding: 0 !important; border: none !important; }
+                .account-menu {
+                    width: 320px !important;
+                    border-radius: 14px !important;
+                    overflow: hidden !important;
+                    background: var(--surface) !important;
+                    box-shadow: 0 18px 48px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.06) !important;
+                    border-top: 4px solid var(--theme-primary) !important;
+                    /* animation kaldırıldı — parent .indicator__content kendi geçişini yönetiyor */
+                }
+                @@keyframes gn-pop-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+                .account-menu__form { padding: 22px 22px 18px !important; }
+                .account-menu__form-title {
+                    font-size: 17px !important;
+                    font-weight: 700 !important;
+                    color: var(--theme-text) !important;
+                    text-align: center !important;
+                    margin-bottom: 18px !important;
+                    padding-bottom: 12px !important;
+                    border-bottom: 1px solid #f0f1f3 !important;
+                    letter-spacing: .2px;
+                }
+                .account-menu__form .form-group { margin-bottom: 12px !important; }
+                .account-menu__form .form-control,
+                .account-menu__form input[type="email"],
+                .account-menu__form input[type="password"],
+                .account-menu__form input[type="text"] {
+                    height: 42px !important;
+                    border-radius: 999px !important;
+                    border: 1px solid #e3e6ea !important;
+                    padding: 0 16px !important;
+                    font-size: 13.5px !important;
+                    background: #f7f8fa !important;
+                    transition: all .18s ease;
+                    box-shadow: none !important;
+                }
+                .account-menu__form .form-control:focus,
+                .account-menu__form input:focus {
+                    border-color: var(--theme-primary) !important;
+                    background: var(--surface) !important;
+                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent) !important;
+                    outline: none !important;
+                }
+                .account-menu__form-button { margin-top: 6px !important; }
+                .account-menu__form-button .btn,
+                .account-menu__form .btn-primary {
+                    width: 100% !important;
+                    height: 42px !important;
+                    border-radius: 999px !important;
+                    font-weight: 600 !important;
+                    font-size: 13.5px !important;
+                    letter-spacing: .3px;
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    transition: all .18s ease;
+                    box-shadow: 0 4px 12px color-mix(in srgb, var(--theme-primary) 30%, transparent) !important;
+                }
+                .account-menu__form-button .btn:hover,
+                .account-menu__form .btn-primary:hover {
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    filter: brightness(0.9);
+                    transform: translateY(-1px);
+                    box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 40%, transparent) !important;
+                }
+                .account-menu__form-link {
+                    text-align: center !important;
+                    margin-top: 14px !important;
+                    padding-top: 14px !important;
+                    border-top: 1px solid #f0f1f3 !important;
+                }
+                .account-menu__form-link a {
+                    display: inline-block;
+                    font-size: 13px !important;
+                    font-weight: 600 !important;
+                    color: var(--theme-text) !important;
+                    padding: 6px 14px;
+                    border: 1px solid #e3e6ea;
+                    border-radius: 999px;
+                    transition: all .18s ease;
+                    text-decoration: none !important;
+                }
+                .account-menu__form-link a:hover {
+                    background: var(--theme-primary) !important;
+                    color: #fff !important;
+                    border-color: var(--theme-primary) !important;
+                }
+                .account-menu__form .form-group:last-child a {
+                    display: block;
+                    text-align: center;
+                    font-size: 12.5px !important;
+                    color: var(--theme-primary) !important;
+                    text-decoration: none !important;
+                    margin-top: 4px;
+                }
+                .account-menu__form .form-group:last-child a:hover { text-decoration: underline !important; }
+
+                /* Logged-in account menu links */
+                .account-menu__divider { height: 0; border-top: 1px solid #f0f1f3; margin: 0; }
+                .account-menu__links { list-style: none; padding: 8px 0 !important; margin: 0 !important; }
+                .account-menu__links li a {
+                    display: block;
+                    padding: 10px 22px !important;
+                    font-size: 13.5px !important;
+                    color: var(--theme-text) !important;
+                    text-decoration: none !important;
+                    transition: all .15s ease;
+                }
+                .account-menu__links li a:hover {
+                    background: color-mix(in srgb, var(--theme-primary) 8%, transparent) !important;
+                    color: var(--theme-primary) !important;
+                    padding-left: 28px !important;
+                }
+
+                /* ============ MINI CART DROPDOWN (dropcart) ============ */
+                .dropcart {
+                    width: 340px !important;
+                    border-radius: 14px !important;
+                    overflow: hidden !important;
+                    background: var(--surface) !important;
+                    box-shadow: 0 18px 48px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.06) !important;
+                    border-top: 4px solid var(--theme-primary) !important;
+                    /* animation kaldırıldı — parent .indicator__content kendi geçişini yönetiyor */
+                }
+                .dropcart__list { list-style: none; padding: 8px 0 !important; margin: 0 !important; max-height: 380px; overflow-y: auto; }
+                .dropcart__list::-webkit-scrollbar { width: 6px; }
+                .dropcart__list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--theme-primary) 45%, #d0d4d9); border-radius: 3px; }
+                .dropcart__item {
+                    display: flex; align-items: flex-start; gap: 12px;
+                    padding: 12px 16px !important; position: relative;
+                    border-bottom: 1px solid #f3f4f6 !important;
+                }
+                .dropcart__item:last-of-type { border-bottom: none !important; }
+                .dropcart__item-image img {
+                    border-radius: 10px !important; border: 1px solid #eef0f2;
+                    background: var(--surface-2); padding: 2px;
+                }
+                .dropcart__item-info { flex: 1; min-width: 0; }
+                .dropcart__item-name a {
+                    font-size: 13px !important; line-height: 1.35; font-weight: 600 !important;
+                    color: var(--theme-text) !important; text-decoration: none !important;
+                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+                }
+                .dropcart__item-name a:hover { color: var(--theme-primary) !important; }
+                .dropcart__item-meta {
+                    display: flex; justify-content: space-between; align-items: center;
+                    margin-top: 6px;
+                }
+                .dropcart__item-quantity {
+                    background: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+                    color: var(--theme-primary) !important;
+                    font-size: 11px; font-weight: 700;
+                    padding: 2px 8px; border-radius: 999px;
+                }
+                .dropcart__item-quantity::before { content: "x"; opacity: .65; margin-right: 1px; }
+                .dropcart__item-price {
+                    color: var(--theme-primary) !important;
+                    font-weight: 700 !important; font-size: 13.5px;
+                }
+                .dropcart__item-remove {
+                    position: absolute; top: 8px; right: 10px;
+                    width: 22px; height: 22px; border-radius: 50%;
+                    background: #f3f4f6; display: flex; align-items: center; justify-content: center;
+                    transition: all .15s ease; opacity: .55;
+                }
+                .dropcart__item-remove:hover {
+                    background: var(--theme-primary) !important; opacity: 1;
+                }
+                .dropcart__item-remove:hover svg path { fill: #fff !important; }
+                .dropcart__item-remove svg path { fill: #6b7280; }
+                .dropcart__divider { display: none !important; }
+                .dropcart__totals {
+                    background: linear-gradient(135deg, color-mix(in srgb, var(--theme-primary) 6%, #fafbfc), #fff);
+                    padding: 14px 18px !important;
+                    border-top: 1px dashed #e3e6ea !important;
+                }
+                .dropcart__totals table { width: 100%; }
+                .dropcart__totals th {
+                    font-size: 13px !important; font-weight: 600 !important;
+                    color: var(--theme-text) !important; text-transform: uppercase; letter-spacing: .5px;
+                }
+                .dropcart__totals td {
+                    text-align: right;
+                    font-size: 18px !important; font-weight: 800 !important;
+                    color: var(--theme-primary) !important;
+                }
+                .dropcart__actions {
+                    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+                    padding: 12px 16px 16px !important;
+                    background: var(--surface);
+                }
+                .dropcart__actions .btn {
+                    height: 40px;
+                    border-radius: 999px !important;
+                    font-weight: 600 !important; font-size: 12.5px !important;
+                    letter-spacing: .3px;
+                    display: inline-flex; align-items: center; justify-content: center;
+                    transition: all .18s ease;
+                }
+                .dropcart__actions .btn-outline-danger {
+                    background: var(--surface) !important;
+                    color: var(--theme-text) !important;
+                    border: 1px solid #e3e6ea !important;
+                }
+                .dropcart__actions .btn-outline-danger:hover {
+                    background: #fff5f5 !important;
+                    color: #c0392b !important;
+                    border-color: #f5b7b1 !important;
+                }
+                .dropcart__actions .btn-secondary {
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    box-shadow: 0 4px 12px color-mix(in srgb, var(--theme-primary) 30%, transparent) !important;
+                }
+                .dropcart__actions .btn-secondary:hover {
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    filter: brightness(0.9);
+                    transform: translateY(-1px);
+                    box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 40%, transparent) !important;
+                }
+                /* Empty cart fallback */
+                .dropcart__list:empty + .dropcart__totals::before {
+                    content: "Sepetiniz boş";
+                    display: block; text-align: center; padding: 22px 0;
+                    color: #9ca3af; font-size: 13px;
+                }
+
+                /* ============ BREADCRUMB modernleştirme (Kategori, ProductDetail, Search) ============ */
+                .block-header { background: transparent !important; padding: 18px 0 14px !important; }
+                .block-header__breadcrumb .breadcrumb__list { padding: 0 !important; background: transparent !important; }
+                .breadcrumb__item-link {
+                    color: #6b7280 !important; text-decoration: none !important;
+                    font-size: 13px; transition: color .15s ease;
+                }
+                .breadcrumb__item-link:hover { color: var(--theme-primary) !important; }
+                .breadcrumb__item--current .breadcrumb__item-link { color: var(--theme-primary) !important; font-weight: 600; }
+                .block-header__title {
+                    font-size: 26px !important; font-weight: 800 !important;
+                    color: var(--theme-text) !important;
+                    margin: 8px 0 0 !important;
+                    display: flex; align-items: center; gap: 12px;
+                }
+                .block-header__title::before {
+                    content: ""; display: inline-block;
+                    width: 6px; height: 28px;
+                    background: var(--theme-primary); border-radius: 3px;
+                }
+
+                /* ============ PRODUCT CARD modernleştirme ============ */
+                .product-card {
+                    background: var(--surface) !important;
+                    border-radius: 14px !important;
+                    border: 1px solid #f0f1f3 !important;
+                    box-shadow: 0 4px 14px rgba(15,23,42,.04);
+                    overflow: hidden;
+                    transition: all .2s ease;
+                }
+                .product-card:hover {
+                    box-shadow: 0 12px 32px rgba(15,23,42,.10);
+                    border-color: color-mix(in srgb, var(--theme-primary) 25%, transparent);
+                    transform: translateY(-3px);
+                }
+                .product-card__image { background: var(--surface-2); padding: 10px; }
+                .product-card__name a {
+                    color: var(--theme-text) !important;
+                    font-weight: 600 !important; text-decoration: none !important;
+                    transition: color .15s ease;
+                }
+                .product-card__name a:hover { color: var(--theme-primary) !important; }
+                .product-card__price--current, .product-card__price, .anafiyat {
+                    color: var(--theme-primary) !important;
+                    font-weight: 800 !important;
+                }
+                .product-card__addtocart-icon, .product-card__addtocart-full,
+                .product-card .btn.btn-primary, .product-card .anabtn {
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    border-radius: 999px !important;
+                    transition: all .18s ease;
+                }
+                .product-card__addtocart-icon:hover, .product-card__addtocart-full:hover,
+                .product-card .btn.btn-primary:hover {
+                    background: var(--theme-primary) !important;
+                    color: #fff !important;
+                    filter: brightness(0.9);
+                    transform: translateY(-1px);
+                }
+                .tag-badge--hot, .product-card__badge--new {
+                    background: var(--theme-primary) !important;
+                    color: #fff !important;
+                    border-radius: 999px !important;
+                    font-size: 11px; font-weight: 700;
+                    padding: 3px 10px !important;
+                }
+
+                /* ============ FILTER SIDEBAR (Kategori sayfası) ============ */
+                .filter {
+                    background: var(--surface) !important;
+                    border-radius: 14px !important;
+                    border: 1px solid #f0f1f3 !important;
+                    box-shadow: 0 4px 14px rgba(15,23,42,.04);
+                    margin-bottom: 12px;
+                    overflow: hidden;
+                }
+                .filter__title {
+                    font-weight: 700 !important;
+                    color: var(--theme-text) !important;
+                    background: linear-gradient(180deg, #fafbfc, #f5f6f8) !important;
+                    padding: 14px 16px !important;
+                    font-size: 13.5px !important;
+                    text-transform: uppercase; letter-spacing: .4px;
+                }
+                .filter__container { padding: 0 !important; }
+                .filter__body { padding: 14px 16px !important; }
+                .filter-categories__item a, .filter-list__item a,
+                .filter-categories__list a { color: var(--theme-text) !important; text-decoration: none !important; font-size: 13.5px; }
+                .filter-categories__item a:hover, .filter-list__item a:hover { color: var(--theme-primary) !important; }
+                .filter-categories__item--current > a,
+                .filter-categories__item--child.filter-categories__item--current > a {
+                    color: var(--theme-primary) !important;
+                    font-weight: 700 !important;
+                }
+                .filter-categories__counter { color: #9ca3af !important; font-size: 11.5px; }
+                .input-radio__circle, .input-check__box { border-color: #d1d5db !important; }
+                .input-radio__input:checked + .input-radio__circle,
+                .input-check__input:checked + .input-check__box {
+                    border-color: var(--theme-primary) !important;
+                    background: var(--theme-primary) !important;
+                }
+                .input-radio__circle::after { background: var(--surface) !important; }
+
+                /* ============ PRODUCT DETAIL PAGE ============ */
+                .product__name, .product__title {
+                    font-size: 24px !important; font-weight: 800 !important;
+                    color: var(--theme-text) !important; line-height: 1.3;
+                }
+                .product__price, .product__price--current {
+                    color: var(--theme-primary) !important;
+                    font-weight: 800 !important;
+                    font-size: 30px !important;
+                }
+                .product__price--old { color: #9ca3af !important; text-decoration: line-through; font-size: 16px; }
+                .input-number {
+                    border: 1px solid #e3e6ea !important;
+                    border-radius: 999px !important;
+                    overflow: hidden;
+                    background: var(--surface);
+                }
+                .input-number__input { border: none !important; box-shadow: none !important; font-weight: 700 !important; }
+                .product__option-label, .product__form-group label, .product__meta li {
+                    font-size: 12.5px; color: #6b7280; font-weight: 600;
+                }
+                .product__option-label strong, .product__meta strong { color: var(--theme-text) !important; }
+                /* "Sepete Ekle" ana CTA */
+                .product .btn.btn-primary, .product__actions-item--addtocart .btn.btn-primary {
+                    background: var(--theme-primary) !important;
+                    border-color: var(--theme-primary) !important;
+                    color: #fff !important;
+                    border-radius: 999px !important;
+                    font-weight: 700 !important;
+                    padding: 12px 28px !important;
+                    box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 30%, transparent) !important;
+                    transition: all .18s ease;
+                }
+                .product .btn.btn-primary:hover, .product__actions-item--addtocart .btn.btn-primary:hover {
+                    background: var(--theme-primary) !important;
+                    color: #fff !important;
+                    filter: brightness(0.9);
+                    transform: translateY(-2px);
+                }
+                /* WhatsApp pill */
+                .product .btn.btn-success, [class*="whatsapp"] {
+                    background: #25d366 !important; border-color: #25d366 !important;
+                    color: #fff !important; border-radius: 999px !important; font-weight: 600 !important;
+                }
+                .product .btn.btn-success:hover { background: #1ebe5a !important; }
+
+                /* ============ Genel form-control fokus ============ */
+                .form-control, .form-control-sm {
+                    border-radius: 8px !important;
+                    border-color: #e3e6ea !important;
+                }
+                .form-control:focus {
+                    border-color: var(--theme-primary) !important;
+                    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 18%, transparent) !important;
+                }
+            </style>
+        }
+        @if (isModernTheme)
+        {
+            <!-- Modern tema asset (yeni Faz 2 temaları) -->
+            <link rel="stylesheet" href="~/themes/@(activeThemeProfile.Code)/theme.css">
+            @if (!string.IsNullOrWhiteSpace(activeThemeProfile.FontFamily))
+            {
+                <!-- Tema font ailesi (Inter, Playfair Display, vs.) -->
+                var googleFontName = activeThemeProfile.FontFamily.Split(',')[0].Trim().Replace(' ', '+');
+                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=@(googleFontName):wght@@400;500;600;700&display=swap">
+            }
+        }
+        <style>
+            .suggestions__product .suggestions__product-info { display: flex; flex-direction: column; gap: 6px; }
+            .suggestions__product-name { font-size: 14px; line-height: 1.35; font-weight: 500; color: #1a1a1a; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+            .suggestions__product-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+            .suggestions__badge { display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600; border-radius: 4px; }
+            .suggestions__badge-code { background-color: #ffc107; color: #212529; }
+            .suggestions__badge-brand { background-color: #17a2b8; color: #fff; }
+            .suggestions__product-price { color: #007bff !important; font-weight: 700; }
+        </style>
+
+        <!-- Tema Ayarları-->
+        <!-- font - fontawesome -->
+        <link rel="stylesheet" href="~/Content/assets-frontend/vendor/fontawesome/css/all.min.css">
+        <link href="~/Content/toast/toastr.css" rel="stylesheet" type="text/css" />
+        <script src="~/Content/assets-frontend/vendor/jquery/jquery.min.js"></script>
+    </head>
+
+    <body class="@(itheme.Theme == "natrav1" ? "natrav1-theme" : "")">
+        <!-- site -->
+        <div class="site">
+            <!-- site__mobile-header -->
+            @await Component.InvokeAsync("MobileHeader")
+            <!-- site__mobile-header / end -->
+            <!-- site__header -->
+            <header class="site__header">
+                <div class="header">
+                    <div class="header__megamenu-area megamenu-area"></div>
+                    <div class="header__topbar-classic-bg"></div>
+                    <div class="header__topbar-classic">
+                        <div class="topbar topbar--classic">
+                            <div class="topbar__item-text"><a class="topbar__link" href="/hakkimizda">Hakkımızda</a></div>
+                            <div class="topbar__item-text"><a class="topbar__link" href="/iletisim">İletişim</a></div>
+                            <div class="topbar__item-spring">
+                            </div>
+                            <div class="topbar__item-text"><a class="topbar__link" href=""></a></div>
+                            <div class="topbar__item-text"><a class="topbar__link" href=""><i class="fa fa-phone-alt"></i><span style="color:darkorange" class="header-tel natrav1-phone">@itheme.Mobile</span></a></div>
+                            <div class="topbar__item-text"><a class="topbar__link" href="/uyeol">Üye Girişi / Üye Ol</a></div>
+                        </div>
+                    </div>
+                    @await Component.InvokeAsync("CategoryList")
+
+                    <div class="header__logo">
+                        <a href="/" class="logo">
+                            <div class="logo__slogan">
+                                Online Market
+                            </div>
+                            <div class="logo__image">
+                                <img src="@itheme.Logo" alt="" style="width:300px;">
+                            </div>
+                        </a>
+                    </div>
+                    <div class="header__search" style="margin-top:20px">
+                        <div class="search">
+                            <form action="/ara" class="search__body" method="get">
+
+                                <div class="search__shadow"></div>
+                                <input class="search__input" id="search" name="arama" type="text" placeholder="Aramak İstediğiniz Ürün Adını Giriniz..." autocomplete="off">
+
+                                <button class="btn btn-primary araBtn" type="submit">
+                                    <span class="search__button-icon">
+                                        <svg width="20" height="20">
+                                            <path d="M19.2,17.8c0,0-0.2,0.5-0.5,0.8c-0.4,0.4-0.9,0.6-0.9,0.6s-0.9,0.7-2.8-1.6c-1.1-1.4-2.2-2.8-3.1-3.9C10.9,14.5,9.5,15,8,15
+	c-3.9,0-7-3.1-7-7s3.1-7,7-7s7,3.1,7,7c0,1.5-0.5,2.9-1.3,4c1.1,0.8,2.5,2,4,3.1C20,16.8,19.2,17.8,19.2,17.8z M8,3C5.2,3,3,5.2,3,8
+	c0,2.8,2.2,5,5,5c2.8,0,5-2.2,5-5C13,5.2,10.8,3,8,3z" />
+                                        </svg>
+                                        Ara
+                                    </span>
+                                </button>
+                                <div class="search__box"></div>
+                                <div class="search__decor">
+                                    <div class="search__decor-start"></div>
+                                    <div class="search__decor-end"></div>
+                                </div>
+                                <div class="search__dropdown search__dropdown--suggestions suggestions" id="aramakutusu" style="overflow-y:scroll;height:500px;">
+                                    <div class="suggestions__group">
+                                        <div class="suggestions__group-title">Ürünler</div>
+                                        <div class="suggestions__group-content" id="aramasonuc">
+
+
+                                        </div>
+                                    </div>
+                                    <div class="suggestions__group">
+                                        <div class="suggestions__group-title">Kategoriler</div>
+                                        <div class="suggestions__group-content" id="kategoribas">
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="header__indicators">
+                        <div class="indicator">
+
+                        </div>
+                        @if (@Context.Session.GetString("userid") != null)
+                        {
+                            <div class="indicator indicator--trigger--click">
+                                <a href="#" class="indicator__button">
+                                    <span class="indicator__icon">
+                                        <svg width="32" height="32">
+                                            <path d="M16,18C9.4,18,4,23.4,4,30H2c0-6.2,4-11.5,9.6-13.3C9.4,15.3,8,12.8,8,10c0-4.4,3.6-8,8-8s8,3.6,8,8c0,2.8-1.5,5.3-3.6,6.7
+	C26,18.5,30,23.8,30,30h-2C28,23.4,22.6,18,16,18z M22,10c0-3.3-2.7-6-6-6s-6,2.7-6,6s2.7,6,6,6S22,13.3,22,10z" />
+                                        </svg>
+                                    </span>
+                                    <span class="indicator__title">Giriş Yaptınız</span>
+                                    <span class="indicator__value">@Context.Session.GetString("username")</span>
+                                </a>
+                                <div class="indicator__content">
+                                    <div class="account-menu">
+
+                                        <div class="account-menu__divider"></div>
+                                        <ul class="account-menu__links">
+                                            <li><a href="/dasboard?id=@Context.Session.GetString("userid")">Dashboard</a></li>
+                                            <li><a href="/profil?id=@Context.Session.GetString("userid")">Profil</a></li>
+                                            <li><a href="/dasboard?id=@Context.Session.GetString("userid")">Siparişlerim</a></li>
+                                            <li><a href="/adres?id=@Context.Session.GetString("userid")">Adres</a></li>
+                                            <li><a href="/logout">Çıkış Yap</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        @if (@Context.Session.GetString("userid") == null)
+                        {
+                            <div class="indicator indicator--trigger--click">
+                                <a href="#" class="indicator__button">
+                                    <span class="indicator__icon">
+                                        <svg width="32" height="32">
+                                            <path d="M16,18C9.4,18,4,23.4,4,30H2c0-6.2,4-11.5,9.6-13.3C9.4,15.3,8,12.8,8,10c0-4.4,3.6-8,8-8s8,3.6,8,8c0,2.8-1.5,5.3-3.6,6.7
+	C26,18.5,30,23.8,30,30h-2C28,23.4,22.6,18,16,18z M22,10c0-3.3-2.7-6-6-6s-6,2.7-6,6s2.7,6,6,6S22,13.3,22,10z" />
+                                        </svg>
+                                    </span>
+                                    <span class="indicator__value">Giriş Yap</span>
+                                    <span class="indicator__title">Üye ol/Giriş yap</span>
+                                </a>
+                                <div class="indicator__content">
+                                    <div class="account-menu">
+                                        <form class="account-menu__form" action="/login" method="post">
+                                            <div class="account-menu__form-title">
+                                                Hesabına Giriş Yap
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="header-signin-email" class="sr-only">Email adresi</label>
+                                                <input id="header-signin-email" type="email" name="UserEmail" class="form-control form-control-sm" placeholder="Email adresi">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="header-signin-password" class="sr-only">Şifre</label>
+                                                <div class="account-menu__form-forgot">
+                                                    <input id="header-signin-password" type="password" name="UserPassword" class="form-control form-control-sm" placeholder="Şifre">
+                                                </div>
+                                            </div>
+                                            <div class="form-group account-menu__form-button">
+                                                <button type="submit" class="btn btn-primary btn-sm">Giriş</button>
+                                            </div>
+                                            <div class="account-menu__form-link">
+                                                <a href="/uyeol">Üye Ol</a>
+                                            </div>
+                                            <div class="form-group">
+                                                <a href="/sifremiunuttum">Şifremi unuttum</a>
+                                            </div>
+                                        </form>
+                                        @*<ul class="account-menu__links">
+                                            <li><a href="account-login">Çıkış</a></li>
+                                        </ul>*@
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @await Component.InvokeAsync("CartSummary")
+                    </div>
+                </div>
+                @*<div class="header">
+                    <div>
+                        <select class="form-select" aria-label="Default select example" id="brand">
+                            <option selected value=""> Marka Seçiniz</option>
+                        </select>
+                    </div>
+                </div>*@
+            </header>
+            <div class="" style="z-index: 4000; position: fixed; /* display: none; */ width: 100%; top: 60%;" id="wait">
+                <div class="text-center">
+                    <div class="spinner-border text-danger" style="width:75px;height:75px;" role="status">
+                        <span class="sr-only">Yükleniyor....</span>
+                    </div>
+                </div>
+            </div>
+            <div class="toast bg-success" style="margin-top:80px;right: 20; color: white; z-index: 1000; position: fixed; " data-autohide="true" role="alert" aria-live="polite" aria-atomic="true" data-delay="4000" id="toast">
+                <div class="toast-header bg-success" style="color:white;">
+
+                    <strong class="mr-auto" style="color:white;">Tebrikler !</strong>
+                    <small class="text-muted">o</small>
+                    <button type="button" class="ml-2 mb-1 close" data-dismiss="toast" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="toast-body" style="color:white;">
+                    Ürün Sepete Eklendi
+                </div>
+            </div>
+
+            <div class="toast bg-danger" style="margin-top: 80px; right: 20; color: white; z-index: 1000; position: fixed; " data-autohide="true" role="alert" aria-live="polite" aria-atomic="true" data-delay="4000" id="toast2">
+                <div class="toast-header bg-danger" style="color:white;">
+
+                    <strong class="mr-auto" style="color:white;">Tebrikler !</strong>
+                    <small class="text-muted">o</small>
+                    <button type="button" class="ml-2 mb-1 close" data-dismiss="toast" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="toast-body" style="color:white;">
+                    İşlem Başarılı
+                </div>
+            </div>
+
+            <!-- site__header / end -->
+            <!-- site__body -->
+            <div class="site__body">
+                @RenderBody()
+                <div class="block-space block-space--layout--before-footer"></div>
+            </div>
+            <!-- site__body / end -->
+            <!-- site__footer -->
+            <footer class="site__footer">
+                <div class="site-footer">
+                    <div class="decor site-footer__decor decor--type--bottom">
+                        <div class="decor__body">
+                            <div class="decor__start"></div>
+                            <div class="decor__end"></div>
+                            <div class="decor__center"></div>
+                        </div>
+                    </div>
+                    <div class="site-footer__widgets">
+                        <div class="container">
+                            <div class="row">
+                                <div class="col-12 col-xl-4">
+                                    <div class="site-footer__widget footer-contacts">
+                                        <h5 class="footer-contacts__title">İletişim</h5>
+
+                                        <address class="footer-contacts__contacts">
+                                            <dl>
+                                                <dt>Telefon</dt>
+                                                <dd> @itheme.Phone</dd>
+                                                <dd> @itheme.Mobile</dd>
+                                            </dl>
+                                            <dl>
+                                                <dt>Email Adresi</dt>
+                                                <dd>@itheme.Email</dd>
+                                            </dl>
+                                            <dl>
+                                                <dt>Adres</dt>
+                                                <dd>
+                                                    @itheme.Address
+                                                </dd>
+                                            </dl>
+                                            <dl>
+                                                <dt>Çalışma Saatleri</dt>
+                                                <dd> @itheme.WorkTime</dd>
+                                            </dl>
+                                        </address>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3 col-xl-2">
+                                    <div class="site-footer__widget footer-links">
+                                        <h5 class="footer-links__title">Bilgiler</h5>
+                                        <ul class="footer-links__list">
+                                            <li class="footer-links__item"><a href="/hakkimizda" class="footer-links__link">Hakkımızda</a></li>
+                                            <li class="footer-links__item"><a href="/misyon-vizyon" class="footer-links__link">Misyon ve Vizyon</a></li>
+                                            <li class="footer-links__item"><a href="/gizlilik-politikasi" class="footer-links__link"> Gizlilik politikası</a></li>
+                                            <li class="footer-links__item"><a href="/satis-sözlesmesi" class="footer-links__link">Mesafeli satış sözleşmesi</a></li>
+                                            <li class="footer-links__item"><a href="/teslimat-iade" class="footer-links__link">Teslimat ve İade</a></li>
+                                            <li class="footer-links__item"><a href="/markalar" class="footer-links__link">Markalar</a></li>
+                                            <li class="footer-links__item"><a href="/iletisim" class="footer-links__link">İletişim</a></li>
+
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3 col-xl-2">
+                                    <div class="site-footer__widget footer-links">
+                                        <h5 class="footer-links__title">Hesabım</h5>
+                                        <ul class="footer-links__list">
+                                            @if (@Context.Session.GetString("userid") != null)
+                                            {
+                                                <li class="footer-links__item"><a href="/adres?id=@Context.Session.GetString("userid")" class="footer-links__link">Adres</a></li>
+                                                <li class="footer-links__item"><a href="/cart" class="footer-links__link">Sepetim</a></li>
+                                            }
+
+                                            @if (@Context.Session.GetString("userid") == null)
+                                            {
+                                                <li class="footer-links__item"><a href="/uyeol" class="footer-links__link">Adres</a></li>
+                                                <li class="footer-links__item"><a href="/cart" class="footer-links__link">Sepetim</a></li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <div class="site-footer__widget footer-newsletter">
+                                        <h5 class="footer-newsletter__title">E-bülten</h5>
+                                        <div class="footer-newsletter__text">
+                                            Kampanya Ve İndirimlerden Yararlanmak İçin E-bültene Kaydolun
+                                        </div>
+                                        <form action="" class="footer-newsletter__form">
+                                            <label class="sr-only" for="footer-newsletter-address">Email Adres</label>
+                                            <input type="text" class="footer-newsletter__form-input" id="footer-newsletter-address" placeholder="Email Adresinizi Giriniz">
+                                            <button class="footer-newsletter__form-button">E-Bülten</button>
+                                        </form>
+                                        <div class="footer-newsletter__text footer-newsletter__text--social">
+                                            Bizi Takip Edin
+                                        </div>
+                                        <div class="footer-newsletter__social-links social-links">
+                                            <ul class="social-links__list">
+                                                @if (itheme.Facebook != null)
+                                                {
+                                                    <li class="social-links__item social-links__item--facebook"><a href="https://www.facebook.com/@itheme.Facebook" target="_blank"><i class="fab fa-facebook-f"></i></a></li>
+                                                }
+                                                @if (itheme.Twitter != null)
+                                                {
+                                                    <li class="social-links__item social-links__item--twitter"><a href="https://www.twitter.com/@itheme.Twitter" target="_blank"><i class="fab fa-twitter"></i></a></li>
+                                                }
+                                                @if (itheme.Instagram != null)
+                                                {
+                                                    <li class="social-links__item social-links__item--instagram"><a href="https://www.instagram.com/@itheme.Instagram" target="_blank"><i class="fab fa-instagram"></i></a></li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="site-footer__bottom">
+                        <div class="container">
+                            <div class="site-footer__bottom-row">
+                                <div class="site-footer__copyright">
+                                    <!-- copyright -->
+                                    Powered by  by <a href="http://www.natrasoft.com" target="_blank">NatraSoft</a>
+                                    <!-- copyright / end -->
+                                </div>
+                                <div class="site-footer__payments">
+                                    @{
+                                        // Aktif sanal POS sağlayıcısına göre dinamik logo
+                                        var activePos = themedb.PaymentProvider.FirstOrDefault(p => p.IsActive);
+                                        var posLogos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                                        {
+                                            ["iyzico"]    = "/Content/assets-frontend/payments/iyzico.png",
+                                            ["MokaPos"]   = "/Content/assets-frontend/payments/mokapos.png",
+                                            ["PayTR"]     = "/Content/assets-frontend/payments/paytr.png",
+                                            ["IsBankasi"] = "/Content/assets-frontend/payments/isbankasi.png",
+                                            ["Garanti"]   = "/Content/assets-frontend/payments/garanti.png",
+                                            ["Akbank"]    = "/Content/assets-frontend/payments/akbank.png",
+                                            ["YapiKredi"] = "/Content/assets-frontend/payments/yapikredi.png",
+                                            ["Ziraat"]    = "/Content/assets-frontend/payments/ziraat.png"
+                                        };
+                                        var posLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                                        {
+                                            ["iyzico"]="iyzico ile Öde", ["MokaPos"]="MokaPos ile Öde",
+                                            ["PayTR"]="PayTR ile Öde", ["IsBankasi"]="İş Bankası 3D",
+                                            ["Garanti"]="Garanti BBVA 3D", ["Akbank"]="Akbank 3D",
+                                            ["YapiKredi"]="Yapı Kredi 3D", ["Ziraat"]="Ziraat 3D"
+                                        };
+                                    }
+                                    @if (activePos != null && !string.IsNullOrEmpty(activePos.Provider) && posLogos.ContainsKey(activePos.Provider))
+                                    {
+                                        <img src="@posLogos[activePos.Provider]" alt="@(posLabels.TryGetValue(activePos.Provider, out var lbl) ? lbl : activePos.Provider)" style="max-height:48px;" onerror="this.style.display='none'" />
+                                        <span style="margin-left:8px;font-weight:600;color:#fff;">@(posLabels.TryGetValue(activePos.Provider, out var lbl2) ? lbl2 : activePos.Adi)</span>
+                                    }
+                                    else
+                                    {
+                                        <img src="~/Content/assets-frontend/logo_band_colored@1X.png" alt="" />
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+            <input type="hidden" name="name" id="urlget" value="url" />
+            <!-- site__footer / end -->
+        </div>
+        <!-- site / end -->
+        <!-- mobile-menu -->
+        <!-- mobile-menu / end -->
+        <!-- quickview-modal -->
+        <!-- quickview-modal / end -->
+        <!-- add vehicle-modal -->
+        <input type="hidden" name="name" id="google" value="google" />
+        <input type="hidden" name="userbtnid" id="userbtnid" value="@Context.Session.GetString("userid")" />
+        <!-- add-vehicle-modal / end -->
+        <!-- photoswipe -->
+        <!-- photoswipe / end -->
+        <!-- scripts -->
+        <script src="~/Content/assets-frontend/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+        <script src="~/Content/assets-frontend/vendor/owl-carousel/owl.carousel.min.js"></script>
+        <script src="~/Content/assets-frontend/vendor/nouislider/nouislider.min.js"></script>
+        <script src="~/Content/assets-frontend/vendor/photoswipe/photoswipe.min.js"></script>
+        <script src="~/Content/assets-frontend/vendor/photoswipe/photoswipe-ui-default.min.js"></script>
+        <script src="~/Content/assets-frontend/vendor/select2/js/select2.min.js"></script>
+        <script src="~/Content/assets-frontend/js/number.js"></script>
+        <script src="~/Content/assets-frontend/js/@{string js = itheme.Theme + ".js"; @js}"></script>
+        <script src="~/Content/toast/toastr.min.js"></script>
+        <script src="~/Content/assets-frontend/js/accordion.js"></script>
+        <!-- Faz E — AI Vision (try-on, room placement, recolor) -->
+        <link rel="stylesheet" href="/css/ai-vision.css?v=20260830a" />
+        <script src="/js/ai-vision.js?v=20260830a"></script>
+
+        @if (string.IsNullOrEmpty(itheme.GgUID) == false)
+        {
+            @Html.Raw(itheme.GgUID);
+        }
+
+        @{ var urlget = "";
+
+            if (ViewBag.url2 != null)
+            {
+                urlget = ViewBag.url2;
+            }
+
+            if (ViewBag.sirala != null)
+            {
+                urlget = ViewBag.sirala;
+            }
+        }
+
+        <script type="text/javascript">
+
+         $("#teslimatsaati").change(function () {
+            var windowwidth = $(window).width();
+             var product_id22 = $("#teslimatsaati").val();
+             var post_url = $("#teslimaturl").val(); //get form action url
+              $.ajax({
+                  url: post_url,
+                  type: "POST",
+                  data: {
+                      saat: product_id22
+                  },
+                  dataType:"TEXT",
+                  success: function (data) {
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Lütfen Giriş Yapınız veya Üye Olun.");
+                  },
+                  beforeSend: function () {
+                      $('#wait').show();
+
+                  },
+                  complete: function () {
+                      $('#wait').hide();
+                      event.preventDefault();
+                  }
+              });
+          event.preventDefault();
+         });
+
+         $("#teslimattarihi").change(function () {
+            var windowwidth = $(window).width();
+             var product_id124 = $("#teslimattarihi").val();
+             var post_url = $("#teslimaturl").val(); //get form action url
+              $.ajax({
+                url: post_url,
+                  type: "POST",
+                  data: {
+                tarih: product_id124
+                  },
+                  dataType:"TEXT",
+                  success: function (data) {},
+                  error: function () {
+                // bu kısımda eğer ajax işlemi başarısız ise
+                // hata mesajı verebiliriz.
+                alert("Lütfen Giriş Yapınız veya Üye Olun.");
+                  },
+                  beforeSend: function () {
+                $('#wait').show();
+
+                  },
+                  complete: function () {
+                $('#wait').hide();
+
+                      event.preventDefault();
+
+                  }
+              });
+          event.preventDefault();
+      });
+
+         $("#sort").change(function () {
+           var windowwidth = $(window).width();
+           var product_id22 = $("#sort").val();
+           var categoryId = $("#categoryId").val();
+           var categoryTitle = $("#categoryTitle").val();
+           var marka = $("#brand").val();
+             var post_url = "/kategori/" + categoryTitle + "/" + categoryId + "?page=" + 1 + "&marka=" + marka + "&sort=" + product_id22; //get form action url
+           var request_method = "GET"; //get form GET/POST method
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      sort: product_id22,marka:marka
+                  },
+                  dataType:"TEXT",
+                  success: function (data) {
+                      if (marka.length <= 0) {
+                      $.get('@urlget?sort=' + product_id22 + '', function (result) {
+                          $("#catrefresh").html(result);
+                      });
+                      }
+                      if (marka.length >= 1) {
+                      $.get('@urlget?sort=' + product_id22 + '&marka='+marka+'', function (result) {
+                          $("#catrefresh").html(result);
+                      });
+
+                      }
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Hata");
+                  },
+                  beforeSend: function () {
+                      $('#wait').show();
+                  },
+                  complete: function () {
+                      $('#wait').hide();
+                      event.preventDefault();
+                  }
+              });
+          event.preventDefault();
+      });
+
+        $('input:radio[name="marka"]').change(function () {
+          var markacek = $('input:radio[name="marka"]:checked').val();
+        $("#markagonder").attr("value", ""+markacek+"");
+            var windowwidth = $(window).width();
+            var product_id22 = $("#sort").val();
+            var marka = $('input[name="marka"]:checked').val();
+            var post_url = "@ViewBag.url2"; //get form action url
+            var request_method = "GET"; //get form GET/POST method
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      sort: product_id22,marka:marka
+                  },
+                  dataType:"TEXT",
+                  success: function (data) {
+                      if (marka.length <= 0) {
+                      $.get('@urlget?sort=' + product_id22 + '', function (result) {
+                          $("#catrefresh").html(result);
+                      });
+                      }
+                      if (marka.length >= 1) {
+                      $.get('@urlget?sort=' + product_id22 + '&marka='+marka+'', function (result) {
+                          $("#catrefresh").html(result);
+                      });
+                      }
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Hata");
+                  },
+                  beforeSend: function () {
+                      $('#wait').show();
+                  },
+                  complete: function () {
+                      $('#wait').hide();
+                      event.preventDefault();
+                  }
+              });
+          event.preventDefault();
+        });
+
+        </script>
+        <script type="text/javascript">
+
+        function formsepet(id) {
+            var windowwidth = $(window).width();
+            var product_id = id;
+              var post_url = "/BasketAdd"; //get form action url
+              var request_method = "Post"; //get form GET/POST method
+              var productid1 = $('#productid2-' + product_id + '').val();
+              var Quantity1= $('#quantity2-' + product_id).val();
+              // Faz C — Seçili variant ID (yoksa 0)
+              var variantId = $('#selectedVariantId').val() || '';
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      productid: product_id, Quantity: Quantity1, variantId: variantId
+                  },
+                  dataType: "JSON",
+                  success: function (data) {
+                      toastr.options = {
+                          "closeButton": true,
+                          "debug": false,
+                          "newestOnTop": true,
+                          "progressBar": true,
+                          "positionClass": "toast-top-right",
+                          "preventDuplicates": false,
+                          "onclick": null,
+                          "showDuration": "300",
+                          "hideDuration": "1000",
+                          "timeOut": "4000",
+                          "extendedTimeOut": "1000",
+                          "showEasing": "swing",
+                          "hideEasing": "linear",
+                          "showMethod": "fadeIn",
+                          "hideMethod": "fadeOut"
+                      }
+                      if (data.isSuccess === true) {
+                          $('#wait').show();
+                          Command: toastr["success"]("Ürün sepete eklendi.", "Tebrikler!")
+                      } else {
+                          $('#wait').show();
+                          Command: toastr["warning"](data.message, "Uyarı!")
+                      }
+                      if (windowwidth >=850) {
+                       $.get('@Url.Action("sepetget")', function (result) {
+                          $("#sepetrefresh").html(result);
+                      });
+                     }
+                      if (windowwidth < 850) {
+                       $.get('@Url.Action("sepetgetmobile")', function (result) {
+                          $("#sepetrefreshmobile").html(result);
+                      });
+                      }
+
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Ürün Sepete Eklenirken Hata Oluştu. Lütfen Tekrar Deneyiniz.");
+                  },
+                  complete: function () {
+                      $('#wait').hide();
+
+                      $.get('@Url.Action("sepetget")', function (result) {
+                          $("#sepetrefresh").html(result);
+                      });
+                  }
+              });
+        };
+
+        function sepetarttir(id) {
+            var product_id = id;
+              var post_url = "/BasketAdd"; //get form action url
+              var request_method = "Post"; //get form GET/POST method
+              var productid1 = $('#productid2-' + product_id + '').val();
+              var Quantity1= $('#quantity2-' + product_id).val();
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      productid: product_id, Quantity: Quantity1
+                  },
+                  dataType: "JSON",
+                  success: function (data) {
+                  toastr.options = {
+                          "closeButton": true,
+                          "debug": false,
+                          "newestOnTop": true,
+                          "progressBar": true,
+                          "positionClass": "toast-top-right",
+                          "preventDuplicates": false,
+                          "onclick": null,
+                          "showDuration": "300",
+                          "hideDuration": "1000",
+                          "timeOut": "4000",
+                          "extendedTimeOut": "1000",
+                          "showEasing": "swing",
+                          "hideEasing": "linear",
+                          "showMethod": "fadeIn",
+                          "hideMethod": "fadeOut"
+                      }
+                         if (data.isSuccess === true) {
+                          Command: toastr["success"]("Ürün Adeti Güncellendi.", "Tebrikler!")
+                      } else {
+                          Command: toastr["warning"](data.message, "Uyarı!")
+                      }
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Ürün Sepete Eklenirken Hata Oluştu Lütfen Tekrar Deneyiniz.");
+                  },
+                  complete: function () {
+                      $('#wait').hide();
+                      $.get("/Basket/CartViewComponent", function (data) {
+                          $("#cart").html(data);
+                      });
+                      $.get('@Url.Action("sepetget")', function (data) {
+                          $("#sepetrefresh").html(data);
+                      });
+                  }
+              });
+        };
+
+        function sepetazalt(id) {
+            var product_id = id;
+              var post_url = "/BasketAzalt"; //get form action url
+              var request_method = "Post"; //get form GET/POST method
+              var productid1 = $('#productid2-' + product_id + '').val();
+              var Quantity1= $('#quantity2-' + product_id).val();
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      productid: product_id, Quantity: Quantity1
+                  },
+                  dataType: "JSON",
+                 success: function (data) {
+                  toastr.options = {
+                          "closeButton": true,
+                          "debug": false,
+                          "newestOnTop": true,
+                          "progressBar": true,
+                          "positionClass": "toast-top-right",
+                          "preventDuplicates": false,
+                          "onclick": null,
+                          "showDuration": "300",
+                          "hideDuration": "1000",
+                          "timeOut": "4000",
+                          "extendedTimeOut": "1000",
+                          "showEasing": "swing",
+                          "hideEasing": "linear",
+                          "showMethod": "fadeIn",
+                          "hideMethod": "fadeOut"
+                      }
+                         if (data.isSuccess === true) {
+                          Command: toastr["success"]("Ürün Adeti Güncellendi.", "Tebrikler!")
+                      } else {
+                          Command: toastr["warning"](data.message, "Uyarı!")
+                      }
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Ürün Sepete Eklenirken Hata Oluştu Lütfen Tekrar Deneyiniz.");
+                  },
+                   complete: function () {
+                      $('#wait').hide();
+                       $.get("/Basket/CartViewComponent", function (data) {
+                           $("#cart").html(data);
+                       });
+                       $.get('@Url.Action("sepetget")', function (data) {
+                          $("#sepetrefresh").html(data);
+                      });
+                  }
+              });
+
+        };
+
+         function sepetsil(id) {
+            var product_id = id;
+              var post_url = "/BasketDeleteAjax"; //get form action url
+              var request_method = "Post"; //get form GET/POST method
+              var productid1 = $('#productid2-' + product_id + '').val();
+              var Quantity1= $('#quantity2-' + product_id).val();
+
+              $.ajax({
+                  url: post_url,
+                  type: request_method,
+                  data: {
+                      productid: product_id, Quantity: Quantity1
+                  },
+                  dataType: "JSON",
+                  success: function (data) {
+                  },
+                  error: function () {
+                      // bu kısımda eğer ajax işlemi başarısız ise
+                      // hata mesajı verebiliriz.
+                      alert("Ürün Sepete Eklenirken Hata Oluştu Lütfen Tekrar Deneyiniz.");
+                  },
+                  beforeSend: function () {
+                      $('#wait').show();
+                      Command: toastr["error"]("Ürün Sepetten Silindi", "Tebrikler !")
+
+                      toastr.options = {
+                          "closeButton": true,
+                          "debug": false,
+                          "newestOnTop": true,
+                          "progressBar": true,
+                          "positionClass": "toast-top-right",
+                          "preventDuplicates": false,
+                          "onclick": null,
+                          "showDuration": "300",
+                          "hideDuration": "1000",
+                          "timeOut": "4000",
+                          "extendedTimeOut": "1000",
+                          "showEasing": "swing",
+                          "hideEasing": "linear",
+                          "showMethod": "fadeIn",
+                          "hideMethod": "fadeOut"
+                      }
+                  },
+                   complete: function () {
+                      $('#wait').hide();
+                       $.get("/Basket/CartViewComponent", function (data) {
+                          $("#cart").html(data);
+                       });
+                       $.get('@Url.Action("sepetget")', function (data) {
+                          $("#sepetrefresh").html(data);
+                      });
+                  }
+              });
+
+         };
+
+        </script>
+        <script type="text/javascript">
+                $(document).ready(function () {
+                    $('#sepetmesaj').hide();
+                        var dataxx = 1;
+            $("#faturagoster").hide();
+            $('#wait').hide();
+
+            $("#markaid").change(function() {
+            $.ajax({
+                url: '@Url.Action("Modeller", "Home")',
+                data: { markaid: $(this).val() },
+                dataType: "JSON",
+                success: function(result) {
+                    var model = $("#modelid");
+                    model.empty();
+                    model.append($("<option>Model</option>").attr("value", ""));
+                    $.each(result,
+                        function(i, item) {
+                            model.append($("<option>" + item.ModelKodu + "</option>").attr("value", item.ModelKodu));
+                        });
+                },
+
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+        });
+
+            $("#ilid").change(function() {
+            $.ajax({
+                url: '@Url.Action("Ilceler", "Home")',
+                data: { cityId: $(this).val() },
+                dataType: "JSON",
+                success: function(result) {
+                    var model = $("#ilceid");
+                    model.empty();
+                    model.append($("<option>Seç</option>").attr("value", ""));
+                    $.each(result,
+                        function(i, item) {
+                            model.append($("<option>" + item.DistrictName + "</option>").attr("value", item.DistrictID));
+                        });
+                },
+
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+             });
+
+            $("#ilid2").change(function () {
+            $.ajax({
+                url: '@Url.Action("Ilceler", "Home")',
+                data: { cityId: $(this).val() },
+                dataType: "JSON",
+                success: function(result) {
+                    var model = $("#ilceid2");
+                    model.empty();
+                    model.append($("<option>Seç</option>").attr("value", ""));
+                    $.each(result,
+                        function(i, item) {
+                            model.append($("<option>" + item.DistrictName + "</option>").attr("value", item.DistrictID));
+                        });
+                },
+
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+        });
+
+            $("#modelid").change(function() {
+        $.ajax({
+            url: '@Url.Action("Kasalar", "Home")',
+            data: { modelId: $(this).val() },
+            dataType: "JSON",
+            success: function (result) {
+                var kasa = $("#kasaid");
+                kasa.empty();
+                kasa.append($("<option>Kasa Tipi</option>").attr("value", ""));
+                $.each(result, function (i, item2,value) {
+
+
+                    kasa.append($("<option>" + item2[0].KasaTipi +"</option>").attr("value", item2[0].KasaTipi));
+                });
+            },
+            error: function () {
+                // bu kısımda eğer ajax işlemi başarısız ise
+                // hata mesajı verebiliriz.
+                alert("Hata");
+            },
+            beforeSend: function () {
+                $('#wait').show();
+            },
+            complete: function () {
+                $('#wait').hide();
+            }
+        });
+        });
+
+            $("#kasaid").change(function () {
+            var modelyeni = $("#modelid").val();
+            $.ajax({
+                url: '@Url.Action("Yil", "Home")',
+                data: { kasaid: $(this).val(),model2id:modelyeni
+            },
+                dataType: "JSON",
+                success: function (result) {
+                    var yil = $("#yilid");
+                    yil.empty();
+                    yil.append($("<option>Yıl</option>").attr("value", ""));
+                    $.each(result, function (i, item2) {
+                        yil.append($("<option>" + item2[0].IlkYil + "</option>").attr("value", item2[0].IlkYil));
+                    });
+                },
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+
+
+        });
+
+            $("#yilid").change(function () {
+            var modelyeni = $("#modelid").val();
+            var yil2id = $("#yilid").val();
+         var sonyil2id = $("#sonyilid").val();
+            var kasa = $("#kasaid").val();
+            $.ajax({
+                url: '@Url.Action("Motor", "Home")',
+                data: {kasaid2: kasa,model2id2:modelyeni,yilid1:yil2id,sonyilid1:sonyil2id
+                },
+                dataType: "JSON",
+                success: function (result) {
+                    var motor = $("#motorid");
+                    motor.empty();
+                    motor.append($("<option>Motor</option>").attr("value", ""));
+                    $.each(result, function (i, item2) {
+                        motor.append($("<option>" + item2[0].MotorHacmi + "</option>").attr("value", item2[0].MotorHacmi));
+                    });
+                },
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+        });
+
+            $("#motorid").change(function () {
+            var modelyeni = $("#modelid").val();
+            var yil2id = $("#yilid").val();
+            var kasa = $("#kasaid").val();
+            var motor = $("#motorid").val();
+            $.ajax({
+                url: '@Url.Action("Vites", "Home")',
+                data: { kasaid2: kasa,model2id2:modelyeni,yilid1:yil2id,motorid:motor
+                },
+                dataType: "JSON",
+                success: function (result) {
+                    var vites = $("#vitesid");
+                    vites.empty();
+                    vites.append($("<option>Vites</option>").attr("value", ""));
+                    $.each(result, function (i, item2) {
+                        vites.append($("<option>" + item2[0].Vites + "</option>").attr("value", item2[0].Vites));
+                    });
+                },
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+        });
+
+            $("#vitesid").change(function () {
+            var modelyeni = $("#modelid").val();
+            var yil2id = $("#yilid").val();
+            var kasa = $("#kasaid").val();
+            var motor = $("#motorid").val();
+            var vites = $("#vitesid").val();
+            $.ajax({
+                url: '@Url.Action("Yakit", "Home")',
+                data: { kasaid2: kasa,model2id2:modelyeni,yilid1:yil2id,motorid:motor,vitesid:vites
+                },
+                dataType: "JSON",
+                success: function (result) {
+                    var yakit = $("#yakitid");
+                    yakit.empty();
+                    yakit.append($("<option>Yakit Tipi</option>").attr("value", ""));
+                    $.each(result, function (i, item2) {
+                        yakit.append($("<option>" + item2[0].Yakit + "</option>").attr("value", item2[0].Yakit));
+                    });
+                },
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+        });
+
+            $("#yakitid").change(function () {
+            var modelyeni = $("#modelid").val();
+            var yil2id = $("#yilid").val();
+            var kasa = $("#kasaid").val();
+            var motor = $("#motorid").val();
+            var vites = $("#vitesid").val();
+            var yakit = $("#yakitid").val();
+            $.ajax({
+                url: '@Url.Action("Beygir", "Home")',
+                data: { kasaid2: kasa,model2id2:modelyeni,yilid1:yil2id,motorid:motor,vitesid:vites,yakitid:yakit
+                },
+                dataType: "JSON",
+                success: function (result) {""
+                    var beygir = $("#beygirid");
+                    beygir.empty();
+                    beygir.append($("<option>Beygir Gücü</option>").attr("value", ""));
+                    $.each(result, function (i, item2) {
+                        beygir.append($("<option>" + item2[0].BeygirGucu + "</option>").attr("value", item2[0].BeygirGucu));
+                    });
+                }
+            });
+        });
+
+            var singleValues = $("#userbtnid").val();
+            var singleValues2 = $("#bankid").val();
+            var singleValues3 = $("#bankid1").val();
+            var singleValues4 = $("#bankid2").val();
+
+            $('#kart').click(function () {
+
+            if ($(this).is(':checked')) {
+                $("#alsbtn").attr("href", "odeme/kart?id=" + singleValues +" ");
+                }
+            });
+
+            $('#havale').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#alsbtn").attr("href", "odeme/havale?id=" + singleValues +"");
+                }
+            });
+
+            $('#kapida').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#alsbtn").attr("href", "odeme/kapida?id=" + singleValues +"");
+                }
+            });
+
+            $('#bankid').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#bankidbtn").attr("href", "havaleodeme/" + singleValues + "/" + singleValues2 + "");
+                }
+            });
+
+            $('#bankid1').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#bankidbtn").attr("href", "havaleodeme/" + singleValues + "/" + singleValues3 + "");
+                }
+            });
+
+            $('#bankid2').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#bankidbtn").attr("href", "havaleodeme/" + singleValues + "/" + singleValues4 + "");
+                }
+            });
+
+            $('#checkout-different-address').click(function () {
+                if ($(this).is(':checked')) {
+                    $("#faturagoster").show();
+                }
+                else { $("#faturagoster").hide(); }
+            });
+
+                $.ajax({
+                url: '@Url.Action("Markalar", "Home")',
+                data: {},
+                dataType: "JSON",
+                success: function(result) {
+                    $.each(result, function (i, item) {
+                        $('#brand').append($('<option>', {
+                            value: item,
+                            text: item
+                        }));
+                    });
+                },
+
+                error: function () {
+                    // bu kısımda eğer ajax işlemi başarısız ise
+                    // hata mesajı verebiliriz.
+                    alert("Hata");
+                },
+                beforeSend: function () {
+                    $('#wait').show();
+                },
+                complete: function () {
+                    $('#wait').hide();
+                }
+            });
+    });
+
+
+        </script>
+        <script type="text/javascript">
+            var sozlesme = document.querySelectorAll("#checkout-terms"); //class adı ile uyuşan tüm nesneler
+            var kontrol = document.querySelector("#alsbtn");//id ile uyuşan tek nesne
+
+            var singleValuesu = $("#userbtnid").val();
+            kontrol.onclick = function (click) {
+
+
+                //forEach ile tüm hobiler üzerinde döneceğiz
+                sozlesme.forEach(function (element) {
+                    //seçili olan hobiyi bulmak için
+                    if (element.checked != true) {
+                        $("#alsbtn").attr("href", "#");
+                        $("#kart").prop("checked", false);
+                        $("#havale").prop("checked", false);
+                        $("#kapida").prop("checked", false);
+
+                        Command: toastr["error"]("Lütfen Alışveriş Sözleşmesini Okuyarak Onay Veriniz.", "Hata !")
+
+                        toastr.options = {
+                            "closeButton": true,
+                            "debug": false,
+                            "newestOnTop": true,
+                            "progressBar": true,
+                            "positionClass": "toast-top-right",
+                            "preventDuplicates": false,
+                            "onclick": null,
+                            "showEasing": "swing",
+                            "hideEasing": "linear",
+                            "showMethod": "fadeIn",
+                            "hideMethod": "fadeOut"
+                        }
+
+
+                    }
+
+                    if (element.checked == true) {
+
+
+                        var tc = $("#tc").val();
+                        var tel = $("#telefon").val();
+                        var adres = $("#adres").val();
+
+
+                        if (tc.length < 11) {
+
+                            Command: toastr["warning"]("Lütfen T.C Kimlik Numaranızı Eksiksiz ve Doğru Şekilde Girerek Adresinizi Güncelle Butonuna Basarak Güncelleyin.", "Hata !")
+
+                            toastr.options = {
+                                "closeButton": true,
+                                "debug": false,
+                                "newestOnTop": true,
+                                "progressBar": true,
+                                "positionClass": "toast-top-right",
+                                "preventDuplicates": false,
+                                "onclick": null,
+                                "showEasing": "swing",
+                                "hideEasing": "linear",
+                                "showMethod": "fadeIn",
+                                "hideMethod": "fadeOut"
+                            }
+                            event.preventDefault();
+                        }
+
+
+                        if (tel.length < 11) {
+
+                            Command: toastr["warning"]("Lütfen Telefon Numaranızı Başında (0) Kullanarak Eksiksiz ve Doğru Şekilde  Girerek Adresinizi Güncelle Butonuna Basarak Güncelleyin", "Hata !")
+
+                            toastr.options = {
+                                "closeButton": true,
+                                "debug": false,
+                                "newestOnTop": true,
+                                "progressBar": true,
+                                "positionClass": "toast-top-right",
+                                "preventDuplicates": false,
+                                "onclick": null,
+                                "showEasing": "swing",
+                                "hideEasing": "linear",
+                                "showMethod": "fadeIn",
+                                "hideMethod": "fadeOut"
+                            }
+                            event.preventDefault();
+                        }
+                        if (adres.length < 1) {
+                            window.alert('');
+                            Command: toastr["warning"]("Lütfen Adresinizi Eksiksiz ve Doğru Şekilde  Girerek Adresinizi Güncelle Butonuna Basarak Güncelleyin", "Hata !")
+
+                            toastr.options = {
+                                "closeButton": true,
+                                "debug": false,
+                                "newestOnTop": true,
+                                "progressBar": true,
+                                "positionClass": "toast-top-right",
+                                "preventDuplicates": false,
+                                "onclick": null,
+                                "showEasing": "swing",
+                                "hideEasing": "linear",
+                                "showMethod": "fadeIn",
+                                "hideMethod": "fadeOut"
+                            }
+                            event.preventDefault();
+                        }
+
+                        //buraya return true diyebiliriz
+
+                        var singleValues12 = $("#userbtnid").val();
+                        var singleValues21 = $("#bankid").val();
+                        var singleValues31 = $("#bankid1").val();
+                        var singleValues41 = $("#bankid2").val();
+                        $('#kart').click(function () {
+
+                            if ($(this).is(':checked')) {
+                                $("#alsbtn").attr("href", "odeme/kart?id=" + singleValues12 + " ");
+                            }
+                        });
+
+                        $('#havale').click(function () {
+                            if ($(this).is(':checked')) {
+                                $("#alsbtn").attr("href", "odeme/havale?id=" + singleValues12 + "");
+                            }
+                        });
+
+                        $('#kapida').click(function () {
+                            if ($(this).is(':checked')) {
+                                $("#alsbtn").attr("href", "odeme/kapida?id=" + singleValues12 + "");
+                            }
+                        });
+
+                        $('#bankid').click(function () {
+                            if ($(this).is(':checked')) {
+                                $("#bankidbtn").attr("href", "havaleodeme/" + singleValues12 + "/" + singleValues21 + "");
+                            }
+                        });
+
+                        $('#bankid1').click(function () {
+                            if ($(this).is(':checked')) {
+                                $("#bankidbtn").attr("href", "havaleodeme/" + singleValues12 + "/" + singleValues31 + "");
+                            }
+                        });
+
+                        $('#bankid2').click(function () {
+                            if ($(this).is(':checked')) {
+                                $("#bankidbtn").attr("href", "havaleodeme/" + singleValues12 + "/" + singleValues41 + "");
+                            }
+                        });
+                    }
+
+
+
+
+                });
+            }
+        </script>
+        <script type="text/javascript">
+
+            function formkontrol() {
+
+                sifre = document.getElementById('signup-password').value;
+                tsifre = document.getElementById('signup-confirm').value;
+
+                var hata = new Array();
+                var sembol = '.*|,:<>[]{}`;()&$#%!+-"/';
+
+                var sembolvar = false;
+                for (var i = 0; i < sifre.length; i++) {
+                    if (sembol.indexOf(sifre.charAt(i)) != -1) {
+                        sembolvar = true;
+                    }
+                }
+
+                if (sifre == '') {
+
+                    Command: toastr["warning"]("Şifre alanını boş geçmeyiniz", "Hata !")
+
+                    toastr.options = {
+                        "closeButton": true,
+                        "debug": false,
+                        "newestOnTop": true,
+                        "progressBar": true,
+                        "positionClass": "toast-top-right",
+                        "preventDuplicates": false,
+                        "onclick": null,
+                        "showEasing": "swing",
+                        "hideEasing": "linear",
+                        "showMethod": "fadeIn",
+                        "hideMethod": "fadeOut"
+                    }
+                    event.preventDefault();
+                }
+
+                else {
+                    if (sifre != tsifre) {
+
+                        Command: toastr["warning"]("Şifreler aynı olmalıdır", "Hata !")
+
+                        toastr.options = {
+                            "closeButton": true,
+                            "debug": false,
+                            "newestOnTop": true,
+                            "progressBar": true,
+                            "positionClass": "toast-top-right",
+                            "preventDuplicates": false,
+                            "onclick": null,
+                            "showEasing": "swing",
+                            "hideEasing": "linear",
+                            "showMethod": "fadeIn",
+                            "hideMethod": "fadeOut"
+                        }
+                        event.preventDefault();
+                    }
+
+                    else if (sifre.length < 6) {
+
+                        Command: toastr["warning"]("Şifre 6 karakter veya daha büyük olmalıdır.", "Hata !")
+
+                        toastr.options = {
+                            "closeButton": true,
+                            "debug": false,
+                            "newestOnTop": true,
+                            "progressBar": true,
+                            "positionClass": "toast-top-right",
+                            "preventDuplicates": false,
+                            "onclick": null,
+                            "showEasing": "swing",
+                            "hideEasing": "linear",
+                            "showMethod": "fadeIn",
+                            "hideMethod": "fadeOut"
+                        }
+                        event.preventDefault();
+                    }
+                    // else if (sifre.search(/[a-z]/) < 0) {
+                    // hata.push("Şifre en az bir Küçük harf içermelidir.");
+                    //  event.preventDefault();
+                    // }
+
+                    // else if (sifre.search(/[A-Z]/) < 0) {
+                    //   hata.push("Şifre en az bir Büyük harf içermelidir.");
+                    //  event.preventDefault();
+                    // }
+
+                    // else if (sifre.search(/[0-9]/) < 0) {
+                    //  hata.push("Şifre en az bir rakam içermelidir.");
+                    //  event.preventDefault();
+                    //  }
+
+                    // else if (sembolvar == false) {
+                    //    hata.push("Şifre en az bir sembol içermelidir.");
+                    //  event.preventDefault();
+                    // }
+
+
+                }
+
+                if (hata.length > 0) {
+                    alert(hata.join("\n"));
+                    return false;
+                }
+                else return true; //buraya return true diyebiliriz
+
+            }
+        </script>
+        <script>
+        window.onload = function () {
+            whatsapp_se_btn_phone ="@{string wp = "9" + @itheme.Mobile?.Replace(" ", "");}@wp"; //Telefon numaramız.
+            whatsapp_se_btn_msg = 'Sizinle iletişime geçmek istiyorum.'; //Yazılmasını istediğimiz hazır mesaj.
+            $(document.body).append('<div class="whatsapp-se-btn"></div>'), whatsapp_se_btn_base64 = "/Content/wp.png", $(".whatsapp-se-btn").attr("style", "position:fixed;bottom:15px;right:45px;overflow:hidden;color:#ffffff;text-align:center;z-index:9999999;cursor:pointer;"), $(".whatsapp-se-btn").html('<img style="width: 150px;" src="' + whatsapp_se_btn_base64 + '" alt="Whatsapp ile İletişime Geç" />'), $(".whatsapp-se-btn").attr("onclick", 'window.open("https://wa.me/' + whatsapp_se_btn_phone + "?text=" + whatsapp_se_btn_msg + '")');
+        }
+        </script>
+        <script type="text/javascript">
+        function slugify(string) {
+            const a = 'àáâäæãåāăąçćčđďèéêëēėęěğǵḧîïíīįìłḿñńǹňôöòóœøōõőṕŕřßśšşșťțûüùúūǘůűųẃẍÿýžźż·/_,:;'
+            const b = 'aaaaaaaaaacccddeeeeeeeegghiiiiiilmnnnnoooooooooprrsssssttuuuuuuuuuwxyyzzz------'
+            const p = new RegExp(a.split('').join('|'), 'g')
+
+            return string;
+
+        }
+        $("#search").keyup(function () {
+            var value = $(this).val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("arama", "Home")',
+                data: { arama: deger, brand: $('#brand option:selected').val() },
+                dataType: "JSON",
+                success: function (result) {
+                    var aramasonuc = $("#aramasonuc");
+                    aramasonuc.empty();  $.each(result, function (i, item222) {
+
+                        aramasonuc.append($("<a class='suggestions__item suggestions__product' href='/urun/" + slugify(item222.StokAciklamaB2C) + "/" + item222.ID + "'><div class='suggestions__product-image'><img src='" + (item222.ImageUrl || '/Content/assets-frontend/images/image-not-available.png') + "' alt='' style='width:80px;height:80px'></div><div class='suggestions__product-info'><div class='suggestions__product-name'>" + (item222.StokAciklamaB2C || '') + "</div><div class='suggestions__product-badges'><span class='suggestions__badge suggestions__badge-code'>" + (item222.stokKodu || '') + "</span><span class='suggestions__badge suggestions__badge-brand'>" + (item222.marka || '') + "</span></div></div><div class='suggestions__product-price'>" + parseFloat(item222.B2Csatisfiyati.toString().replace(",", ".")).toFixed(2) + " ₺</div></a>"));
+                    });
+                }
+
+            })
+        });
+
+        $("#search").keyup(function () {
+            var value = $(this).val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("kategoriara", "Home")',
+                data: { arama: deger },
+                dataType: "JSON",
+                success: function (result) {
+                    var aramasonuc = $("#kategoribas");
+                    aramasonuc.empty();  $.each(result, function (i, item2223) {
+
+                        aramasonuc.append($("<a class='suggestions__item suggestions__category' href='/kategori/" + slugify(item2223.Pr_name) + "/" + item2223.Pr_id + "'>" + item2223.Pr_name + "</a>"));
+                    });
+                }
+
+            })
+        });
+        </script>
+        <script type="text/javascript">
+         $("#adres").keyup(function () {
+             var value = $(this).val();
+             var id = $("#userid").val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("AdresAjaxPost", "Home")',
+                data: { UserAddress: deger, id: id },
+                dataType: "JSON"
+
+            })
+         });
+
+        $("#uzunadres").keyup(function () {
+            var value = $(this).val();
+            var id = $("#userid").val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("AdresAjaxPost", "Home")',
+                data: { UserAddressAciklama: deger, id:id },
+                dataType: "JSON"
+
+            })
+        });
+
+        $("#useremail").keyup(function () {
+            var value = $(this).val();
+            var id = $("#userid").val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("AdresAjaxPost", "Home")',
+                data: { UserEmail: deger,id:id },
+                dataType: "JSON"
+
+            })
+        });
+
+        $("#telefon").keyup(function () {
+            var value = $(this).val();
+            var id = $("#userid").val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("AdresAjaxPost", "Home")',
+                data: { UserPhone: deger,id:id },
+                dataType: "JSON"
+
+            })
+         });
+        $("#checkout-first-name").keyup(function () {
+            var value = $(this).val();
+            var id = $("#userid").val();
+            var deger =value;
+            $.ajax({
+                type: "POST",
+                url: '@Url.Action("AdresAjaxPost", "Home")',
+                data: { UserName: deger,id:id },
+                dataType: "JSON"
+
+            })
+         });
+
+        </script>
+        <script src="https://cdn.onesignal.com/sdks/OneSignalSDK.js" async=""></script>
+        <script>
+            window.OneSignal = window.OneSignal || [];
+            OneSignal.push(function () {
+                OneSignal.init({
+                    appId: "79cab296-596e-4482-b48b-28997261debe",
+                });
+            });
+        </script>
+        <!-- Facebook Pixel Code -->
+        <script>
+            @Html.Raw(ViewBag.FacebooxPixelScript);
+        </script>
+        <noscript>
+            @Html.Raw(ViewBag.FacebooxPixelNonScript);
+        </noscript>
+        <!-- End Facebook Pixel Code -->
+        <script src="/js/flag-emoji.js"></script>
+    </body>
+
+    /**/
+</html>
+}

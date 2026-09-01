@@ -1,0 +1,53 @@
+@using Microsoft.AspNetCore.Components.Web
+@using GioWeb.Services
+@inject SiteSettingsService Settings
+
+@code {
+    private string _siteTitle = "GioWeb";
+    private string _siteDescription = "";
+    private string _siteName = "GioWeb";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Sunucu-tarafı render — Google crawler'ı doğru değerleri görsün.
+        // Varsayılan dil: Türkçe (tr). Görseli olan kullanıcı kendi diline gore page_title_{lang} ayarlayabilir.
+        var lang = "tr";
+        _siteName = (await Settings.GetSettingAsync($"company_name_{lang}")) ?? "GioWeb";
+        var pageTitle = (await Settings.GetSettingAsync($"page_title_{lang}")) ?? "";
+        _siteTitle = string.IsNullOrWhiteSpace(pageTitle) ? _siteName : pageTitle;
+        _siteDescription = (await Settings.GetSettingAsync($"site_description_{lang}")) ?? "";
+    }
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@_siteTitle</title>
+    @if (!string.IsNullOrWhiteSpace(_siteDescription))
+    {
+        <meta name="description" content="@_siteDescription" />
+        <meta property="og:description" content="@_siteDescription" />
+    }
+    <meta property="og:title" content="@_siteTitle" />
+    <meta property="og:site_name" content="@_siteName" />
+    <meta property="og:type" content="website" />
+    <base href="/" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+    <link rel="stylesheet" href="_content/Radzen.Blazor/css/material-base.css" />
+    <link rel="stylesheet" href="css/app.css?v=20260627-mat-icons" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="RenderMode.InteractiveServer" />
+</head>
+<body>
+    <Routes @rendermode="RenderMode.InteractiveServer" />
+    <script src="_framework/blazor.web.js"></script>
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="js/site.js?v=20260614-png"></script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Sevices
+@using Microsoft.JSInterop
+@inject IPuanService PuanService
+@inject IJSRuntime JS
+
+<style>
+    .pn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .pn-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .pn-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .pn-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .pn-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .pn-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .pn-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .pn-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .pn-stat-ico.users { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .pn-stat-ico.puan { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .pn-stat-ico.talep { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .pn-stat-ico.katalog { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .pn-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .pn-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .pn-user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 10px; }
+    .pn-user-card { background: #fff; border-radius: 14px; padding: 14px 16px; border: 1px solid #f0f0f0; display: flex; align-items: center; gap: 12px; transition: all .2s; position: relative; }
+    .pn-user-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 14px 0 0 14px; background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .pn-user-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.06); }
+    .pn-user-avatar { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+    .pn-user-info { flex: 1; min-width: 0; }
+    .pn-user-name { font-weight: 700; color: #1a1d24; font-size: .9rem; margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pn-user-email { font-size: .76rem; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pn-user-bakiye { font-size: 1.2rem; font-weight: 800; color: #ff9800; line-height: 1; text-align: right; }
+    .pn-user-bakiye small { font-size: .68rem; color: #94a3b8; font-weight: 600; display: block; margin-top: 2px; }
+
+    .rew-tabs { display:flex; gap:6px; background:#fff; padding:6px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.04); margin-bottom:18px; }
+    .rew-tabs button { background:none; border:none; padding:10px 16px; cursor:pointer; font-size:.88rem; color:#475569; border-radius:8px; font-weight:600; transition:all .15s; }
+    .rew-tabs button:hover { background:#f1f5f9; }
+    .rew-tabs button.active { background: linear-gradient(135deg, #ff9800, #f57c00); color:#fff; box-shadow:0 3px 10px rgba(255,152,0,.3); }
+    .rew-panel { background:#fff; border:1px solid #ececec; border-radius:12px; padding:18px; }
+    .rew-table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    .rew-table th { background:#fafafa; text-align:left; padding:10px; border-bottom:2px solid #eee; font-weight:600; }
+    .rew-table td { padding:10px; border-bottom:1px solid #f4f4f4; }
+    .rew-table tr:hover { background:#fafafa; }
+    .rew-badge { display:inline-block; padding:3px 8px; border-radius:12px; font-size:.75rem; font-weight:600; }
+    .rew-badge.beklemede { background:#fff3e0; color:#e65100; }
+    .rew-badge.onaylandi { background:#e8f5e9; color:#2e7d32; }
+    .rew-badge.gonderildi { background:#e3f2fd; color:#1565c0; }
+    .rew-badge.iptal { background:#ffebee; color:#c62828; }
+    .rew-form { display:flex; flex-direction:column; gap:14px; max-width:520px; }
+    .rew-form input, .rew-form select, .rew-form textarea { padding:9px 12px; border:1px solid #ddd; border-radius:6px; font-size:.9rem; }
+    .rew-form label { font-weight:600; font-size:.86rem; color:#444; }
+    .rew-btn { background:#ff9800; color:#fff; border:none; padding:9px 18px; border-radius:6px; cursor:pointer; font-weight:600; font-size:.88rem; }
+    .rew-btn:hover { background:#f57c00; }
+    .rew-btn.secondary { background:#fff; color:#1a1a1a; border:1px solid #ddd; }
+    .rew-btn.danger { background:#d32f2f; }
+    .rew-search { padding:8px 12px; border:1px solid #ddd; border-radius:6px; min-width:280px; }
+    .rew-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+    .rew-katalog-form { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:16px; background:#f9f9f9; border-radius:8px; margin-bottom:18px; }
+    .rew-katalog-form > div { display:flex; flex-direction:column; gap:6px; }
+    .rew-katalog-form input { padding:8px 10px; border:1px solid #ddd; border-radius:5px; }
+    .rew-img-cell { width:50px; height:50px; object-fit:cover; border-radius:6px; background:#eee; }
+    .rew-status-filter { display:flex; gap:6px; }
+    .rew-status-filter button { padding:6px 12px; border:1px solid #ddd; background:#fff; border-radius:16px; cursor:pointer; font-size:.82rem; }
+    .rew-status-filter button.active { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+</style>
+
+<div class="pn-stats">
+    <div class="pn-stat">
+        <div class="pn-stat-ico users"><span class="material-icons">people</span></div>
+        <div><div class="pn-stat-lbl">Toplam Üye</div><div class="pn-stat-val">@bakiyeler.Count</div></div>
+    </div>
+    <div class="pn-stat">
+        <div class="pn-stat-ico puan"><span class="material-icons">stars</span></div>
+        <div><div class="pn-stat-lbl">Toplam Puan</div><div class="pn-stat-val">@bakiyeler.Sum(b => b.PuanBakiyesi).ToString("N0")</div></div>
+    </div>
+    <div class="pn-stat">
+        <div class="pn-stat-ico talep"><span class="material-icons">pending_actions</span></div>
+        <div><div class="pn-stat-lbl">Bekleyen Talep</div><div class="pn-stat-val">@talepler.Count(t => t.Durum == "beklemede")</div></div>
+    </div>
+    <div class="pn-stat">
+        <div class="pn-stat-ico katalog"><span class="material-icons">card_giftcard</span></div>
+        <div><div class="pn-stat-lbl">Aktif Katalog</div><div class="pn-stat-val">@katalog.Count(k => k.Aktif == 1)</div></div>
+    </div>
+</div>
+
+<div class="rew-tabs">
+    <button class="@(activeTab == "bakiyeler" ? "active" : "")" @onclick='() => SetTab("bakiyeler")'>👥 Üye Bakiyeleri</button>
+    <button class="@(activeTab == "manuel" ? "active" : "")" @onclick='() => SetTab("manuel")'>➕ Manuel İşlem</button>
+    <button class="@(activeTab == "talepler" ? "active" : "")" @onclick='() => SetTab("talepler")'>📦 Talepler</button>
+    <button class="@(activeTab == "katalog" ? "active" : "")" @onclick='() => SetTab("katalog")'>🎁 Katalog</button>
+</div>
+
+<div class="rew-panel">
+    @if (activeTab == "bakiyeler")
+    {
+        <div class="rew-toolbar">
+            <input class="rew-search" placeholder="🔍 Ad / e-posta ara..." @bind="bakiyeQ" @bind:event="oninput" />
+            <button class="rew-btn secondary" @onclick="LoadBakiyeler">🔄 Yenile</button>
+        </div>
+        var filteredUsers = bakiyeler.Where(b => string.IsNullOrEmpty(bakiyeQ) || (b.UserName ?? "").Contains(bakiyeQ, StringComparison.OrdinalIgnoreCase) || (b.UserEmail ?? "").Contains(bakiyeQ, StringComparison.OrdinalIgnoreCase)).ToList();
+        @if (filteredUsers.Any())
+        {
+            <div class="pn-user-grid">
+                @foreach (var u in filteredUsers)
+                {
+                    var initial = string.IsNullOrEmpty(u.UserName) ? "?" : u.UserName.Substring(0, 1).ToUpper();
+                    <RadzenCard class="pn-user-card" Style="padding:14px 16px;">
+                        <div class="pn-user-avatar">@initial</div>
+                        <div class="pn-user-info">
+                            <div class="pn-user-name" title="@u.UserName">@(string.IsNullOrEmpty(u.UserName) ? $"#{u.ID}" : u.UserName)</div>
+                            <div class="pn-user-email" title="@u.UserEmail">@u.UserEmail</div>
+                        </div>
+                        <div class="pn-user-bakiye">
+                            @u.PuanBakiyesi.ToString("N2")
+                            <small>PUAN</small>
+                        </div>
+                    </RadzenCard>
+                }
+            </div>
+        }
+        else
+        {
+            <p style="text-align:center;color:#999;padding:24px;">Henüz puan bakiyesi olan kullanıcı yok.</p>
+        }
+    }
+    else if (activeTab == "manuel")
+    {
+        <h3 style="margin-top:0;">Manuel Puan İşlemi</h3>
+        <p style="color:#666;font-size:.88rem;">Üye seçin, miktarı ve tipi belirleyin. Pozitif değer puan ekler, negatif düşer.</p>
+        <div class="rew-form">
+            <div>
+                <label>Üye Seç</label>
+                <select @bind="selectedUserId">
+                    <option value="0">— Seçin —</option>
+                    @foreach (var u in users)
+                    {
+                        <option value="@u.ID">@u.UserName (@u.UserEmail) — Bakiye: @u.PuanBakiyesi.ToString("N2")</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label>İşlem Tipi</label>
+                <select @bind="manuelTip">
+                    <option value="bonus">Bonus (ekle)</option>
+                    <option value="duzeltme">Düzeltme</option>
+                    <option value="iade">İade</option>
+                </select>
+            </div>
+            <div>
+                <label>Puan Miktarı (negatif = düş)</label>
+                <input type="number" step="0.01" @bind="manuelPuan" />
+            </div>
+            <div>
+                <label>Açıklama</label>
+                <textarea rows="2" @bind="manuelAciklama" placeholder="Örn: Hoşgeldin bonusu"></textarea>
+            </div>
+            <button class="rew-btn" @onclick="ManuelKaydet">💾 Kaydet</button>
+            @if (!string.IsNullOrEmpty(manuelMsg))
+            {
+                <div style="padding:10px;border-radius:6px;background:@(manuelOk ? "#e8f5e9" : "#ffebee");color:@(manuelOk ? "#2e7d32" : "#c62828");">@manuelMsg</div>
+            }
+        </div>
+    }
+    else if (activeTab == "talepler")
+    {
+        <div class="rew-toolbar">
+            <div class="rew-status-filter">
+                <button class="@(talepFiltre == "" ? "active" : "")" @onclick='() => FilterTalep("")'>Tümü</button>
+                <button class="@(talepFiltre == "beklemede" ? "active" : "")" @onclick='() => FilterTalep("beklemede")'>Beklemede</button>
+                <button class="@(talepFiltre == "onaylandi" ? "active" : "")" @onclick='() => FilterTalep("onaylandi")'>Onaylandı</button>
+                <button class="@(talepFiltre == "gonderildi" ? "active" : "")" @onclick='() => FilterTalep("gonderildi")'>Gönderildi</button>
+                <button class="@(talepFiltre == "iptal" ? "active" : "")" @onclick='() => FilterTalep("iptal")'>İptal</button>
+            </div>
+            <button class="rew-btn secondary" @onclick="LoadTalepler">🔄 Yenile</button>
+        </div>
+        <table class="rew-table">
+            <thead><tr><th>#</th><th>Üye</th><th>Ürün</th><th style="text-align:right;">Puan</th><th>Durum</th><th>Tarih</th><th>İşlem</th></tr></thead>
+            <tbody>
+                @foreach (var t in talepler)
+                {
+                    var userName = users.FirstOrDefault(u => u.ID == t.UserId)?.UserName ?? $"#{t.UserId}";
+                    <tr>
+                        <td>@t.Id</td>
+                        <td>@userName</td>
+                        <td>@t.UrunAd</td>
+                        <td style="text-align:right;font-weight:600;">@t.PuanFiyati.ToString("N2")</td>
+                        <td><span class="rew-badge @t.Durum">@t.Durum</span></td>
+                        <td>@t.Tarih.ToString("dd.MM HH:mm")</td>
+                        <td>
+                            @if (t.Durum == "beklemede")
+                            {
+                                <button class="rew-btn" style="padding:5px 10px;font-size:.78rem;" @onclick="@(() => UpdateTalep(t.Id, "onaylandi"))">Onayla</button>
+                                <button class="rew-btn danger" style="padding:5px 10px;font-size:.78rem;" @onclick="@(() => UpdateTalep(t.Id, "iptal"))">İptal</button>
+                            }
+                            else if (t.Durum == "onaylandi")
+                            {
+                                <button class="rew-btn" style="padding:5px 10px;font-size:.78rem;" @onclick="@(() => UpdateTalep(t.Id, "gonderildi"))">Gönderildi</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (!talepler.Any()) { <p style="text-align:center;color:#999;padding:24px;">Bu filtrede talep yok.</p> }
+    }
+    else if (activeTab == "katalog")
+    {
+        <h3 style="margin-top:0;">@(katalogEdit.Id > 0 ? "Düzenle" : "Yeni Ürün")</h3>
+        <div class="rew-katalog-form">
+            <div><label>Ad</label><input @bind="katalogEdit.Ad" /></div>
+            <div><label>Puan Fiyatı</label><input type="number" step="0.01" @bind="katalogEdit.PuanFiyati" /></div>
+            <div><label>Resim URL</label><input @bind="katalogEdit.ResimUrl" placeholder="/Content/.." /></div>
+            <div><label>Stok (boş = sınırsız)</label><input type="number" @bind="katalogEdit.Stok" /></div>
+            <div style="grid-column:span 2;"><label>Açıklama</label><input @bind="katalogEdit.Aciklama" /></div>
+            <div><label>Sıra</label><input type="number" @bind="katalogEdit.Sira" /></div>
+            <div><label>Durum</label>
+                <select @bind="katalogEdit.Aktif"><option value="1">Aktif</option><option value="0">Pasif</option></select>
+            </div>
+            <div style="grid-column:span 2;display:flex;gap:8px;">
+                <button class="rew-btn" @onclick="KatalogKaydet">💾 Kaydet</button>
+                @if (katalogEdit.Id > 0) { <button class="rew-btn secondary" @onclick="KatalogYeni">+ Yeni</button> }
+            </div>
+        </div>
+        <table class="rew-table">
+            <thead><tr><th>#</th><th>Resim</th><th>Ad</th><th style="text-align:right;">Puan</th><th>Stok</th><th>Durum</th><th>Sıra</th><th>İşlem</th></tr></thead>
+            <tbody>
+                @foreach (var k in katalog)
+                {
+                    <tr>
+                        <td>@k.Id</td>
+                        <td>@if (!string.IsNullOrEmpty(k.ResimUrl)) { <img src="@k.ResimUrl" class="rew-img-cell" /> }</td>
+                        <td><strong>@k.Ad</strong><br/><small style="color:#999;">@k.Aciklama</small></td>
+                        <td style="text-align:right;font-weight:600;color:#ff9800;">@k.PuanFiyati.ToString("N2")</td>
+                        <td>@(k.Stok?.ToString() ?? "∞")</td>
+                        <td>@(k.Aktif == 1 ? "Aktif" : "Pasif")</td>
+                        <td>@k.Sira</td>
+                        <td>
+                            <button class="rew-btn secondary" style="padding:5px 10px;font-size:.78rem;" @onclick="@(() => katalogEdit = Clone(k))">✏️</button>
+                            <button class="rew-btn danger" style="padding:5px 10px;font-size:.78rem;" @onclick="@(() => KatalogSil(k.Id))">🗑️</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private string activeTab = "bakiyeler";
+    private List<User> bakiyeler = new();
+    private List<User> users = new();
+    private string bakiyeQ = "";
+
+    private int selectedUserId;
+    private string manuelTip = "bonus";
+    private decimal manuelPuan;
+    private string manuelAciklama = "";
+    private string manuelMsg = "";
+    private bool manuelOk;
+
+    private List<PuanKatalogTalep> talepler = new();
+    private string talepFiltre = "";
+
+    private List<PuanKatalog> katalog = new();
+    private PuanKatalog katalogEdit = new() { Aktif = 1 };
+
+    protected override void OnInitialized()
+    {
+        LoadBakiyeler();
+        LoadKatalog();
+        LoadTalepler();
+    }
+
+    private void SetTab(string t)
+    {
+        activeTab = t;
+        if (t == "manuel" && !users.Any()) LoadBakiyeler();
+        if (t == "talepler") LoadTalepler();
+        if (t == "katalog") LoadKatalog();
+    }
+
+    private void LoadBakiyeler()
+    {
+        using var db = new NatraDbContext();
+        bakiyeler = db.User.OrderByDescending(u => u.PuanBakiyesi).Take(300).ToList();
+        users = bakiyeler;
+    }
+
+    private void LoadTalepler()
+    {
+        talepler = PuanService.GetTalepler(string.IsNullOrEmpty(talepFiltre) ? null : talepFiltre);
+    }
+
+    private void FilterTalep(string d) { talepFiltre = d; LoadTalepler(); }
+
+    private void LoadKatalog()
+    {
+        katalog = PuanService.GetKatalog(false);
+    }
+
+    private async Task ManuelKaydet()
+    {
+        manuelMsg = "";
+        if (selectedUserId <= 0) { manuelMsg = "Üye seçin"; manuelOk = false; return; }
+        if (manuelPuan == 0) { manuelMsg = "Puan 0 olamaz"; manuelOk = false; return; }
+        var r = await PuanService.HareketEkle(selectedUserId, manuelTip, manuelPuan, manuelAciklama, null, "admin");
+        manuelOk = r.ok;
+        manuelMsg = r.msg;
+        if (r.ok)
+        {
+            manuelPuan = 0;
+            manuelAciklama = "";
+            LoadBakiyeler();
+        }
+    }
+
+    private async Task UpdateTalep(int id, string durum)
+    {
+        await PuanService.TalepDurumGuncelle(id, durum, "admin");
+        LoadTalepler();
+        LoadBakiyeler();
+    }
+
+    private async Task KatalogKaydet()
+    {
+        using var db = new NatraDbContext();
+        PuanKatalog k;
+        if (katalogEdit.Id > 0)
+        {
+            k = db.PuanKatalog.FirstOrDefault(x => x.Id == katalogEdit.Id);
+            if (k == null) return;
+        }
+        else
+        {
+            k = new PuanKatalog { CreatedDate = DateTime.Now };
+            db.PuanKatalog.Add(k);
+        }
+        k.Ad = katalogEdit.Ad;
+        k.Aciklama = katalogEdit.Aciklama;
+        k.PuanFiyati = katalogEdit.PuanFiyati;
+        k.ResimUrl = katalogEdit.ResimUrl;
+        k.Stok = katalogEdit.Stok;
+        k.Aktif = katalogEdit.Aktif;
+        k.Sira = katalogEdit.Sira;
+        await db.SaveChangesAsync();
+        KatalogYeni();
+        LoadKatalog();
+    }
+
+    private void KatalogYeni() => katalogEdit = new PuanKatalog { Aktif = 1 };
+
+    private async Task KatalogSil(int id)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Bu kataloğu silmek istediğinize emin misiniz?")) return;
+        using var db = new NatraDbContext();
+        var k = db.PuanKatalog.FirstOrDefault(x => x.Id == id);
+        if (k == null) return;
+        db.PuanKatalog.Remove(k);
+        await db.SaveChangesAsync();
+        LoadKatalog();
+    }
+
+    private PuanKatalog Clone(PuanKatalog k) => new PuanKatalog
+    {
+        Id = k.Id, Ad = k.Ad, Aciklama = k.Aciklama, PuanFiyati = k.PuanFiyati,
+        ResimUrl = k.ResimUrl, Stok = k.Stok, Aktif = k.Aktif, Sira = k.Sira
+    };
+}

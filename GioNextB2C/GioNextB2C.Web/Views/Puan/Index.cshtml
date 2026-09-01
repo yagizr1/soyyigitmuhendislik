@@ -1,0 +1,184 @@
+@using GioNextB2C.Db.Entities.Concrete
+@{
+    Layout = "~/Views/_view-frues.cshtml";
+    ViewBag.Title = "Puanlarım";
+    var bakiye = (decimal)(ViewBag.Bakiye ?? 0m);
+    var hareketler = (List<PuanHareket>)(ViewBag.Hareketler ?? new List<PuanHareket>());
+    var katalog = (List<PuanKatalog>)(ViewBag.Katalog ?? new List<PuanKatalog>());
+    var toplamKazanim = (decimal)(ViewBag.ToplamKazanim ?? 0m);
+    var toplamHarcama = (decimal)(ViewBag.ToplamHarcama ?? 0m);
+    var puanAktif = (bool)(ViewBag.PuanAktif ?? false);
+    var puanTlDegeri = (decimal)(ViewBag.PuanTlDegeri ?? 1m);
+    var puanMin = (int)(ViewBag.PuanMinKullanim ?? 0);
+}
+
+<style>
+    .puan-page { padding: 24px 0; }
+    .puan-page .pub-container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+    .puan-hero { background: linear-gradient(135deg,#1a1a1a,#3a2a14); color:#fff; border-radius:14px; padding:32px; margin-bottom:24px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:24px; }
+    .puan-hero h1 { margin:0 0 6px; font-size:1.6rem; }
+    .puan-hero .puan-tag { color:#ffb74d; font-size:.86rem; letter-spacing:1.5px; text-transform:uppercase; margin:0; }
+    .puan-balance { font-size:3rem; font-weight:800; line-height:1; margin:14px 0 6px; color:#ffd180; }
+    .puan-balance small { font-size:1rem; color:#fff; opacity:.7; font-weight:400; }
+    .puan-tl-equiv { font-size:.9rem; opacity:.75; }
+    .puan-stats { display:flex; gap:18px; }
+    .puan-stat { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:14px 18px; text-align:center; min-width:120px; }
+    .puan-stat .puan-stat-val { font-size:1.3rem; font-weight:700; color:#fff; }
+    .puan-stat .puan-stat-lbl { font-size:.74rem; opacity:.7; margin-top:2px; }
+    .puan-stat.kazanim .puan-stat-val { color:#a5d6a7; }
+    .puan-stat.harcama .puan-stat-val { color:#ef9a9a; }
+    .puan-section { background: var(--surface); border:1px solid #ececec; border-radius:12px; padding:24px; margin-bottom:24px; }
+    .puan-section h2 { margin:0 0 18px; font-size:1.2rem; display:flex; align-items:center; gap:8px; }
+    .puan-katalog-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:18px; }
+    .puan-katalog-card { border:1px solid #f0f0f0; border-radius:12px; overflow:hidden; transition:transform .2s; background: var(--surface); }
+    .puan-katalog-card:hover { transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+    .puan-katalog-img { aspect-ratio:1/1; background:linear-gradient(135deg,#fff8e1,#fff3e0); display:flex;align-items:center;justify-content:center; overflow:hidden; }
+    .puan-katalog-img img { width:100%; height:100%; object-fit:cover; }
+    .puan-katalog-img .puan-emoji { font-size:3rem; }
+    .puan-katalog-body { padding:14px; }
+    .puan-katalog-name { font-weight:600; font-size:.94rem; margin:0 0 4px; }
+    .puan-katalog-desc { color:#999; font-size:.78rem; margin:0 0 10px; line-height:1.4; min-height:32px; }
+    .puan-katalog-price { font-size:1.1rem; font-weight:800; color:#e65100; margin-bottom:10px; }
+    .puan-katalog-btn { width:100%; background:#1a1a1a; color:#fff; border:none; padding:10px; border-radius:8px; font-weight:600; cursor:pointer; transition:background .2s; }
+    .puan-katalog-btn:hover { background:#ff9800; }
+    .puan-katalog-btn:disabled { background:#ddd; color:#888; cursor:not-allowed; }
+    .puan-hareket-tbl { width:100%; border-collapse:collapse; font-size:.88rem; }
+    .puan-hareket-tbl th { background: var(--surface-2); padding:12px; text-align:left; border-bottom:2px solid #eee; font-size:.78rem; text-transform:uppercase; letter-spacing:.5px; color:#666; }
+    .puan-hareket-tbl td { padding:12px; border-bottom:1px solid #f4f4f4; }
+    .puan-hareket-tbl tr:hover { background: var(--surface-2); }
+    .puan-amount-pos { color: var(--success); font-weight:700; }
+    .puan-amount-neg { color:#c62828; font-weight:700; }
+    .puan-tip-badge { display:inline-block; padding:3px 8px; border-radius:12px; font-size:.72rem; font-weight:600; }
+    .puan-tip-kazanim { background:#e8f5e9; color: var(--success); }
+    .puan-tip-harcama-sepet, .puan-tip-harcama-katalog { background:#fff3e0; color:#e65100; }
+    .puan-tip-bonus { background:#e3f2fd; color:#1565c0; }
+    .puan-tip-duzeltme, .puan-tip-iade { background:#f3e5f5; color:#7b1fa2; }
+    .puan-empty { text-align:center; padding:40px; color:#999; }
+    .puan-empty .puan-empty-icon { font-size:3rem; opacity:.3; margin-bottom:10px; }
+    @@media (max-width:680px) {
+        .puan-hero { grid-template-columns:1fr; text-align:center; }
+        .puan-stats { justify-content:center; }
+    }
+</style>
+
+<section class="puan-page">
+    <div class="pub-container">
+        @if (!puanAktif)
+        {
+            <div class="puan-section">
+                <div class="puan-empty">
+                    <div class="puan-empty-icon">🎁</div>
+                    <h2>Puan sistemi şu anda aktif değil</h2>
+                    <p>Yöneticilerimiz tarafından aktifleştirildiğinde burada bakiyenizi ve ödüllerinizi göreceksiniz.</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="puan-hero">
+                <div>
+                    <p class="puan-tag">🎁 Sadakat Programı</p>
+                    <h1>Puan Bakiyem</h1>
+                    <div class="puan-balance">@bakiye.ToString("N2") <small>puan</small></div>
+                    <div class="puan-tl-equiv">≈ @((bakiye * puanTlDegeri).ToString("N2")) ₺ değerinde</div>
+                    @if (puanMin > 0)
+                    {
+                        <small style="opacity:.7;">Minimum kullanım: @puanMin puan</small>
+                    }
+                </div>
+                <div class="puan-stats">
+                    <div class="puan-stat kazanim">
+                        <div class="puan-stat-val">+@toplamKazanim.ToString("N0")</div>
+                        <div class="puan-stat-lbl">TOPLAM KAZANIM</div>
+                    </div>
+                    <div class="puan-stat harcama">
+                        <div class="puan-stat-val">-@toplamHarcama.ToString("N0")</div>
+                        <div class="puan-stat-lbl">TOPLAM HARCAMA</div>
+                    </div>
+                </div>
+            </div>
+
+            @if (katalog.Any())
+            {
+                <div class="puan-section">
+                    <h2>🎁 Puan Dükkanı</h2>
+                    <div class="puan-katalog-grid">
+                        @foreach (var k in katalog)
+                        {
+                            var yetersiz = bakiye < k.PuanFiyati;
+                            var stokYok = k.Stok.HasValue && k.Stok.Value <= 0;
+                            <div class="puan-katalog-card">
+                                <div class="puan-katalog-img">
+                                    @if (!string.IsNullOrEmpty(k.ResimUrl))
+                                    {
+                                        <img src="@k.ResimUrl" alt="@k.Ad" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <span class="puan-emoji">🎁</span>
+                                    }
+                                </div>
+                                <div class="puan-katalog-body">
+                                    <h3 class="puan-katalog-name">@k.Ad</h3>
+                                    <p class="puan-katalog-desc">@k.Aciklama</p>
+                                    <div class="puan-katalog-price">@k.PuanFiyati.ToString("N2") puan</div>
+                                    <button class="puan-katalog-btn" onclick="puanKatalogTalep(@k.Id, this)" @(yetersiz || stokYok ? "disabled" : "")>
+                                        @if (stokYok) { <text>Stokta Yok</text> }
+                                        else if (yetersiz) { <text>Yetersiz Bakiye</text> }
+                                        else { <text>Puanla Al</text> }
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="puan-section">
+                <h2>📋 Hareket Geçmişi</h2>
+                @if (hareketler.Any())
+                {
+                    <table class="puan-hareket-tbl">
+                        <thead>
+                            <tr><th>Tarih</th><th>Tip</th><th>Açıklama</th><th style="text-align:right;">Puan</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in hareketler)
+                            {
+                                <tr>
+                                    <td>@h.CreatedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td><span class="puan-tip-badge puan-tip-@h.Tip">@h.Tip</span></td>
+                                    <td>@h.Aciklama</td>
+                                    <td style="text-align:right;" class="@(h.Puan >= 0 ? "puan-amount-pos" : "puan-amount-neg")">
+                                        @(h.Puan >= 0 ? "+" : "")@h.Puan.ToString("N2")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <div class="puan-empty">
+                        <div class="puan-empty-icon">📋</div>
+                        <p>Henüz puan hareketin yok. Alışveriş yaptıkça burada görünecek.</p>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<script>
+    function puanKatalogTalep(id, btn) {
+        if (!confirm('Bu ürünü puan ile satın almak istediğinize emin misiniz?')) return;
+        btn.disabled = true;
+        var fd = new FormData(); fd.append('katalogId', id);
+        fetch('/puan/katalog-talep', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(r => r.json()).then(d => {
+                if (d.success) { alert(d.message + '\nBakiye: ' + d.bakiye + ' puan'); location.reload(); }
+                else if (d.requireLogin) { window.location.href = '/login'; }
+                else { alert(d.message || 'Hata'); btn.disabled = false; }
+            });
+    }
+</script>

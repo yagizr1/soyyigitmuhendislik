@@ -1,0 +1,190 @@
+@using GioWeb.Models
+@using GioWeb.Data
+@inject GioWebDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject GroqAiService AI
+@inject LocalizationService L
+
+<RadzenTabs>
+    <Tabs>
+        <RadzenTabsItem Text="TR 🇹🇷">
+            <RadzenRow>
+                <RadzenColumn Size="12">
+                    <RadzenText Text="@L["ImageSettings"]" TextStyle="TextStyle.Subtitle2" />
+                    <div style="display:flex; gap:8px; margin-top:5px;">
+                        <RadzenTextBox @bind-Value="Item.ImageUrl" Placeholder="@($"{L["Image"]} URL ({L["Optional"]})")" Style="flex:1;" />
+                        <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Text="@L["SelectImage"]"
+                                      Click="@(() => _imgEditor!.OpenAsync(Item.ImageUrl))" />
+                        <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Text="@L["PasteFromClipboard"]"
+                                      Click="@(() => _imgEditor!.OpenAndPasteAsync())" />
+                    </div>
+                    @if (!string.IsNullOrEmpty(Item.ImageUrl))
+                    {
+                        <RadzenImage Path="@Item.ImageUrl" Style="width:100%; height:120px; object-fit:contain; margin-top:10px; background:#f1f5f9; border-radius:8px;" />
+                    }
+                </RadzenColumn>
+                <RadzenColumn Size="12">
+                    <RadzenText Text="@L["AnnouncementTitle"]" TextStyle="TextStyle.Subtitle2" />
+                    <RadzenTextBox @bind-Value="Item.TitleTr" Style="width:100%; margin-top:5px;" />
+                </RadzenColumn>
+                <RadzenColumn Size="12">
+                    <RadzenText Text="@L["Description"]" TextStyle="TextStyle.Subtitle2" />
+                    <RadzenTextArea @bind-Value="Item.DescriptionTr" Style="width:100%; margin-top:5px;" Rows="3" />
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="@($"{L["Languages"]} 🌍")">
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <RadzenButton Text="@L["TranslateAllWithAi"]" Icon="translate" Click="@OnTranslateAll" 
+                              Style="background: #6f42c1; color: white; width:100%;" IsBusy="_aiLoading" 
+                              Disabled="@(string.IsNullOrEmpty(Item.TitleTr))" />
+            </div>
+            <div style="max-height: 400px; overflow-y: auto; padding: 10px;">
+                <RadzenRow class="mt-2">
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitleEn"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleEn" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionEn"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionEn" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitleDe"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleDe" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionDe"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionDe" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                </RadzenRow>
+                <RadzenRow class="mt-4">
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitleFr"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleFr" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionFr"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionFr" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitleEs"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleEs" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionEs"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionEs" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                </RadzenRow>
+                <RadzenRow class="mt-4">
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitleIt"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleIt" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionIt"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionIt" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                     <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenText Text="@L["TitlePt"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitlePt" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionPt"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionPt" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                </RadzenRow>
+                <RadzenRow class="mt-4">
+                     <RadzenColumn Size="12">
+                        <RadzenText Text="@L["TitleAr"]" TextStyle="TextStyle.Caption" /> <RadzenTextBox @bind-Value="Item.TitleAr" Style="width:100%;" />
+                        <RadzenText Text="@L["DescriptionAr"]" TextStyle="TextStyle.Caption" class="mt-2" /> <RadzenTextArea @bind-Value="Item.DescriptionAr" Style="width:100%;" Rows="2" />
+                     </RadzenColumn>
+                </RadzenRow>
+            </div>
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="@($"{L["Settings"]} ⚙️")">
+            <RadzenRow>
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenText Text="@L["ActionUrl"]" TextStyle="TextStyle.Subtitle2" />
+                    <RadzenTextBox @bind-Value="Item.ActionUrl" Style="width:100%; margin-top:5px;" Placeholder="https://..." />
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenText Text="@L["ExpiryDate"]" TextStyle="TextStyle.Subtitle2" />
+                    <RadzenDatePicker TValue="DateTime?" @bind-Value="Item.ExpiryDate" Style="width:100%; margin-top:5px;" ShowTime="true" />
+                </RadzenColumn>
+                <RadzenColumn Size="6">
+                    <RadzenText Text="@L["SortOrder"]" TextStyle="TextStyle.Subtitle2" />
+                    <RadzenNumeric @bind-Value="Item.SortOrder" Style="width:100%; margin-top:5px;" />
+                </RadzenColumn>
+                <RadzenColumn Size="6" style="display:flex; align-items:center;">
+                    <div style="margin-top:25px; display:flex; gap:10px; align-items:center;">
+                         <RadzenSwitch @bind-Value="Item.IsActive" />
+                         <RadzenLabel Text="@L["ActiveBroadcast"]" />
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+<div style="margin-top:20px; display:flex; gap:12px; justify-content: flex-end; border-top: 1px solid #eee; padding-top: 20px;">
+    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" />
+    <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@Save" Icon="save" Style="padding: 0 30px;" />
+</div>
+
+<GioWeb.Components.Shared.ImageEditor @ref="_imgEditor" Folder="announcements" OnSaved="OnImgEditorSaved" />
+
+@code {
+    [Parameter] public Announcement Item { get; set; } = new();
+    private bool _aiLoading;
+    private GioWeb.Components.Shared.ImageEditor? _imgEditor;
+
+    private void OnImgEditorSaved(string url) { Item.ImageUrl = url; StateHasChanged(); }
+
+    private async Task OnTranslateAll()
+    {
+        if (string.IsNullOrWhiteSpace(Item.TitleTr)) return;
+        _aiLoading = true;
+        try {
+            string[] langs = { "English", "German", "French", "Spanish", "Italian", "Portuguese", "Arabic" };
+            
+            // Translate Title
+            var titleTrans = await AI.TranslateBulkAsync(Item.TitleTr, langs);
+            if (titleTrans.Any())
+            {
+                Item.TitleEn = titleTrans.GetValueOrDefault("English");
+                Item.TitleDe = titleTrans.GetValueOrDefault("German");
+                Item.TitleFr = titleTrans.GetValueOrDefault("French");
+                Item.TitleEs = titleTrans.GetValueOrDefault("Spanish");
+                Item.TitleIt = titleTrans.GetValueOrDefault("Italian");
+                Item.TitlePt = titleTrans.GetValueOrDefault("Portuguese");
+                Item.TitleAr = titleTrans.GetValueOrDefault("Arabic");
+            }
+
+            // Translate Description
+            if (!string.IsNullOrWhiteSpace(Item.DescriptionTr))
+            {
+                var descTrans = await AI.TranslateBulkAsync(Item.DescriptionTr, langs);
+                if (descTrans.Any())
+                {
+                    Item.DescriptionEn = descTrans.GetValueOrDefault("English");
+                    Item.DescriptionDe = descTrans.GetValueOrDefault("German");
+                    Item.DescriptionFr = descTrans.GetValueOrDefault("French");
+                    Item.DescriptionEs = descTrans.GetValueOrDefault("Spanish");
+                    Item.DescriptionIt = descTrans.GetValueOrDefault("Italian");
+                    Item.DescriptionPt = descTrans.GetValueOrDefault("Portuguese");
+                    Item.DescriptionAr = descTrans.GetValueOrDefault("Arabic");
+                }
+            }
+        } catch {}
+        _aiLoading = false;
+        StateHasChanged();
+    }
+
+    async Task Save()
+    {
+        if (string.IsNullOrEmpty(Item.TitleTr))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, L["MissingInfo"], L["EnterTitleTr"]);
+            return;
+        }
+
+        if (Item.Id == 0)
+        {
+            Item.CreatedAt = DateTime.Now;
+            Db.Announcements.Add(Item);
+        }
+        else
+        {
+            Db.Entry(Item).State = Microsoft.EntityFrameworkCore.EntityState.Modified;
+        }
+
+        try
+        {
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, L["Success"], L["AnnouncementSaved"]);
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+}

@@ -1,0 +1,396 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .uu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .uu-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .uu-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .uu-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .uu-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .uu-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .uu-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .uu-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .uu-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .uu-stat-ico.admin { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .uu-stat-ico.customer { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .uu-stat-ico.recent { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .uu-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .uu-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .uu-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .uu-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .uu-toolbar-right { display: flex; gap: 10px; align-items: center; }
+    .uu-search-wrap { position: relative; min-width: 320px; }
+    .uu-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .uu-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .uu-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .uu-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+    .uu-btn-add:hover { transform: translateY(-1px); }
+    .uu-btn-add .material-icons { font-size: 18px; }
+
+    .uu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+    .uu-card { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); border: 1px solid #eef2f7; display: flex; flex-direction: column; gap: 12px; transition: transform .15s, box-shadow .15s; }
+    .uu-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(15,23,42,.1); border-color: #ddd; }
+
+    .uu-head { display: flex; align-items: center; gap: 12px; }
+    .uu-avatar { width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; }
+    .uu-avatar.admin { background: linear-gradient(135deg, #3b82f6, #1e40af); }
+    .uu-avatar.customer { background: linear-gradient(135deg, #10b981, #047857); }
+    .uu-name { font-weight: 700; font-size: 1rem; color: #1a1d24; line-height: 1.2; }
+    .uu-id { color: #94a3b8; font-size: .76rem; margin-top: 2px; font-family: 'Menlo', monospace; }
+    .uu-rol { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: #fff; white-space: nowrap; }
+    .uu-rol.admin { background: #1e40af; }
+    .uu-rol.customer { background: #047857; }
+
+    .uu-meta { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; color: #475569; }
+    .uu-meta-row { display: flex; align-items: center; gap: 6px; }
+    .uu-meta-row .material-icons { font-size: 15px; color: #94a3b8; flex-shrink: 0; }
+    .uu-meta-row span { word-break: break-word; overflow: hidden; text-overflow: ellipsis; }
+
+    .uu-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid #f1f5f9; }
+    .uu-acts { display: flex; gap: 6px; }
+    .uu-ic-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all .15s; }
+    .uu-ic-btn .material-icons { font-size: 16px; }
+    .uu-ic-btn:hover { background: #f1f5f9; }
+    .uu-ic-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .uu-ic-btn.key:hover { background: #f39c12; color: #fff; border-color: #f39c12; }
+    .uu-ic-btn.sil { color: #dc2626; border-color: #fecaca; }
+    .uu-ic-btn.sil:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .uu-date { font-size: .72rem; color: #94a3b8; display: flex; align-items: center; gap: 4px; }
+
+    .uu-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .uu-empty-ico { color: #d0d0d0; margin-bottom: 12px; }
+</style>
+
+<div class="uu-stats">
+    <div class="uu-stat">
+        <div class="uu-stat-ico total"><span class="material-icons">people</span></div>
+        <div>
+            <div class="uu-stat-lbl">Toplam Kayıt</div>
+            <div class="uu-stat-val">@allUsers.Count</div>
+        </div>
+    </div>
+    <div class="uu-stat">
+        <div class="uu-stat-ico customer"><span class="material-icons">person</span></div>
+        <div>
+            <div class="uu-stat-lbl">Müşteri</div>
+            <div class="uu-stat-val">@customerCount</div>
+        </div>
+    </div>
+    <div class="uu-stat">
+        <div class="uu-stat-ico admin"><span class="material-icons">admin_panel_settings</span></div>
+        <div>
+            <div class="uu-stat-lbl">Yönetici</div>
+            <div class="uu-stat-val">@adminCount</div>
+        </div>
+    </div>
+    <div class="uu-stat">
+        <div class="uu-stat-ico recent"><span class="material-icons">trending_up</span></div>
+        <div>
+            <div class="uu-stat-lbl">Son 30 Gün</div>
+            <div class="uu-stat-val">@recentCount</div>
+        </div>
+    </div>
+</div>
+
+<div class="uu-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">people</span> Müşteri Yönetimi</h3>
+    <div class="uu-toolbar-right">
+        <div class="uu-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="uu-search" placeholder="Ad, e-posta, telefon veya VKN/TC ara..." @bind="searchText" @bind:event="oninput" @bind:after="OnSearchInline" />
+        </div>
+        <button class="uu-btn-add" @onclick="OnAddUser"><span class="material-icons">person_add</span> Yeni Kullanıcı</button>
+    </div>
+</div>
+
+@if (filteredUsers != null && filteredUsers.Any())
+{
+    <div class="uu-grid">
+        @foreach (var u in filteredUsers)
+        {
+            var isAdmin = u.UserRole == 1;
+            var roleCls = isAdmin ? "admin" : "customer";
+            var initial = string.IsNullOrEmpty(u.UserName) ? "?" : u.UserName.Substring(0, 1).ToUpper();
+            <RadzenCard class="uu-card" Style="padding:16px;">
+                <div class="uu-head">
+                    <div class="uu-avatar @roleCls">@initial</div>
+                    <div style="flex:1;min-width:0;">
+                        <div class="uu-name" title="@u.UserName">@(string.IsNullOrEmpty(u.UserName) ? $"#{u.ID}" : u.UserName)</div>
+                        <div class="uu-id">ID #@u.ID</div>
+                    </div>
+                    <span class="uu-rol @roleCls">@(isAdmin ? "Yönetici" : "Müşteri")</span>
+                </div>
+
+                <div class="uu-meta">
+                    @if (!string.IsNullOrEmpty(u.UserEmail))
+                    {
+                        <div class="uu-meta-row"><span class="material-icons">mail</span><span title="@u.UserEmail">@u.UserEmail</span></div>
+                    }
+                    @if (!string.IsNullOrEmpty(u.UserPhone))
+                    {
+                        <div class="uu-meta-row"><span class="material-icons">call</span><span>@u.UserPhone</span></div>
+                    }
+                    @if (!string.IsNullOrEmpty(u.TC))
+                    {
+                        <div class="uu-meta-row"><span class="material-icons">badge</span><span>@u.TC</span></div>
+                    }
+                    @if (!string.IsNullOrEmpty(u.UserAddress))
+                    {
+                        <div class="uu-meta-row"><span class="material-icons">location_on</span><span title="@u.UserAddress">@(u.UserAddress.Length > 60 ? u.UserAddress.Substring(0,60)+"..." : u.UserAddress)</span></div>
+                    }
+                </div>
+
+                <div class="uu-foot">
+                    <span class="uu-date">
+                        <span class="material-icons" style="font-size:13px;">schedule</span>
+                        @(string.IsNullOrEmpty(u.AddedDate) ? "—" : u.AddedDate.Substring(0, Math.Min(10, u.AddedDate.Length)))
+                    </span>
+                    <div class="uu-acts">
+                        <button class="uu-ic-btn edit" title="Düzenle" @onclick="@(() => OnEditUser(u))"><span class="material-icons">edit</span></button>
+                        @if (isAdmin)
+                        {
+                            <button class="uu-ic-btn key" title="Şifre Değiştir" @onclick="@(() => OnChangePassword(u))"><span class="material-icons">vpn_key</span></button>
+                        }
+                        <button class="uu-ic-btn sil" title="Sil" @onclick="@(() => OnDeleteUser(u))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="uu-empty">
+        <div class="uu-empty-ico"><span class="material-icons" style="font-size:4rem;">person_search</span></div>
+        <h4 style="color:#555;margin:0 0 6px;">Kullanıcı bulunamadı</h4>
+        <p style="color:#999;margin:0;">Aramayı temizle veya yeni kullanıcı ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">person</span> @(editing.ID == 0 ? "Yeni Kullanıcı Ekle" : "Kullanıcı Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Ad-Soyad *</label><input @bind="editing.UserName" /></div>
+                    <div><label>E-posta</label><input type="email" @bind="editing.UserEmail" /></div>
+                </div>
+                <div class="row2">
+                    <div><label>Telefon</label><input @bind="editing.UserPhone" /></div>
+                    <div><label>VKN/TCKN</label><input @bind="editing.TC" /></div>
+                </div>
+                <div><label>Adres</label><textarea @bind="editing.UserAddress" style="min-height:60px;"></textarea></div>
+                <div><label>Adres Açıklaması</label><input @bind="editing.UserAddressAciklama" /></div>
+                <div><label>Rol</label>
+                    <select @bind="editing.UserRole">
+                        <option value="0">Müşteri</option>
+                        <option value="1">Yönetici</option>
+                    </select>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (pwdDialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="ClosePwdDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">vpn_key</span> Şifre Değiştir — @pwdUserName</h5>
+                <button class="gn-modal-close" @onclick="ClosePwdDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Yeni Şifre (en az 6 karakter)</label><input type="password" @bind="newPassword" /></div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="ClosePwdDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="SavePassword"><span class="material-icons">save</span> Değiştir</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Kullanıcı Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;">
+                    <strong>@(deleteTarget.UserName ?? deleteTarget.UserEmail ?? $"#{deleteTarget.ID}")</strong> kullanıcısını silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz. Kullanıcının siparişleri ve adresleri etkilenebilir.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDeleteUser"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<User> allUsers = new();
+    IEnumerable<User> filteredUsers;
+    string searchText = "";
+    int adminCount, customerCount, recentCount;
+
+    protected override void OnInitialized() => LoadUsers();
+
+    void LoadUsers()
+    {
+        allUsers = Db.User.OrderByDescending(u => u.ID).ToList();
+        adminCount = allUsers.Count(u => u.UserRole == 1);
+        customerCount = allUsers.Count(u => u.UserRole != 1);
+        var threshold = DateTime.Now.AddDays(-30);
+        recentCount = allUsers.Count(u =>
+        {
+            if (string.IsNullOrEmpty(u.AddedDate)) return false;
+            return DateTime.TryParse(u.AddedDate, out var d) && d >= threshold;
+        });
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            filteredUsers = allUsers;
+        }
+        else
+        {
+            var search = searchText.ToLowerInvariant();
+            filteredUsers = allUsers.Where(u =>
+                (u.UserName?.ToLowerInvariant().Contains(search) ?? false) ||
+                (u.UserEmail?.ToLowerInvariant().Contains(search) ?? false) ||
+                (u.UserPhone?.ToLowerInvariant().Contains(search) ?? false) ||
+                (u.TC?.ToLowerInvariant().Contains(search) ?? false) ||
+                (u.UserAddress?.ToLowerInvariant().Contains(search) ?? false) ||
+                u.ID.ToString().Contains(search));
+        }
+    }
+
+    void OnSearchInline() => ApplyFilter();
+
+    bool dialogOpen = false;
+    bool pwdDialogOpen = false;
+    User editing = new();
+    string newPassword = "";
+
+    void OnAddUser() { editing = new User { UserRole = 0 }; dialogOpen = true; StateHasChanged(); }
+    void OnEditUser(User u) { editing = new User { ID = u.ID, UserName = u.UserName, UserEmail = u.UserEmail, UserPhone = u.UserPhone, TC = u.TC, UserAddress = u.UserAddress, UserAddressAciklama = u.UserAddressAciklama, UserRole = u.UserRole }; dialogOpen = true; StateHasChanged(); }
+    void CloseDialog() => dialogOpen = false;
+    void ClosePwdDialog() { pwdDialogOpen = false; newPassword = ""; }
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.UserName)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Ad-Soyad zorunlu."); return; }
+        try
+        {
+            if (editing.ID == 0) { editing.AddedDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); Db.User.Add(editing); }
+            else
+            {
+                var entity = await Db.User.FindAsync(editing.ID);
+                if (entity != null)
+                {
+                    entity.UserName = editing.UserName;
+                    entity.UserEmail = editing.UserEmail;
+                    entity.UserPhone = editing.UserPhone;
+                    entity.TC = editing.TC;
+                    entity.UserAddress = editing.UserAddress;
+                    entity.UserAddressAciklama = editing.UserAddressAciklama;
+                    entity.UserRole = editing.UserRole;
+                    entity.UpdateDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadUsers();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Kullanıcı kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    User deleteTarget;
+    bool deleteConfirmOpen = false;
+    void OnDeleteUser(User user) { deleteTarget = user; deleteConfirmOpen = true; }
+    async Task ConfirmDeleteUser()
+    {
+        var user = deleteTarget;
+        deleteConfirmOpen = false;
+        if (user == null) return;
+        try
+        {
+            var entity = await Db.User.FindAsync(user.ID);
+            if (entity == null) return;
+            Db.User.Remove(entity);
+            await Db.SaveChangesAsync();
+            LoadUsers();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", "Kullanıcı silindi.");
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kullanıcı silinirken hata oluştu: " + inner.Message);
+        }
+    }
+
+    int pwdUserId = 0;
+    string pwdUserName = "";
+    void OnChangePassword(User user)
+    {
+        if (user.UserRole != 1)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Sadece yönetici hesapların şifresi buradan değiştirilebilir.");
+            return;
+        }
+        pwdUserId = user.ID;
+        pwdUserName = user.UserName;
+        newPassword = "";
+        pwdDialogOpen = true;
+        StateHasChanged();
+    }
+
+    async Task SavePassword()
+    {
+        if (string.IsNullOrEmpty(newPassword) || newPassword.Length < 6) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Şifre en az 6 karakter olmalı."); return; }
+        try
+        {
+            var user = await Db.User.FindAsync(pwdUserId);
+            if (user != null)
+            {
+                var (hash, salt) = GioNextB2C.Web.Helper.HashHelper.NewPasswordV2(newPassword);
+                user.UserPasswordV2 = hash;
+                user.PasswordSalt = salt;
+                user.UserPassword = null;
+                await Db.SaveChangesAsync();
+                ClosePwdDialog();
+                NotificationService.Notify(NotificationSeverity.Success, "Güncellendi", "Şifre değiştirildi.");
+            }
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+}

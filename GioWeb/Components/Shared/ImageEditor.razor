@@ -1,0 +1,380 @@
+@namespace GioWeb.Components.Shared
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+@inject LocalizationService L
+@inject NotificationService Notification
+@implements IAsyncDisposable
+
+@* Ortak resim editörü — tüm admin görsel yükleme noktalarında kullanılır.
+   Boyutlandır / Kırp / Düzelt sekmeleri + panodan yapıştır. OpenAsync ile açılır,
+   kaydedince OnSaved ile kaydedilen görselin URL'ini döner. *@
+
+@if (_visible)
+{
+    <div id="imageEditorOverlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:100000; display:flex; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#fff; border-radius:14px; width:980px; max-width:96vw; max-height:94vh; display:flex; flex-direction:column; overflow:hidden;">
+
+            <div style="padding:14px 18px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
+                <h5 style="margin:0;">🖼️ @L["ImageEditorTitle"]</h5>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="Close" />
+            </div>
+
+            <div style="flex:1; overflow:auto; padding:16px;">
+                @if (string.IsNullOrEmpty(_imgSrc))
+                {
+                    <div style="text-align:center; padding:48px 20px;">
+                        <p style="color:#64748b; margin-bottom:18px;">@L["SelectOrPaste"]</p>
+                        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                            <div style="display:inline-block; position:relative; overflow:hidden;">
+                                <RadzenButton Icon="upload" Text="@L["SelectImage"]" ButtonStyle="ButtonStyle.Primary" Style="pointer-events:none;" />
+                                <InputFile OnChange="OnFileSelected" accept="image/*"
+                                           style="position:absolute; inset:0; opacity:0; cursor:pointer;" />
+                            </div>
+                            <RadzenButton Icon="content_paste" Text="@L["PasteFromClipboard"]" ButtonStyle="ButtonStyle.Secondary" Click="PasteFromClipboard" />
+                        </div>
+                        <p style="margin-top:16px; color:#94a3b8; font-size:0.85rem;">📋 @L["PasteHint"]</p>
+                    </div>
+                }
+                else
+                {
+                    <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+                        <RadzenButton Text="@L["EditCrop"]" Icon="crop" Size="ButtonSize.Small" Click="@(() => _tab = "crop")"
+                                      ButtonStyle="@(_tab == "crop" ? ButtonStyle.Primary : ButtonStyle.Light)" />
+                        <RadzenButton Text="@L["EditResize"]" Icon="aspect_ratio" Size="ButtonSize.Small" Click="@(() => _tab = "resize")"
+                                      ButtonStyle="@(_tab == "resize" ? ButtonStyle.Primary : ButtonStyle.Light)" />
+                        <RadzenButton Text="@L["EditAdjust"]" Icon="tune" Size="ButtonSize.Small" Click="@(() => _tab = "adjust")"
+                                      ButtonStyle="@(_tab == "adjust" ? ButtonStyle.Primary : ButtonStyle.Light)" />
+                        <div style="flex:1;"></div>
+                        <RadzenButton Text="@L["PasteFromClipboard"]" Icon="content_paste" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                      Click="PasteFromClipboard" />
+                        <RadzenButton Text="@L["ChangeImage"]" Icon="image" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                      Click="ClearImage" />
+                    </div>
+
+                    <div style="display:flex; gap:16px; flex-wrap:wrap;">
+                        <div style="flex:1; min-width:320px; background:#f0f0f0; border-radius:8px; max-height:54vh; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                            <img id="@_imgId" style="max-width:100%; display:block;" />
+                        </div>
+
+                        <div style="width:250px;">
+                            @if (_tab == "crop")
+                            {
+                                <label style="font-weight:600; display:block; margin-bottom:8px;">@L["AspectRatioLbl"]</label>
+                                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                                    <RadzenButton Text="@L["AspectFree"]" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetAspect(0))" />
+                                    <RadzenButton Text="1:1" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetAspect(1))" />
+                                    <RadzenButton Text="4:3" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetAspect(4.0/3))" />
+                                    <RadzenButton Text="3:2" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetAspect(3.0/2))" />
+                                    <RadzenButton Text="16:9" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetAspect(16.0/9))" />
+                                </div>
+                                <p style="color:#94a3b8; font-size:0.8rem; margin-top:10px;">@L["CropHint"]</p>
+                            }
+                            else if (_tab == "resize")
+                            {
+                                <label style="font-weight:600; display:block; margin-bottom:8px;">@L["OutputSize"] (px)</label>
+                                <div style="margin-bottom:8px;">
+                                    <span style="font-size:0.85rem;">@L["MaxWidth"]</span>
+                                    <RadzenNumeric @bind-Value="_maxWidth" Min="0" Max="4000" Style="width:100%;" />
+                                </div>
+                                <div style="margin-bottom:12px;">
+                                    <span style="font-size:0.85rem;">@L["MaxHeight"]</span>
+                                    <RadzenNumeric @bind-Value="_maxHeight" Min="0" Max="4000" Style="width:100%;" />
+                                </div>
+                                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                                    <RadzenButton Text="1920×1080" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetSize(1920, 1080))" />
+                                    <RadzenButton Text="1200×1200" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetSize(1200, 1200))" />
+                                    <RadzenButton Text="800×800" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => SetSize(800, 800))" />
+                                </div>
+                            }
+                            else
+                            {
+                                <label style="font-weight:600; display:block; margin-bottom:8px;">@L["RotateFlip"]</label>
+                                <div style="display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;">
+                                    <RadzenButton Icon="rotate_left" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => Rotate(-90))" />
+                                    <RadzenButton Icon="rotate_right" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="@(() => Rotate(90))" />
+                                    <RadzenButton Icon="swap_horiz" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="FlipH" />
+                                    <RadzenButton Icon="swap_vert" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="FlipV" />
+                                    <RadzenButton Icon="restart_alt" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Click="ResetEdits" />
+                                </div>
+                                <div style="margin-bottom:10px;">
+                                    <span style="font-size:0.85rem;">@L["Brightness"]: @_brightness%</span>
+                                    <RadzenSlider TValue="int" @bind-Value="_brightness" @bind-Value:after="ApplyFilter" Min="40" Max="160" Style="width:100%;" />
+                                </div>
+                                <div style="margin-bottom:10px;">
+                                    <span style="font-size:0.85rem;">@L["Contrast"]: @_contrast%</span>
+                                    <RadzenSlider TValue="int" @bind-Value="_contrast" @bind-Value:after="ApplyFilter" Min="40" Max="160" Style="width:100%;" />
+                                </div>
+                                <div style="margin-bottom:10px;">
+                                    <span style="font-size:0.85rem;">@L["Saturation"]: @_saturation%</span>
+                                    <RadzenSlider TValue="int" @bind-Value="_saturation" @bind-Value:after="ApplyFilter" Min="0" Max="200" Style="width:100%;" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div style="padding:14px 18px; border-top:1px solid #eee; display:flex; gap:8px; justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="Close" />
+                <RadzenButton Text="@L["Save"]" Icon="check" ButtonStyle="ButtonStyle.Primary" Click="Save"
+                              IsBusy="_saving" Disabled="@string.IsNullOrEmpty(_imgSrc)" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Görselin kaydedileceği wwwroot/uploads alt klasörü.</summary>
+    [Parameter] public string Folder { get; set; } = "products";
+
+    /// <summary>Kaydedince kaydedilen görselin yerel URL'i ile tetiklenir.</summary>
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private readonly string _imgId = "imgedit-" + Guid.NewGuid().ToString("N");
+    private DotNetObjectReference<ImageEditor>? _ref;
+
+    private bool _visible, _saving, _needInit, _pasteBound;
+    private string? _imgSrc;
+    private string _tab = "crop";
+    private int _brightness = 100, _contrast = 100, _saturation = 100;
+    private int _maxWidth = 1600, _maxHeight = 1600;
+
+    /// <summary>Editörü açar. Mevcut bir görseli düzenlemek için URL verilebilir.</summary>
+    public Task OpenAsync(string? existingUrl = null)
+    {
+        _imgSrc = string.IsNullOrWhiteSpace(existingUrl) ? null : existingUrl;
+        _tab = "crop";
+        _brightness = _contrast = _saturation = 100;
+        _maxWidth = _maxHeight = 1600;
+        _needInit = _imgSrc != null;
+        _visible = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Editörü açar ve doğrudan panodaki görseli yüklemeyi dener.</summary>
+    public async Task OpenAndPasteAsync()
+    {
+        _imgSrc = null;
+        _tab = "crop";
+        _brightness = _contrast = _saturation = 100;
+        _maxWidth = _maxHeight = 1600;
+        _needInit = false;
+        _visible = true;
+        StateHasChanged();
+        try
+        {
+            var dataUrl = await JS.InvokeAsync<string?>("GioWeb.imgEditor.pasteFromClipboard");
+            if (!string.IsNullOrEmpty(dataUrl))
+            {
+                _imgSrc = dataUrl;
+                _needInit = true;
+            }
+            else
+            {
+                Notification.Notify(NotificationSeverity.Info, L["NoImageInClipboard"]);
+            }
+        }
+        catch
+        {
+            Notification.Notify(NotificationSeverity.Info, L["NoImageInClipboard"]);
+        }
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized() => _ref = DotNetObjectReference.Create(this);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Modal'ı <body>'ye taşı — dönüştürülmüş üst öğeler position:fixed'i bozuyor.
+        if (_visible)
+        {
+            try { await JS.InvokeVoidAsync("GioWeb.portalToBody", "imageEditorOverlay"); } catch { }
+        }
+
+        // Panodan yapıştırma — editör açıkken dinle.
+        if (_visible && !_pasteBound)
+        {
+            try { await JS.InvokeVoidAsync("GioWeb.imgEditor.bindPaste", _ref); _pasteBound = true; } catch { }
+        }
+        else if (!_visible && _pasteBound)
+        {
+            try { await JS.InvokeVoidAsync("GioWeb.imgEditor.unbindPaste"); } catch { }
+            _pasteBound = false;
+        }
+
+        if (_needInit && !string.IsNullOrEmpty(_imgSrc))
+        {
+            _needInit = false;
+            await Task.Delay(150);
+            try
+            {
+                await JS.InvokeVoidAsync("GioWeb.imgEditor.init", _imgId, _imgSrc);
+                await JS.InvokeVoidAsync("GioWeb.imgEditor.setFilter", _brightness, _contrast, _saturation);
+            }
+            catch { }
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnClipboardImage(string dataUrl)
+    {
+        if (!_visible || string.IsNullOrEmpty(dataUrl)) return;
+        _imgSrc = dataUrl;
+        _needInit = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(20 * 1024 * 1024).CopyToAsync(ms);
+            var ct = string.IsNullOrEmpty(file.ContentType) ? "image/png" : file.ContentType;
+            _imgSrc = $"data:{ct};base64,{Convert.ToBase64String(ms.ToArray())}";
+            _needInit = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+
+    private async Task ClearImage()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.destroy"); } catch { }
+        _imgSrc = null;
+        StateHasChanged();
+    }
+
+    private async Task PasteFromClipboard()
+    {
+        try
+        {
+            var dataUrl = await JS.InvokeAsync<string?>("GioWeb.imgEditor.pasteFromClipboard");
+            if (string.IsNullOrEmpty(dataUrl))
+            {
+                Notification.Notify(NotificationSeverity.Info, L["NoImageInClipboard"]);
+                return;
+            }
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.destroy");
+            _imgSrc = dataUrl;
+            _needInit = true;
+            StateHasChanged();
+        }
+        catch
+        {
+            Notification.Notify(NotificationSeverity.Info, L["NoImageInClipboard"]);
+        }
+    }
+
+    private async Task SetAspect(double ratio)
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.setAspect", ratio); } catch { }
+    }
+
+    private void SetSize(int w, int h) { _maxWidth = w; _maxHeight = h; }
+
+    private async Task Rotate(int deg)
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.rotate", deg); } catch { }
+    }
+
+    private async Task FlipH()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.flipH"); } catch { }
+    }
+
+    private async Task FlipV()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.flipV"); } catch { }
+    }
+
+    private async Task ResetEdits()
+    {
+        _brightness = _contrast = _saturation = 100;
+        try
+        {
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.reset");
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.setFilter", 100, 100, 100);
+        }
+        catch { }
+    }
+
+    private async Task ApplyFilter()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.imgEditor.setFilter", _brightness, _contrast, _saturation); } catch { }
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrEmpty(_imgSrc)) return;
+        _saving = true;
+        StateHasChanged();
+        try
+        {
+            var b64 = await JS.InvokeAsync<string?>("GioWeb.imgEditor.getResult",
+                _maxWidth, _maxHeight, _brightness, _contrast, _saturation, 0.9);
+            if (string.IsNullOrEmpty(b64) || !b64.Contains(','))
+            {
+                Notification.Notify(NotificationSeverity.Warning, L["UploadError"]);
+                _saving = false;
+                return;
+            }
+            var bytes = Convert.FromBase64String(b64.Split(',')[1]);
+            // data:image/png;base64,... → "png", data:image/jpeg → "jpg"
+            var mime = b64.StartsWith("data:") && b64.Contains(';')
+                ? b64.Substring(5, b64.IndexOf(';') - 5).ToLowerInvariant()
+                : "image/jpeg";
+            var ext = mime.Contains("png") ? "png" : "jpg";
+            var fileName = $"{Guid.NewGuid():N}.{ext}";
+            var dir = Path.Combine(Env.WebRootPath, "uploads", Folder);
+            Directory.CreateDirectory(dir);
+            await File.WriteAllBytesAsync(Path.Combine(dir, fileName), bytes);
+            var url = $"/uploads/{Folder}/{fileName}";
+
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.destroy");
+            _visible = false;
+            _imgSrc = null;
+            _saving = false;
+            StateHasChanged();
+
+            await OnSaved.InvokeAsync(url);
+            Notification.Notify(NotificationSeverity.Success, L["ImageSaved"], "✅");
+        }
+        catch (Exception ex)
+        {
+            _saving = false;
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+
+    private async Task Close()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.destroy");
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.unbindPaste");
+        }
+        catch { }
+        _pasteBound = false;
+        _visible = false;
+        _imgSrc = null;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.unbindPaste");
+            await JS.InvokeVoidAsync("GioWeb.imgEditor.destroy");
+        }
+        catch { }
+        _ref?.Dispose();
+    }
+}

@@ -1,0 +1,16 @@
+@model GioNextB2C.Web.Models.ProductAddViewsModel
+@{
+    Layout = "~/Views/_view-frues.cshtml";
+    ViewData["FruesTheme"] = "frues4-drama";
+    ViewData["FruesVariant"] = 4;
+}
+
+@await Component.InvokeAsync("FruesHomeHero", new { variant = 4 })
+
+@await Component.InvokeAsync("FruesProductCircles", new { take = 8, title = "Premium Seçki" })
+
+@await Component.InvokeAsync("FruesPromoBanner")
+
+@await Component.InvokeAsync("FruesFeatures")
+
+@await Component.InvokeAsync("FruesBlogPreview", new { count = 3 })

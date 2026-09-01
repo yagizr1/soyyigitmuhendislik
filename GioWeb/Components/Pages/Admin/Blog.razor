@@ -1,0 +1,134 @@
+@page "/admin/blog"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>GioWeb - @L["Blog"]</PageTitle>
+<h3 class="page-title">@L["Blog"]</h3>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <RadzenButton Text="@L["Add"]" Icon="add" Click="@(() => Nav.NavigateTo("/admin/blog/edit/0"))" ButtonStyle="ButtonStyle.Primary" />
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <!-- DESKTOP GRID -->
+    <RadzenDataGrid Data="@_items.GlobalFilter(_searchQuery)" TItem="BlogPost" AllowSorting="true" AllowFiltering="true" AllowPaging="true" PageSize="20" class="responsive-grid">
+    <Columns>
+        <RadzenDataGridColumn TItem="BlogPost" Property="Id" Title="@L["ID"]" Width="60px" />
+            <RadzenDataGridColumn TItem="BlogPost" Title="@L["CoverImage"]" Width="80px" Filterable="false" Sortable="false">
+                <Template Context="p">
+                    @if (!string.IsNullOrEmpty(p.CoverImageUrl))
+                    {
+                        <RadzenImage Path="@p.CoverImageUrl" Style="width: 50px; height: 50px; border-radius: 8px; object-fit: cover; border: 1px solid #eee; background: white;" />
+                    }
+                    else
+                    {
+                        <div style="width: 50px; height: 50px; border-radius: 8px; display:flex; align-items:center; justify-content:center; background: #f8fafc; border: 1px dashed #cbd5e1;">
+                            <RadzenIcon Icon="image" Style="font-size: 1.5rem; color: #cbd5e1;" />
+                        </div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="BlogPost" Title="@L["Title"]">
+            <Template Context="c">
+                @(L.GetLocalizedProperty(c, "Title"))
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="BlogPost" Property="Slug" Title="@L["Slug"]" Width="160px" />
+        <RadzenDataGridColumn TItem="BlogPost" Property="IsPublished" Title="@L["PublishStatus"]" Width="90px">
+            <Template Context="b"><RadzenSwitch Value="@b.IsPublished" Disabled="true" /></Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="BlogPost" Property="PublishDate" Title="@L["Date"]" Width="120px" FormatString="{0:dd.MM.yyyy}" />
+        <RadzenDataGridColumn TItem="BlogPost" Title="@L["Actions"]" Width="150px" Sortable="false">
+            <Template Context="b">
+                <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => Nav.NavigateTo($"/admin/blog/edit/{b.Id}"))" ButtonStyle="ButtonStyle.Info" class="me-1" data-tooltip="@L["Edit"]" />
+                <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => OnDelete(b))" ButtonStyle="ButtonStyle.Danger" data-tooltip="@L["Delete"]" />
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+}
+else
+{
+    <!-- CARDS (FLEX WRAP) -->
+    <RadzenDataList Data="@_items.GlobalFilter(_searchQuery)" TItem="BlogPost" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="c">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <RadzenBadge BadgeStyle="@(c.IsPublished ? BadgeStyle.Success : BadgeStyle.Light)" Text="@(c.IsPublished ? L["Published"] : L["Draft"])" Style="font-size:0.7rem;" />
+                    <span>ID: @c.Id</span></div>
+                <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px;">
+                    <img src="@(c.CoverImageUrl ?? "/images/placeholder.png")" style="width:80px; height:80px; border-radius:10px; object-fit:cover; border:1px solid #f1f5f9; padding:2px; background:white;" />
+                    <div style="flex:1;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@(L.GetLocalizedProperty(c, "Title"))</h4>
+                        <div style="font-size:0.75rem; color:#64748b; font-weight:600; margin-bottom:5px;">@(c.PublishDate?.ToString("dd.MM.yyyy") ?? "-")</div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="edit"   Size="ButtonSize.Small" Click="@(() => Nav.NavigateTo($"/admin/blog/edit/{c.Id}"))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;" data-tooltip="@L["Edit"]" />
+                        <RadzenButton Icon="delete"  Size="ButtonSize.Small" Click="@(() => OnDelete(c))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;" data-tooltip="@L["Delete"]" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@implements IDisposable
+
+@code {
+    private bool _isCardView = false;
+    private string _searchQuery = "";
+    private List<BlogPost> _items = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        await LoadData();
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) 
+    { 
+        if (firstRender) 
+        { 
+            try
+            {
+                var width = await JS.InvokeAsync<int>("GioWeb.getWindowWidth");
+                if (width < 992) 
+                {
+                    _isCardView = true;
+                    StateHasChanged();
+                }
+            }
+            catch { }
+        } 
+    }
+    
+    private async Task LoadData() { using var db = await DbFactory.CreateDbContextAsync(); _items = await db.BlogPosts.OrderByDescending(b => b.Id).ToListAsync(); }
+    private async Task OnDelete(BlogPost b) { if (await Dialog.Confirm(L["DeleteConfirm"], L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) == true) { using var db = await DbFactory.CreateDbContextAsync(); var e = await db.BlogPosts.FindAsync(b.Id); if (e != null) { db.BlogPosts.Remove(e); await db.SaveChangesAsync(); } await LoadData(); } }
+}

@@ -1,0 +1,21 @@
+@model GioNextB2C.Web.Controllers.PageController.PageVm
+@{
+    Layout = "~/Views/_view-frues.cshtml";
+    ViewBag.Title = string.IsNullOrWhiteSpace(Model.MetaTitle) ? Model.PageName : Model.MetaTitle;
+    ViewBag.Description = Model.MetaDescription;
+}
+
+<section class="frues-page-section" style="padding:60px 0;">
+    <div class="pub-container">
+        @if (!string.IsNullOrEmpty(Model.CoverImagePath))
+        {
+            <div style="margin-bottom:32px;border-radius:12px;overflow:hidden;">
+                <img src="@Model.CoverImagePath" alt="@Model.PageName" style="width:100%;height:auto;display:block;" />
+            </div>
+        }
+        <h1 style="font-size:2.4rem;font-weight:700;margin:0 0 28px;color:#1a2e1a;letter-spacing:-0.5px;font-family:var(--font);">@Model.PageName</h1>
+        <div class="frues-page-content" style="font-family:var(--font);line-height:1.75;color:#374151;font-size:1.05rem;">
+            @Html.Raw(Model.PageContent)
+        </div>
+    </div>
+</section>

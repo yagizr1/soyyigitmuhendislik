@@ -1,0 +1,13 @@
+@* Newsletter — Shopify Frues birebir: avocado bar + sol metin + sağ email input + beyaz pill SUBSCRIBE *@
+<section class="frues-newsletter">
+    <div class="pub-container frues-newsletter-inner">
+        <div class="frues-newsletter-text">
+            <h2 class="frues-newsletter-title">GÜNCELLEME AL</h2>
+            <p class="frues-newsletter-sub">Yeni ürünler, indirimler ve özel fırsatlardan ilk siz haberdar olun.</p>
+        </div>
+        <form class="frues-newsletter-form" onsubmit="event.preventDefault(); this.querySelector('input').value=''; alert('Aboneliğiniz alındı. Teşekkürler!');">
+            <input type="email" class="frues-newsletter-input" placeholder="E-posta adresinizi girin..." required />
+            <button type="submit" class="frues-newsletter-btn">ABONE</button>
+        </form>
+    </div>
+</section>

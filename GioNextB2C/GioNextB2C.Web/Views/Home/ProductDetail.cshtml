@@ -1,0 +1,584 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Web.Helpers
+@model GioNextB2C.Web.Models.ProductAddViewsModel
+@{
+    var p = Model?.ProductsList?.FirstOrDefault();
+    if (p == null) { Context.Response.Redirect("/"); return; }
+    var _culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
+    var _localizedDesc = p.GetLocalizedDescription(_culture);
+    var _localizedName = p.GetLocalizedName(_culture);
+    string name = !string.IsNullOrEmpty(_localizedDesc) ? _localizedDesc : (!string.IsNullOrEmpty(_localizedName) ? _localizedName : "Ürün");
+    string aciklama = (p.Aciklama ?? "").Trim();
+    var images = p.ProductImages?.Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl)).ToList() ?? new List<GioNextB2C.Db.Entities.Concrete.ProductImages>();
+    string firstImg = images.FirstOrDefault()?.ImageUrl ?? p.resim;
+    if (!string.IsNullOrWhiteSpace(firstImg) && !firstImg.StartsWith("http") && !firstImg.StartsWith("/")) firstImg = "/" + firstImg.TrimStart('/');
+    if (string.IsNullOrWhiteSpace(firstImg)) firstImg = "/Content/assets-frontend/images/image-not-available.png";
+    decimal price = p.B2Csatisfiyati;
+    decimal oldPrice = p.satisFiyati1;
+    bool hasDiscount = oldPrice > 0 && oldPrice > price;
+    int discountPct = hasDiscount ? (int)Math.Round((oldPrice - price) / oldPrice * 100) : 0;
+    int stock = (int)p.StokBakiye;
+    // Turkish currency formatting — ToString("C") culture-independent → her zaman ₺ döner
+    var _trCulture = new System.Globalization.CultureInfo("tr-TR");
+    string FormatTL(decimal v) => v.ToString("C", _trCulture);
+    NatraDbContext _pdDb = new NatraDbContext();
+    var related = _pdDb.Products
+        .Where(x => x.KategoriID == p.KategoriID && x.ID != p.ID && x.B2C == true)
+        .OrderByDescending(x => x.ID)
+        .Take(4)
+        .ToList();
+    // Ürün yorumları — onaylanmış olanların ortalama puanı + sayısı
+    var approvedReviews = _pdDb.ProductReview.Where(r => r.ProductId == p.ID && r.IsApproved).ToList();
+    int reviewCount = approvedReviews.Count;
+    double avgRating = reviewCount > 0 ? approvedReviews.Average(r => (double)r.Rating) : 0;
+    int avgFull = (int)Math.Floor(avgRating);
+    bool avgHalf = (avgRating - avgFull) >= 0.5;
+    // Faz C — Ürün varyantları (beden / numara / boyut / renk)
+    var _pdVariants = _pdDb.ProductVariant
+        .Where(v => v.ProductId == p.ID && v.IsActive)
+        .OrderBy(v => v.SortOrder).ThenBy(v => v.ProductVariantId)
+        .ToList();
+    var apparelVariants = _pdVariants.Where(v => !string.IsNullOrEmpty(v.ApparelSize)).ToList();
+    var shoeVariants = _pdVariants.Where(v => v.ShoeSize.HasValue).ToList();
+    var furnitureVariants = _pdVariants.Where(v => !string.IsNullOrEmpty(v.SizeLabel)).ToList();
+    var colorVariants = _pdVariants.Where(v => !string.IsNullOrEmpty(v.ColorLabel)).ToList();
+    bool hasVariants = apparelVariants.Any() || shoeVariants.Any() || furnitureVariants.Any() || colorVariants.Any();
+    // Chip tıklamalarında fiyat/stok/görsel güncellemek için JSON
+    string variantJson = System.Text.Json.JsonSerializer.Serialize(_pdVariants.Select(v => new
+    {
+        id = v.ProductVariantId,
+        price = v.AbsolutePrice ?? (v.PriceDelta.HasValue ? price + v.PriceDelta.Value : price),
+        stock = v.StockQuantity,
+        image = string.IsNullOrWhiteSpace(v.ImagePath) ? null : (v.ImagePath.StartsWith("http") || v.ImagePath.StartsWith("/") ? v.ImagePath : "/" + v.ImagePath.TrimStart('/')),
+        color = v.ColorLabel
+    }));
+
+    // Faz E — AI Vision: ürünün varyant türüne göre "Sanal Dene" / "Odanızda Görün"
+    var _pdVariantKinds = _pdVariants.Select(v => v.VariantKind).Distinct().ToList();
+    bool aiTryOn = _pdVariantKinds.Any(k => k == "Apparel" || k == "Footwear");
+    bool aiRoom = _pdVariantKinds.Any(k => k == "Furniture");
+    string aiImg = firstImg != null && firstImg.StartsWith("/Content/assets-frontend/images/image-not-available") ? null : firstImg;
+}
+
+<section class="frues-pd">
+    <div class="pub-container">
+        <nav class="frues-pd-breadcrumb">
+            <a href="/">Anasayfa</a> <span>›</span>
+            <a href="/kategoriler">Kategoriler</a> <span>›</span>
+            <span class="cur">@name</span>
+        </nav>
+
+        <div class="frues-pd-grid">
+            <div class="frues-pd-gallery">
+                <div class="frues-pd-main-img">
+                    @if (hasDiscount)
+                    {
+                        <div class="frues-pd-sale-ribbon">Sale</div>
+                    }
+                    <img id="fruesPdMainImg" src="@firstImg" alt="@name" />
+                </div>
+                @if (images.Count > 1)
+                {
+                    <div class="frues-pd-thumbs">
+                        @foreach (var img in images.Take(6))
+                        {
+                            var url = img.ImageUrl;
+                            if (!string.IsNullOrWhiteSpace(url) && !url.StartsWith("http") && !url.StartsWith("/")) url = "/" + url.TrimStart('/');
+                            <button type="button" class="frues-pd-thumb" onclick="document.getElementById('fruesPdMainImg').src='@url'">
+                                <img src="@url" alt="" />
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="frues-pd-info">
+                <h1 class="frues-pd-title">@name</h1>
+                <div class="frues-pd-rating">
+                    <div class="frues-pd-stars" aria-label="Ortalama puan: @avgRating.ToString("0.0")">
+                        @for (int s = 1; s <= 5; s++)
+                        {
+                            if (s <= avgFull)
+                            { <i class="fa-solid fa-star"></i> }
+                            else if (s == avgFull + 1 && avgHalf)
+                            { <i class="fa-solid fa-star-half-stroke"></i> }
+                            else
+                            { <i class="fa-regular fa-star"></i> }
+                        }
+                    </div>
+                    @if (reviewCount > 0)
+                    {
+                        <span class="frues-pd-rating-meta">@avgRating.ToString("0.0") · @reviewCount yorum</span>
+                    }
+                    else
+                    {
+                        <span class="frues-pd-rating-meta">Henüz yorum yok</span>
+                    }
+                </div>
+                <div class="frues-pd-price-row">
+                    <span class="frues-pd-price" id="fruesPdPrice" data-base-price="@price.ToString(System.Globalization.CultureInfo.InvariantCulture)">@FormatTL(price)</span>
+                    @if (hasDiscount)
+                    {
+                        <span class="frues-pd-old-price">@FormatTL(oldPrice)</span>
+                        <span class="frues-pd-save-badge">%@discountPct İNDİRİM</span>
+                    }
+                </div>
+                @if (stock > 0)
+                {
+                    <div class="frues-pd-stock in"><i class="fa-solid fa-check"></i> Stokta — @stock adet</div>
+                }
+                else
+                {
+                    <div class="frues-pd-stock out"><i class="fa-solid fa-circle-exclamation"></i> Stokta yok</div>
+                }
+
+                @if (!string.IsNullOrEmpty(aciklama))
+                {
+                    <div class="frues-pd-desc">@Html.Raw(aciklama.Length > 280 ? aciklama.Substring(0, 280) + "..." : aciklama)</div>
+                }
+
+                @if (hasVariants)
+                {
+                    <div class="frues-pd-variants" id="fruesPdVariants">
+                        @if (apparelVariants.Any())
+                        {
+                            <div class="frues-pd-vgroup">
+                                <span class="frues-pd-vlabel">Beden Seçimi</span>
+                                <div class="frues-pd-vchips">
+                                    @foreach (var v in apparelVariants)
+                                    {
+                                        var soldOut = v.StockQuantity <= 0;
+                                        <button type="button" class="frues-pd-vchip @(soldOut ? "out" : "")" data-variant-id="@v.ProductVariantId" disabled="@soldOut">@v.ApparelSize</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        @if (shoeVariants.Any())
+                        {
+                            <div class="frues-pd-vgroup">
+                                <span class="frues-pd-vlabel">Numara Seçimi</span>
+                                <div class="frues-pd-vchips">
+                                    @foreach (var v in shoeVariants)
+                                    {
+                                        var soldOut = v.StockQuantity <= 0;
+                                        var numStr = v.ShoeSize.Value % 1 == 0 ? ((int)v.ShoeSize.Value).ToString() : v.ShoeSize.Value.ToString("0.0");
+                                        <button type="button" class="frues-pd-vchip @(soldOut ? "out" : "")" data-variant-id="@v.ProductVariantId" disabled="@soldOut">@numStr</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        @if (furnitureVariants.Any())
+                        {
+                            <div class="frues-pd-vgroup">
+                                <span class="frues-pd-vlabel">Boyut Seçimi</span>
+                                <div class="frues-pd-vchips">
+                                    @foreach (var v in furnitureVariants)
+                                    {
+                                        var soldOut = v.StockQuantity <= 0;
+                                        <button type="button" class="frues-pd-vchip wide @(soldOut ? "out" : "")" data-variant-id="@v.ProductVariantId" disabled="@soldOut">@v.SizeLabel</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        @if (colorVariants.Any())
+                        {
+                            <div class="frues-pd-vgroup">
+                                <span class="frues-pd-vlabel">Renk Seçimi <em id="fruesPdColorName"></em></span>
+                                <div class="frues-pd-vchips">
+                                    @foreach (var v in colorVariants)
+                                    {
+                                        var soldOut = v.StockQuantity <= 0;
+                                        <button type="button" class="frues-pd-vswatch @(soldOut ? "out" : "")" data-variant-id="@v.ProductVariantId" data-color-label="@v.ColorLabel" title="@v.ColorLabel" disabled="@soldOut">
+                                            @if (!string.IsNullOrEmpty(v.ImagePath))
+                                            {
+                                                <span style="background-image:url('@v.ImagePath');background-size:cover;background-position:center;"></span>
+                                            }
+                                            else
+                                            {
+                                                <span style="background: var(--surface-2);"></span>
+                                            }
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        <div class="frues-pd-vhint" id="fruesPdVariantHint">Sepete eklemek için bir seçenek belirleyin.</div>
+                        <input type="hidden" id="fruesPdVariantId" value="" />
+                    </div>
+                    <script id="fruesPdVariantData" type="application/json">@Html.Raw(variantJson)</script>
+                }
+
+                <div class="frues-pd-actions">
+                    <div class="frues-pd-qty">
+                        <button type="button" onclick="fruesPdQty(-1)">−</button>
+                        <input type="number" id="fruesPdQtyInput" value="1" min="1" max="@(stock > 0 ? stock : 1)" />
+                        <button type="button" onclick="fruesPdQty(1)">+</button>
+                    </div>
+                    @if (stock > 0)
+                    {
+                        <button type="button" class="frues-pd-add" onclick="fruesPdAddToCart(@p.ID)">
+                            <i class="fa-solid fa-bag-shopping"></i> SEPETE EKLE
+                        </button>
+                    }
+                    else
+                    {
+                        <a class="frues-pd-add" href="/iletisim" style="text-align:center;">
+                            <i class="fa-brands fa-whatsapp"></i> İLETİŞİME GEÇ
+                        </a>
+                    }
+                </div>
+
+                <a href="#" class="frues-pd-buy-now" onclick="fruesPdBuyNow(@p.ID); return false;">HEMEN AL</a>
+
+                @if (!string.IsNullOrEmpty(aiImg) && (aiTryOn || aiRoom))
+                {
+                    <div class="frues-pd-ai" id="fruesPdAi" hidden>
+                        <span class="frues-pd-ai-label"><span class="material-icons-outlined">auto_awesome</span> AI ile deneyin</span>
+                        <div class="frues-pd-ai-btns">
+                            @if (aiTryOn)
+                            {
+                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openTryOn('@aiImg', '@name.Replace("'", "\'")')">
+                                    <span class="material-icons-outlined">checkroom</span> Sanal Olarak Dene
+                                </button>
+                            }
+                            @if (aiRoom)
+                            {
+                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openRoomPlacement('@aiImg')">
+                                    <span class="material-icons-outlined">chair</span> Odanızda Görün
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    <script>
+                        // AI sağlayıcısı yapılandırılmamışsa (Replicate API key yok) butonları hiç gösterme
+                        (function () {
+                            if (!window.aiVision) return;
+                            window.aiVision.checkStatus().then(function (s) {
+                                if (s && s.configured) {
+                                    var el = document.getElementById('fruesPdAi');
+                                    if (el) el.hidden = false;
+                                }
+                            }).catch(function () { });
+                        })();
+                    </script>
+                }
+
+                <div class="frues-pd-meta">
+                    <div><strong>Stok Kodu:</strong> @p.stokKodu</div>
+                    @if (!string.IsNullOrEmpty(p.marka)) { <div><strong>Marka:</strong> @p.marka</div> }
+                </div>
+            </div>
+        </div>
+
+        <div class="frues-pd-tabs">
+            <div class="frues-pd-tab-head">
+                <button type="button" class="frues-pd-tab-btn active" data-tab="desc" onclick="fruesPdTab('desc')">Açıklama</button>
+                <button type="button" class="frues-pd-tab-btn" data-tab="ship" onclick="fruesPdTab('ship')">Kargo &amp; İade</button>
+                @if (reviewCount > 0)
+                {
+                    <button type="button" class="frues-pd-tab-btn" data-tab="rev" onclick="fruesPdTab('rev')">Yorumlar (@reviewCount)</button>
+                }
+            </div>
+            <div class="frues-pd-tab-body" data-tab-panel="desc">
+                @if (!string.IsNullOrWhiteSpace(aciklama))
+                {
+                    <div class="frues-pd-tab-content">@Html.Raw(aciklama)</div>
+                }
+                else
+                {
+                    <p class="frues-pd-tab-empty">Bu ürün için detaylı açıklama henüz eklenmemiş.</p>
+                }
+            </div>
+            <div class="frues-pd-tab-body" data-tab-panel="ship" hidden>
+                <div class="frues-pd-tab-content">
+                    <h3>Kargo Bilgileri</h3>
+                    <ul>
+                        <li><strong>Hazırlık süresi:</strong> Siparişiniz aynı gün (15:00'e kadar) veya bir sonraki iş günü kargoya verilir.</li>
+                        <li><strong>Teslimat:</strong> Türkiye geneli 1-3 iş günü içinde teslim edilir.</li>
+                        <li><strong>Ücretsiz kargo:</strong> Belirlenen tutarın üzerindeki siparişlerde kargo ücretsizdir.</li>
+                        <li><strong>Kargo firması:</strong> MNG, Yurtiçi, PTT Kargo seçenekleri.</li>
+                    </ul>
+                    <h3>İade ve Değişim</h3>
+                    <ul>
+                        <li><strong>14 gün koşulsuz iade:</strong> Ürün size ulaştıktan sonra 14 gün içinde iade edebilirsiniz.</li>
+                        <li><strong>İade koşulu:</strong> Ürün kullanılmamış, orijinal ambalajında ve etiketi sökülmemiş olmalı.</li>
+                        <li><strong>İade kargo ücreti:</strong> Ürün kusurlu ise firma karşılar; kullanıcı kaynaklı iadelerde gönderici karşılar.</li>
+                        <li><strong>Geri ödeme:</strong> İade onayından sonra 3-5 iş günü içinde ödeme yöntemine geri yatırılır.</li>
+                    </ul>
+                </div>
+            </div>
+            @if (reviewCount > 0)
+            {
+                <div class="frues-pd-tab-body" data-tab-panel="rev" hidden>
+                    <div class="frues-pd-tab-content">
+                        @foreach (var rv in approvedReviews.OrderByDescending(r => r.CreatedDate).Take(10))
+                        {
+                            <div class="frues-pd-review">
+                                <div class="frues-pd-review-head">
+                                    <div class="frues-pd-stars">
+                                        @for (int s = 1; s <= 5; s++)
+                                        {
+                                            if (s <= rv.Rating) { <i class="fa-solid fa-star"></i> }
+                                            else { <i class="fa-regular fa-star"></i> }
+                                        }
+                                    </div>
+                                    <span class="frues-pd-review-date">@rv.CreatedDate.ToString("dd MMM yyyy")</span>
+                                </div>
+                                @if (!string.IsNullOrEmpty(rv.Title))
+                                {
+                                    <h4 class="frues-pd-review-title">@rv.Title</h4>
+                                }
+                                <p class="frues-pd-review-body">@rv.Body</p>
+                                @if (!string.IsNullOrEmpty(rv.AdminReply))
+                                {
+                                    <div class="frues-pd-review-reply"><strong>Mağaza yanıtı:</strong> @rv.AdminReply</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (related.Any())
+        {
+            <div class="frues-pd-related">
+                <h2 class="frues-products-title">Benzer Ürünler</h2>
+                <div class="frues-pd-related-grid">
+                    @foreach (var r in related)
+                    {
+                        var rImg = _pdDb.ProductImages.FirstOrDefault(i => i.StockCode == r.stokKodu && i.IsActive)?.ImageUrl ?? r.resim;
+                        if (!string.IsNullOrWhiteSpace(rImg) && !rImg.StartsWith("http") && !rImg.StartsWith("/")) rImg = "/" + rImg.TrimStart('/');
+                        if (string.IsNullOrWhiteSpace(rImg)) rImg = "/Content/assets-frontend/images/image-not-available.png";
+                        var rLocalized = r.GetLocalizedDescription(_culture);
+                        var rName = !string.IsNullOrEmpty(rLocalized) ? rLocalized : r.GetLocalizedName(_culture);
+                        if (string.IsNullOrEmpty(rName)) rName = r.stokAciklamasi;
+                        <a class="frues-pd-related-card" href="/urun/x/@r.ID">
+                            <div class="frues-pd-related-img"><img src="@rImg" alt="@rName" /></div>
+                            <div class="frues-pd-related-name">@rName</div>
+                            <div class="frues-pd-related-price">@FormatTL(r.B2Csatisfiyati)</div>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<script>
+    function fruesPdTab(key) {
+        document.querySelectorAll('.frues-pd-tab-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === key); });
+        document.querySelectorAll('.frues-pd-tab-body').forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
+    }
+    function fruesPdQty(d) {
+        var i = document.getElementById('fruesPdQtyInput');
+        var v = Math.max(1, (parseInt(i.value, 10) || 1) + d);
+        var max = parseInt(i.max, 10) || 999;
+        i.value = Math.min(v, max);
+    }
+    /* ---- Varyant seçimi (beden / numara / boyut / renk) ---- */
+    (function () {
+        var holder = document.getElementById('fruesPdVariants');
+        if (!holder) return;
+        var data = [];
+        try { data = JSON.parse(document.getElementById('fruesPdVariantData').textContent || '[]'); } catch (e) { data = []; }
+        var byId = {};
+        data.forEach(function (v) { byId[v.id] = v; });
+
+        function fmtTRY(v) {
+            try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v); }
+            catch (e) { return '\u20BA' + Number(v).toFixed(2); }
+        }
+
+        holder.addEventListener('click', function (e) {
+            var chip = e.target.closest('.frues-pd-vchip, .frues-pd-vswatch');
+            if (!chip || chip.disabled) return;
+            var group = chip.parentElement;
+            // Aynı grupta tek seçim
+            group.querySelectorAll('.frues-pd-vchip, .frues-pd-vswatch').forEach(function (c) { c.classList.remove('on'); });
+            chip.classList.add('on');
+
+            var vid = chip.dataset.variantId;
+            document.getElementById('fruesPdVariantId').value = vid;
+
+            var colorName = document.getElementById('fruesPdColorName');
+            if (colorName && chip.dataset.colorLabel) colorName.textContent = '— ' + chip.dataset.colorLabel;
+
+            var v = byId[vid];
+            if (!v) return;
+
+            // Fiyat
+            var priceEl = document.getElementById('fruesPdPrice');
+            if (priceEl && v.price != null) priceEl.textContent = fmtTRY(v.price);
+
+            // Görsel
+            if (v.image) {
+                var main = document.getElementById('fruesPdMainImg');
+                if (main) main.src = v.image;
+            }
+
+            // Stok ipucu
+            var hint = document.getElementById('fruesPdVariantHint');
+            if (hint) {
+                if (v.stock > 0) {
+                    hint.textContent = Math.floor(v.stock) <= 5
+                        ? ('Son ' + Math.floor(v.stock) + ' adet!')
+                        : (Math.floor(v.stock) + ' adet stokta');
+                    hint.className = 'frues-pd-vhint ok' + (Math.floor(v.stock) <= 5 ? ' low' : '');
+                } else {
+                    hint.textContent = 'Bu seçenek tükendi.';
+                    hint.className = 'frues-pd-vhint out';
+                }
+            }
+            // Miktar üst sınırını varyant stoğuna göre kıs
+            var qty = document.getElementById('fruesPdQtyInput');
+            if (qty && v.stock > 0) {
+                qty.max = Math.floor(v.stock);
+                if (parseInt(qty.value, 10) > v.stock) qty.value = Math.floor(v.stock);
+            }
+        });
+    })();
+
+    // Varyantlı üründe seçim yapılmadıysa sepete eklemeyi engelle
+    function fruesPdSelectedVariant() {
+        var holder = document.getElementById('fruesPdVariants');
+        if (!holder) return { ok: true, id: null };
+        var vid = (document.getElementById('fruesPdVariantId') || {}).value || '';
+        if (!vid) {
+            var hint = document.getElementById('fruesPdVariantHint');
+            if (hint) { hint.textContent = 'Lütfen önce bir seçenek belirleyin.'; hint.className = 'frues-pd-vhint warn'; }
+            holder.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return { ok: false, id: null };
+        }
+        return { ok: true, id: vid };
+    }
+
+    function fruesPdBasketUrl(id, q, variantId) {
+        var url = '/basketadd?productId=' + id + '&quantity=' + q;
+        if (variantId) url += '&variantId=' + variantId;
+        return url;
+    }
+
+    function fruesPdAddToCart(id) {
+        var sel = fruesPdSelectedVariant();
+        if (!sel.ok) return;
+        var q = parseInt(document.getElementById('fruesPdQtyInput').value, 10) || 1;
+        fetch(fruesPdBasketUrl(id, q, sel.id), { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json().catch(function () { return { isSuccess: true }; }); })
+            .then(function (data) {
+                if (data && data.isSuccess === false) {
+                    var hint = document.getElementById('fruesPdVariantHint');
+                    if (hint) { hint.textContent = data.message || 'Sepete eklenemedi.'; hint.className = 'frues-pd-vhint warn'; }
+                    else if (window.fruesToast) window.fruesToast(data.message || 'Sepete eklenemedi.');
+                    return;
+                }
+                if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer();
+                if (window.fruesToast) window.fruesToast(q + ' adet sepetinize eklendi');
+                else location.href = '/cart';
+            })
+            .catch(function () { location.href = '/cart'; });
+    }
+    function fruesPdBuyNow(id) {
+        var sel = fruesPdSelectedVariant();
+        if (!sel.ok) return;
+        var q = parseInt(document.getElementById('fruesPdQtyInput').value, 10) || 1;
+        fetch(fruesPdBasketUrl(id, q, sel.id), { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function () { location.href = '/adres/0'; });
+    }
+</script>
+
+<style>
+    .frues-pd { padding: 30px 0 80px; background: var(--surface); }
+    .frues-pd-breadcrumb { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 24px; display: flex; align-items: center; gap: 6px; }
+    .frues-pd-breadcrumb a { color: var(--text-secondary); text-decoration: none; }
+    .frues-pd-breadcrumb a:hover { color: var(--primary); }
+    .frues-pd-breadcrumb .cur { color: var(--text-primary); font-weight: 600; }
+    .frues-pd-breadcrumb span { opacity: 0.5; }
+
+    .frues-pd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: flex-start; }
+    .frues-pd-gallery { position: sticky; top: 100px; }
+    .frues-pd-main-img { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--secondary); display: flex; align-items: center; justify-content: center; }
+    .frues-pd-main-img img { max-width: 90%; max-height: 90%; object-fit: contain; }
+    .frues-pd-sale-ribbon { position: absolute; top: 0; left: 0; background: linear-gradient(135deg, #e74c3c, #c0392b); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 8px 18px 8px 12px; z-index: 5; box-shadow: 0 4px 12px rgba(192,57,43,0.3); clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%); padding-right: 22px; }
+    .frues-pd-thumbs { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .frues-pd-thumb { width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--border-color); background: var(--secondary); cursor: pointer; padding: 4px; transition: border-color 0.18s; }
+    .frues-pd-thumb:hover { border-color: var(--primary); }
+    .frues-pd-thumb img { width: 100%; height: 100%; object-fit: contain; }
+
+    .frues-pd-title { font-size: 1.7rem; font-weight: 800; line-height: 1.2; color: var(--heading-color); margin: 0 0 10px; letter-spacing: -0.3px; font-family: var(--font); }
+    .frues-pd-rating { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 0.82rem; color: var(--text-secondary); }
+    .frues-pd-stars { display: inline-flex; gap: 2px; color: var(--warning); font-size: 0.88rem; }
+    .frues-pd-stars i.fa-regular { color: var(--border-strong); }
+    .frues-pd-rating-meta { color: var(--text-secondary); }
+    .frues-pd-price-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
+    .frues-pd-price { font-size: 1.5rem; font-weight: 900; color: var(--primary); }
+    .frues-pd-old-price { font-size: 0.95rem; color: var(--text-secondary); text-decoration: line-through; }
+    .frues-pd-save-badge { background: linear-gradient(135deg, #e74c3c, #c0392b); color: #fff; font-size: 0.7rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.4px; }
+    .frues-pd-stock { font-size: 0.85rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 6px; }
+    .frues-pd-stock.in { color: var(--success); }
+    .frues-pd-stock.out { color: var(--danger); }
+    .frues-pd-desc { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 20px; max-height: 10em; overflow: hidden; }
+
+    .frues-pd-actions { display: flex; gap: 10px; margin-bottom: 10px; align-items: stretch; }
+    .frues-pd-qty { display: inline-flex; align-items: center; border: 1.5px solid var(--border-color); border-radius: 999px; padding: 2px 4px; background: var(--surface); }
+    .frues-pd-qty button { width: 32px; height: 32px; border: none; background: transparent; cursor: pointer; font-size: 1.05rem; font-weight: 700; color: var(--text-primary); border-radius: 50%; transition: background 0.15s; }
+    .frues-pd-qty button:hover { background: rgba(0,0,0,0.06); }
+    .frues-pd-qty input { width: 42px; border: none; text-align: center; font-size: 0.88rem; font-weight: 700; padding: 0; outline: none; -moz-appearance: textfield; }
+    .frues-pd-qty input::-webkit-outer-spin-button, .frues-pd-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    /* SEPETE EKLE — outline beyaz (Shopify Frues stili) */
+    .frues-pd-add { flex: 1; padding: 14px 26px; background: var(--surface); color: var(--text-primary) !important; border: 2px solid var(--text-primary); border-radius: 12px; font-size: 0.82rem; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; cursor: pointer; transition: background 0.22s ease, color 0.22s ease, transform 0.18s ease; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .frues-pd-add:hover { background: var(--btn-dark-bg); color: var(--btn-dark-color) !important; transform: translateY(-1px); }
+    /* HEMEN AL — dolu siyah */
+    .frues-pd-buy-now { display: block; width: 100%; padding: 14px 26px; background: var(--btn-dark-bg); color: var(--btn-dark-color) !important; border: 2px solid var(--text-primary); border-radius: 12px; font-size: 0.82rem; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; text-align: center; margin-bottom: 20px; transition: background 0.22s ease, color 0.22s ease, transform 0.18s ease; text-decoration: none; }
+    /* Tek kural — önceden iki ayrı :hover vardı; ikincisi zemini primary yaparken
+       birincinin color: var(--text-primary) !important'ı kalıyor, koyu zeminde koyu yazı çıkıyordu. */
+    .frues-pd-buy-now:hover { background: var(--primary); border-color: var(--primary); color: var(--cta-color) !important; transform: translateY(-1px); }
+
+    .frues-pd-meta { padding-top: 18px; border-top: 1px solid var(--border-color); font-size: 0.88rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
+
+    /* Description / Shipping / Reviews tabs */
+    .frues-pd-tabs { margin-top: 80px; max-width: 980px; margin-left: auto; margin-right: auto; }
+    .frues-pd-tab-head { display: flex; justify-content: center; gap: 36px; border-bottom: 1px solid var(--border-color); margin-bottom: 28px; padding-bottom: 0; flex-wrap: wrap; }
+    .frues-pd-tab-btn { background: transparent; border: none; padding: 14px 4px; font-size: 1.05rem; font-weight: 800; color: var(--text-secondary); cursor: pointer; position: relative; transition: color 0.22s; font-family: inherit; }
+    .frues-pd-tab-btn::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--heading-color); transform: scaleX(0); transform-origin: center; transition: transform 0.28s cubic-bezier(.4,0,.2,1); }
+    .frues-pd-tab-btn:hover { color: var(--heading-color); }
+    .frues-pd-tab-btn.active { color: var(--heading-color); }
+    .frues-pd-tab-btn.active::after { transform: scaleX(1); }
+    .frues-pd-tab-content { font-size: 0.95rem; line-height: 1.7; color: var(--text-secondary); }
+    .frues-pd-tab-content h3 { font-size: 1.15rem; font-weight: 800; color: var(--heading-color); margin: 22px 0 12px; }
+    .frues-pd-tab-content h3:first-child { margin-top: 0; }
+    .frues-pd-tab-content p { margin: 0 0 14px; }
+    .frues-pd-tab-content ul { padding-left: 22px; margin: 0 0 18px; }
+    .frues-pd-tab-content li { margin-bottom: 8px; }
+    .frues-pd-tab-content strong { color: var(--heading-color); font-weight: 700; }
+    .frues-pd-tab-empty { color: var(--text-secondary); font-style: italic; text-align: center; padding: 30px 0; }
+
+    /* Reviews list */
+    .frues-pd-review { border-bottom: 1px solid var(--border-color); padding: 18px 0; }
+    .frues-pd-review:last-child { border-bottom: none; }
+    .frues-pd-review-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .frues-pd-review-head .frues-pd-stars { font-size: 0.85rem; }
+    .frues-pd-review-date { font-size: 0.78rem; color: var(--text-secondary); }
+    .frues-pd-review-title { font-size: 1rem; font-weight: 700; color: var(--heading-color); margin: 4px 0 8px; }
+    .frues-pd-review-body { font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55; margin: 0; }
+    .frues-pd-review-reply { margin-top: 10px; padding: 12px 14px; background: var(--secondary); border-radius: 10px; font-size: 0.86rem; color: var(--text-primary); }
+    .frues-pd-review-reply strong { color: var(--primary); }
+
+    .frues-pd-related { margin-top: 80px; }
+    .frues-pd-related h2 { text-align: center; margin-bottom: 32px; }
+    .frues-pd-related-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+    .frues-pd-related-card { display: flex; flex-direction: column; text-align: center; text-decoration: none !important; color: inherit; transition: transform 0.25s; }
+    .frues-pd-related-card:hover { transform: translateY(-4px); }
+    .frues-pd-related-img { aspect-ratio: 1 / 1; background: var(--secondary); border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 12px; margin-bottom: 12px; overflow: hidden; }
+    .frues-pd-related-img img { max-width: 86%; max-height: 86%; object-fit: contain; }
+    .frues-pd-related-name { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+    .frues-pd-related-price { font-size: 1rem; font-weight: 800; color: var(--primary); }
+
+    @@media (max-width: 991px) {
+        .frues-pd-grid { grid-template-columns: 1fr; gap: 32px; }
+        .frues-pd-gallery { position: static; }
+        .frues-pd-title { font-size: 1.6rem; }
+        .frues-pd-price { font-size: 1.6rem; }
+        .frues-pd-related-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+</style>

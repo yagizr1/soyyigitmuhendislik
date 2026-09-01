@@ -1,0 +1,66 @@
+@using GioWeb.Models
+@using GioWeb.Services
+@inject LocalizationService L
+@inject NavigationManager Nav
+
+@*
+   Frues Home-3 hero: 2 yan yana kart grid.
+   İlk iki slider'dan veri çeker (varsa); biri açık bg + biri yeşil bg.
+*@
+
+@if (Sliders?.Any() == true)
+{
+    var a = Sliders[0];
+    var b = Sliders.Count > 1 ? Sliders[1] : a;
+    <section class="frues3-hero">
+        <div class="pub-container frues3-hero-grid">
+            <a href="@(string.IsNullOrEmpty(a.Link) ? "/urunler" : a.Link)" class="frues3-card frues3-card-light" style="background-image: url('@a.ImageUrl');">
+                <div class="frues3-card-content">
+                    <h2 class="frues3-card-title">@L.GetLocalizedProperty(a, "Title")</h2>
+                    <p class="frues3-card-sub">@L.GetLocalizedProperty(a, "Subtitle")</p>
+                    <span class="frues3-card-cta">SHOP NOW</span>
+                </div>
+            </a>
+            <a href="@(string.IsNullOrEmpty(b.Link) ? "/urunler" : b.Link)" class="frues3-card frues3-card-accent">
+                <div class="frues3-card-content">
+                    <div class="frues3-card-tag">UP TO 15% OFF</div>
+                    <h2 class="frues3-card-title white">@L.GetLocalizedProperty(b, "Title")</h2>
+                    <p class="frues3-card-sub white">@L.GetLocalizedProperty(b, "Subtitle")</p>
+                    <span class="frues3-card-cta white">SHOP NOW</span>
+                </div>
+                @if (!string.IsNullOrEmpty(b.ImageUrl))
+                {
+                    <img src="@b.ImageUrl" alt="@L.GetLocalizedProperty(b, "Title")" class="frues3-card-bg-img" />
+                }
+            </a>
+        </div>
+    </section>
+}
+
+<style>
+    .frues3-hero { padding: 40px 0 60px; background: #fafaf7; }
+    .frues3-hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .frues3-card { position: relative; height: 480px; border-radius: 16px; overflow: hidden; text-decoration: none; display: flex; align-items: flex-end; padding: 40px; transition: 0.3s; }
+    .frues3-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
+    .frues3-card-light { background-color: #f4f4ef; background-size: cover; background-position: center; }
+    .frues3-card-accent { background: var(--primary, #6b8e5a); }
+    .frues3-card-content { position: relative; z-index: 2; max-width: 320px; }
+    .frues3-card-bg-img { position: absolute; right: -10%; top: 50%; transform: translateY(-50%); max-height: 100%; object-fit: contain; z-index: 1; opacity: 0.85; }
+    .frues3-card-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 1.5px; color: rgba(255,255,255,0.85); margin-bottom: 12px; }
+    .frues3-card-title { font-size: 2.2rem; font-weight: 900; line-height: 1.1; letter-spacing: -1px; color: #0f172a; margin: 0 0 12px; font-family: var(--font); }
+    .frues3-card-title.white { color: #fff; }
+    .frues3-card-sub { font-size: 0.95rem; color: #555; line-height: 1.5; margin: 0 0 22px; }
+    .frues3-card-sub.white { color: rgba(255,255,255,0.92); }
+    .frues3-card-cta { display: inline-block; padding: 12px 28px; background: #1a1a1a; color: #fff !important; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; border-radius: 999px; }
+    .frues3-card-cta.white { background: #fff; color: #1a1a1a !important; }
+
+    @@media (max-width: 991px) {
+        .frues3-hero-grid { grid-template-columns: 1fr; }
+        .frues3-card { height: 340px; padding: 28px; }
+        .frues3-card-title { font-size: 1.6rem; }
+    }
+</style>
+
+@code {
+    [Parameter] public List<Slider> Sliders { get; set; } = new();
+}

@@ -1,0 +1,640 @@
+@using Microsoft.AspNetCore.Http
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@{
+    var userName = Context.Session.GetString("username") ?? "Admin";
+    var roleStr = Context.Session.GetString("role");
+    var roleName = roleStr == "1" ? "Sistem Yöneticisi" : "Kullanıcı";
+    var currentCulture = System.Threading.Thread.CurrentThread.CurrentUICulture?.TwoLetterISOLanguageName ?? "tr";
+    var dirAttr = currentCulture == "ar" ? "rtl" : "ltr";
+    var activePath = (Context.Request.Path.Value ?? "").ToLower();
+    string Active(string p) => activePath.StartsWith(p) ? "active" : "";
+
+    string _adminFavicon = "/Content/images/favicon.png";
+    string _adminLogoFull = null;
+    string _adminLogoSmall = null;
+    try
+    {
+        using var _adminFavDb = new NatraDbContext();
+        var _adminSettings = _adminFavDb.Settings.FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(_adminSettings?.FaviconPath))
+            _adminFavicon = _adminSettings.FaviconPath;
+        _adminLogoFull = _adminSettings?.Logo;
+        _adminLogoSmall = string.IsNullOrWhiteSpace(_adminSettings?.LogoSmall) ? _adminLogoFull : _adminSettings.LogoSmall;
+    }
+    catch { }
+    var _adminFaviconType = _adminFavicon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ? "image/x-icon"
+                          : _adminFavicon.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? "image/svg+xml"
+                          : "image/png";
+}
+<!DOCTYPE html>
+<html lang="@currentCulture" dir="@dirAttr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <base href="/" />
+    <link rel="icon" type="@_adminFaviconType" href="@_adminFavicon">
+    <link rel="shortcut icon" type="@_adminFaviconType" href="@_adminFavicon">
+    <title>@(ViewBag.Title ?? "Admin Paneli") · GioNext B2C</title>
+
+    <!-- Bootstrap 5 + Radzen + Material Icons + Material Symbols (Radzen 9.1 default) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap">
+    <link rel="stylesheet" href="/_content/Radzen.Blazor/css/material-base.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700;800&display=swap">
+
+    <style>
+        /* Radzen 9.1 Icon component'lerinin font'larını zorla.
+           Radzen `Icon="add"` -> <i class="rzi">add</i>; column filter Icon -> "filter_alt".
+           Default Radzen font 'Material Symbols' woff2'si bazen ligature işlenmeden kalıyor;
+           Google'dan Material Symbols Outlined fontunu da yüklüyoruz. */
+        :root {
+            --rz-icon-font-family: 'Material Symbols Outlined', 'Material Icons' !important;
+            --rz-icon-fill: 1;
+        }
+        .rzi,
+        i.rzi,
+        .rz-button .rzi,
+        .rz-menuitem .rzi,
+        .rz-tabview-title .rzi,
+        .rz-grid-filter .rzi,
+        .rz-datatable .rzi,
+        .rz-cell-data .rzi,
+        i.rzi.rz-button-icon-left,
+        i.rzi.rz-button-icon-right,
+        i.rzi[class*="rz-button-icon"] {
+            font-family: 'Material Symbols Outlined', 'Material Icons' !important;
+            font-feature-settings: 'liga' !important;
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24 !important;
+            font-weight: normal !important;
+            font-style: normal !important;
+            font-size: 18px;
+            line-height: 1;
+            text-transform: none;
+            letter-spacing: normal;
+            word-wrap: normal;
+            white-space: nowrap;
+            direction: ltr;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+            color: inherit !important;
+        }
+        /* Radzen's transparent-text trick gizliyor ama font yüklenmediyse "filter_alt" görünüyor.
+           Font yüklenince Material Symbols Outlined ligature olarak icon glyph'i basacak. */
+    </style>
+
+    <style>
+        /* Modern toggle switch — gn-switch input[type=checkbox] */
+        .gn-switch input[type="checkbox"] { position: relative; width: 44px !important; height: 24px !important; border-radius: 12px; appearance: none; -webkit-appearance: none; outline: none; cursor: pointer; transition: background .2s; }
+        .gn-switch input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+        .gn-switch input[type="checkbox"]:checked::after { transform: translateX(20px); }
+        :root {
+            --admin-sidebar-bg: #1a1d24;
+            --admin-sidebar-active: #c0392b;
+            --admin-accent: #c0392b;
+            --admin-content-bg: #f5f6f8;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; background: var(--admin-content-bg); color: #2d3436; overflow-x: clip; }
+
+        /* Layout grid */
+        .admin-shell { display: block !important; padding: 0 0 0 260px !important; min-height: 100vh; transition: padding-left .25s; position: relative; }
+        .admin-shell.collapsed { padding-left: 72px !important; }
+        .admin-content { display: block !important; min-height: 100vh; width: 100%; }
+        /* (eski grid kuralları kaldırıldı, block layout kullanılıyor) */
+        .admin-shell.collapsed .nav-text { display: none; }
+        .admin-shell.collapsed .admin-logo { padding: 14px 8px; }
+        .admin-shell.collapsed .admin-logo img { max-width: 48px; max-height: 48px; border-radius: 10px; padding: 4px; }
+        .admin-shell.collapsed .admin-logo .admin-logo-full { display: none !important; }
+        .admin-shell.collapsed .admin-logo .admin-logo-small { display: inline-block !important; }
+        .admin-shell.collapsed .admin-logo .brand-fallback { font-size: 1.1rem; letter-spacing: 0; }
+        .admin-shell.collapsed .admin-logo .brand-fallback .pro-suffix { display: none; }
+
+        /* Sidebar */
+        .admin-sidebar { background: var(--admin-sidebar-bg); color: #fff; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; width: 260px; overflow: visible; z-index: 150; transition: width .25s; }
+        .admin-shell.collapsed .admin-sidebar { width: 72px; }
+        .admin-logo, .nav-search-wrap { flex-shrink: 0; }
+        .admin-logo { display: flex; align-items: center; justify-content: center; padding: 18px 16px; background: var(--admin-sidebar-bg); border-bottom: 1px solid rgba(255,255,255,.06); transition: padding .2s; }
+        .admin-logo img { max-width: 180px; height: auto; transition: all .2s; border-radius: 12px; background: #fff; padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+        .admin-logo .brand-fallback { color: #fff; font-weight: 800; font-size: 1.5rem; letter-spacing: 1px; }
+        .admin-logo .brand-fallback .pro-prefix { color: var(--admin-sidebar-active); }
+        .admin-logo .brand-fallback .pro-suffix { color: #fff !important; }
+
+        /* NatraAtik/B2B.Blazor tarzı kenar yuvarlak collapse buton — fixed konumla daima görünür */
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 38px;
+            left: 246px;
+            width: 30px;
+            height: 30px;
+            z-index: 1500;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #c0392b, #a93226);
+            color: #fff;
+            border: 3px solid #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            box-shadow: 0 4px 14px rgba(192,57,43,.45);
+            transition: all .25s;
+        }
+        .admin-shell.collapsed .sidebar-edge-toggle { left: 58px; }
+        .sidebar-edge-toggle:hover { transform: scale(1.12); box-shadow: 0 6px 20px rgba(192,57,43,.6); }
+        .sidebar-edge-toggle .material-icons { font-size: 18px; transition: transform .25s; }
+        .admin-shell.collapsed .sidebar-edge-toggle .material-icons { transform: rotate(180deg); }
+
+        /* Menü mod seçici (Normal/Akordion/Tree) sidebar üstündeki şeridi gizle — ayarlardan yönetilir */
+        .nav-modebar { display: none !important; }
+        .admin-nav { overflow-y: auto; overflow-x: hidden; flex: 1 1 0; min-height: 0; }
+        .admin-logo .brand-fallback { font-weight: 800; font-size: 1.5rem; color: var(--admin-accent); letter-spacing: 1px; }
+        .admin-nav { flex: 1; overflow-y: auto; padding: 16px 0; }
+        .admin-nav a { display: flex; align-items: center; gap: 14px; padding: 12px 24px; color: rgba(255,255,255,.75); text-decoration: none; transition: background .15s ease, color .15s ease; font-size: 0.92rem; font-weight: 500; }
+        .admin-nav a:hover { color: #fff; background: rgba(255,255,255,.04); }
+        .admin-nav a.active { background: var(--admin-sidebar-active); color: #fff; }
+        .admin-nav a .material-icons { font-size: 20px; }
+        .admin-nav .nav-group { color: rgba(255,255,255,.4); font-size: 0.7rem; font-weight: 700; letter-spacing: 1.2px; padding: 14px 24px 6px; text-transform: uppercase; }
+        .admin-shell.collapsed .admin-nav .nav-group { display: none; }
+
+        /* Sidebar search */
+        .nav-search-wrap { position: relative; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.15); }
+        .nav-search { width: 100%; padding: 8px 32px 8px 36px; border-radius: 6px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: #fff; font-size: 0.85rem; outline: none; transition: border-color .15s, background .15s; }
+        .nav-search::placeholder { color: rgba(255,255,255,.4); }
+        .nav-search:focus { border-color: var(--admin-sidebar-active); background: rgba(255,255,255,.1); }
+        .nav-search-icon { position: absolute; left: 26px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,.5); font-size: 18px; pointer-events: none; }
+        .nav-search-clear { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,.5); cursor: pointer; font-size: 16px; display: none; background: none; border: none; padding: 4px; line-height: 0; }
+        .nav-search-clear:hover { color: #fff; }
+        .admin-shell.collapsed .nav-search-wrap { display: none; }
+        .admin-nav a.nav-hidden, .admin-nav .nav-group.nav-hidden { display: none; }
+        .admin-nav .nav-empty { color: rgba(255,255,255,.4); padding: 16px 24px; font-size: 0.85rem; font-style: italic; display: none; }
+        .admin-nav.is-empty .nav-empty { display: block; }
+        .nav-search-highlight { background: rgba(192,57,43,.4); color: #fff; padding: 1px 3px; border-radius: 3px; }
+
+        /* Menü modu çubuğu (Varsayılan / Akordiyon / Ağaç + Daralt/Genişlet) */
+        .nav-modebar { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.1); }
+        .nav-mode-group { display: flex; gap: 2px; background: rgba(255,255,255,.05); border-radius: 6px; padding: 2px; flex: 1; }
+        .nav-mode-group button { flex: 1; background: transparent; border: none; color: rgba(255,255,255,.55); cursor: pointer; padding: 5px 0; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+        .nav-mode-group button .material-icons { font-size: 18px; }
+        .nav-mode-group button:hover { color: #fff; }
+        .nav-mode-group button.active { background: var(--admin-sidebar-active); color: #fff; }
+        .nav-collapse-all { background: rgba(255,255,255,.05); border: none; color: rgba(255,255,255,.55); cursor: pointer; width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background .15s, color .15s, opacity .15s; }
+        .nav-collapse-all .material-icons { font-size: 18px; }
+        .nav-collapse-all:hover { color: #fff; background: rgba(255,255,255,.1); }
+        .nav-collapse-all.disabled { opacity: .3; cursor: not-allowed; }
+        .admin-shell.collapsed .nav-modebar { display: none; }
+
+        /* nav-group artık bir buton (akordiyon/ağaç modda tıklanır başlık) */
+        .admin-nav .nav-group { display: flex; align-items: center; justify-content: space-between; width: 100%; background: transparent; border: none; text-align: left; font-family: inherit; }
+        .admin-nav[data-mode="accordion"] .nav-group, .admin-nav[data-mode="tree"] .nav-group { cursor: pointer; }
+        .admin-nav[data-mode="accordion"] .nav-group:hover, .admin-nav[data-mode="tree"] .nav-group:hover { color: rgba(255,255,255,.7); }
+        .nav-group-chevron { font-size: 18px !important; transition: transform .2s ease; opacity: .55; }
+        .admin-nav[data-mode="default"] .nav-group-chevron { display: none; }
+        .nav-section.closed .nav-group-chevron { transform: rotate(-90deg); }
+
+        /* Bölüm gövdesi aç/kapa */
+        .nav-section-body { display: block; }
+        .nav-section.closed .nav-section-body { display: none; }
+        .admin-nav.searching .nav-section .nav-section-body { display: block; }
+        .admin-shell.collapsed .nav-section-body { display: block !important; }
+        .nav-section.nav-hidden { display: none; }
+
+        /* Ağaç modu — sol kılavuz çizgisi */
+        .admin-nav[data-mode="tree"] .nav-section-body { margin-left: 26px; border-left: 1px solid rgba(255,255,255,.12); }
+        .admin-nav[data-mode="tree"] .nav-section-body a { padding-left: 18px; }
+        .admin-shell.collapsed .admin-nav[data-mode="tree"] .nav-section-body { margin-left: 0; border-left: none; }
+        .admin-shell.collapsed .admin-nav[data-mode="tree"] .nav-section-body a { padding-left: 24px; }
+
+        /* Global modal layout — sticky header & footer */
+        .gn-modal-bd { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1050; display:flex; align-items:center; justify-content:center; padding:20px; }
+        .gn-modal { background:#fff; border-radius:12px; min-width:480px; max-width:760px; width:100%; max-height:90vh; box-shadow:0 20px 60px rgba(0,0,0,.3); display:flex; flex-direction:column; overflow:hidden; }
+        .gn-modal.sm { max-width:520px; }
+        .gn-modal.lg { max-width:920px; }
+        .gn-modal-header { padding:16px 24px; border-bottom:1px solid #e9ecef; display:flex; align-items:center; gap:8px; flex-shrink:0; background:#fff; }
+        .gn-modal-header h5 { margin:0; font-weight:700; font-size:1.05rem; display:flex; align-items:center; gap:8px; flex:1; }
+        .gn-modal-close { width:32px; height:32px; border:none; background:transparent; cursor:pointer; border-radius:6px; color:#6c757d; display:inline-flex; align-items:center; justify-content:center; }
+        .gn-modal-close:hover { background:#f1f3f5; color:#1a1d24; }
+        .gn-modal-body { padding:20px 24px; overflow-y:auto; flex:1 1 auto; min-height:0; }
+        .gn-modal-body label { font-weight:600; font-size:.85rem; display:block; margin-bottom:4px; }
+        .gn-modal-body input:not([type=checkbox]):not([type=radio]), .gn-modal-body select, .gn-modal-body textarea { width:100%; padding:8px 12px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; box-sizing:border-box; font-family:inherit; }
+        .gn-modal-body textarea { min-height:80px; }
+        .gn-modal-body .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        .gn-modal-body > * + * { margin-top:10px; }
+        .gn-modal-footer { padding:14px 24px; border-top:1px solid #e9ecef; background:#f8f9fa; display:flex; gap:8px; justify-content:flex-end; flex-shrink:0; }
+        .gn-btn { padding:9px 16px; border-radius:6px; border:none; cursor:pointer; font-weight:600; font-size:.85rem; display:inline-flex; align-items:center; gap:6px; }
+        .gn-btn .material-icons { font-size:18px; }
+        .gn-btn:disabled { opacity:.5; cursor:not-allowed; }
+        .gn-btn-primary { background:#c0392b; color:#fff; }
+        .gn-btn-primary:hover:not(:disabled) { background:#a93226; }
+        .gn-btn-light { background:#fff; color:#495057; border:1px solid #ced4da; }
+        .gn-btn-light:hover { background:#f8f9fa; }
+
+        /* 8-language tabs */
+        .lang-tabs { display:flex; gap:2px; border-bottom:1px solid #e9ecef; margin-bottom:14px; flex-wrap:wrap; }
+        .lang-tab { padding:8px 14px; background:transparent; border:none; cursor:pointer; font-weight:600; font-size:.82rem; color:#6c757d; border-bottom:2px solid transparent; margin-bottom:-1px; display:inline-flex; align-items:center; gap:4px; }
+        .lang-tab:hover { color:#1a1d24; }
+        .lang-tab.active { color:#c0392b; border-bottom-color:#c0392b; }
+        .lang-tab-flag { font-size:1.1em; line-height:1; }
+
+        /* Top bar */
+        .admin-content { display: flex; flex-direction: column; }
+        .admin-topbar { background: #fff; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e9ecef; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: sticky; top: 0; z-index: 100; }
+        .topbar-analiz-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 10px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; font-weight: 700; font-size: .85rem; text-decoration: none; box-shadow: 0 3px 10px rgba(102,126,234,.32); transition: all .2s; margin-right: 8px; white-space: nowrap; }
+        .topbar-analiz-btn:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(102,126,234,.42); color: #fff; text-decoration: none; }
+        .topbar-analiz-btn .material-icons { font-size: 18px; color: #fff; }
+        @@media (max-width: 768px) { .topbar-analiz-btn span:not(.material-icons) { display: none; } .topbar-analiz-btn { padding: 8px 10px; } }
+        .topbar-toggle { background: transparent; border: none; padding: 8px; cursor: pointer; color: #495057; display: none; }
+        @@media (max-width: 768px) { .topbar-toggle { display: inline-flex; } }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .culture-select { padding: 6px 12px; border-radius: 6px; border: 1px solid #ced4da; background: #fff; font-size: 0.9rem; cursor: pointer; }
+        .user-info { color: #6c757d; font-weight: 500; font-size: 0.9rem; }
+        .user-info strong { color: #1a1d24; }
+        .btn-logout { background: var(--admin-accent); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-logout:hover { background: #a93226; }
+
+        /* Page wrapper */
+        .admin-page { padding: 28px; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .page-header h1 { font-weight: 700; margin: 0; font-size: 1.6rem; display: flex; align-items: center; gap: 12px; }
+        .btn-add { background: var(--admin-accent); color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-add:hover { background: #a93226; }
+
+        /* RTL adjustments */
+        html[dir="rtl"] .admin-nav a { flex-direction: row-reverse; }
+        html[dir="rtl"] .topbar-right { flex-direction: row-reverse; }
+
+        /* Mobile */
+        @@media (max-width: 768px) {
+            .admin-shell, .admin-shell.collapsed { padding-left: 0 !important; }
+            .admin-sidebar { display: none; }
+            .sidebar-edge-toggle { display: none !important; }
+            .admin-shell.mobile-open .admin-sidebar { display: flex; position: fixed; top: 0; left: 0; bottom: 0; width: 280px; z-index: 1000; box-shadow: 0 0 40px rgba(0,0,0,.35); animation: slideInLeft .25s ease-out; }
+            .admin-shell.mobile-open::before { content: ''; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 999; backdrop-filter: blur(2px); }
+        }
+        @@keyframes slideInLeft { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+    </style>
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <div id="adminShell" class="admin-shell">
+        <aside class="admin-sidebar">
+            <button type="button" class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="window.toggleSidebar && window.toggleSidebar()" title="Menüyü daralt/genişlet">
+                <span class="material-icons">chevron_left</span>
+            </button>
+            <div class="admin-logo">
+                @if (!string.IsNullOrEmpty(_adminLogoFull))
+                {
+                    <img class="admin-logo-full" src="@_adminLogoFull" alt="Logo" />
+                    <img class="admin-logo-small" src="@_adminLogoSmall" alt="Logo" style="display:none;" />
+                }
+                else
+                {
+                    <span class="brand-fallback"><span class="pro-prefix">PRO</span><span class="pro-suffix">FFICE</span></span>
+                }
+            </div>
+            <div class="nav-search-wrap">
+                <span class="material-icons nav-search-icon">search</span>
+                <input type="text" id="navSearchInput" class="nav-search" placeholder="Menüde ara... (Ctrl+K)" autocomplete="off" />
+                <button type="button" id="navSearchClear" class="nav-search-clear" title="Temizle"><span class="material-icons">close</span></button>
+            </div>
+            <div class="nav-modebar">
+                <div class="nav-mode-group" id="navModeGroup">
+                    <button type="button" data-mode="default" title="Varsayılan menü"><span class="material-icons">view_headline</span></button>
+                    <button type="button" data-mode="accordion" title="Akordiyon menü"><span class="material-icons">splitscreen</span></button>
+                    <button type="button" data-mode="tree" title="Ağaç menü"><span class="material-icons">account_tree</span></button>
+                </div>
+                <button type="button" class="nav-collapse-all" id="navCollapseAll" title="Tümünü daralt / genişlet"><span class="material-icons">unfold_less</span></button>
+            </div>
+            <nav class="admin-nav" id="adminNav" data-mode="default">
+                <div class="nav-empty">Eşleşen menü öğesi yok</div>
+                <a href="/admin" class="nav-loose @(activePath == "/admin" || activePath == "/admin/index" ? "active" : "")"><span class="material-icons">dashboard</span><span class="nav-text">Panel</span></a>
+
+                <div class="nav-section" data-section="catalog">
+                    <button type="button" class="nav-group"><span class="nav-text">KATALOG</span><span class="material-icons nav-group-chevron">expand_more</span></button>
+                    <div class="nav-section-body">
+                        <a href="/admin/products" class="@Active("/admin/products")"><span class="material-icons">inventory_2</span><span class="nav-text">Ürünler</span></a>
+                        <a href="/admin/variants" class="@Active("/admin/variants")"><span class="material-icons">tune</span><span class="nav-text">Varyantlar</span></a>
+                        <a href="/admin/colors" class="@Active("/admin/colors")"><span class="material-icons">palette</span><span class="nav-text">Renk Kartelası</span></a>
+                        <a href="/admin/categories" class="@Active("/admin/categories")"><span class="material-icons">category</span><span class="nav-text">Kategoriler</span></a>
+                        <a href="/admin/brands" class="@Active("/admin/brands")"><span class="material-icons">label</span><span class="nav-text">Markalar</span></a>
+                        <a href="/admin/models" class="@Active("/admin/models")"><span class="material-icons">view_in_ar</span><span class="nav-text">Modeller</span></a>
+                        <a href="/admin/collections" class="@Active("/admin/collections")"><span class="material-icons">collections</span><span class="nav-text">Koleksiyonlar</span></a>
+                    </div>
+                </div>
+
+                <div class="nav-section" data-section="ecommerce">
+                    <button type="button" class="nav-group"><span class="nav-text">E-TİCARET</span><span class="material-icons nav-group-chevron">expand_more</span></button>
+                    <div class="nav-section-body">
+                        <a href="/admin/orders" class="@Active("/admin/orders")"><span class="material-icons">shopping_cart</span><span class="nav-text">Siparişler</span></a>
+                        <a href="/admin/coupons" class="@Active("/admin/coupons")"><span class="material-icons">confirmation_number</span><span class="nav-text">Kuponlar</span></a>
+                        <a href="/admin/reviews" class="@Active("/admin/reviews")"><span class="material-icons">star</span><span class="nav-text">Yorumlar</span></a>
+                        <a href="/admin/wishlist" class="@Active("/admin/wishlist")"><span class="material-icons">favorite</span><span class="nav-text">Favoriler</span></a>
+                        <a href="/admin/stock" class="@Active("/admin/stock")"><span class="material-icons">inventory</span><span class="nav-text">Stok Hareketleri</span></a>
+                        <a href="/admin/users" class="@Active("/admin/users")"><span class="material-icons">people</span><span class="nav-text">Müşteriler</span></a>
+                        <a href="/admin/rewards" class="@Active("/admin/rewards")"><span class="material-icons">card_giftcard</span><span class="nav-text">Puan Yönetimi</span></a>
+                    </div>
+                </div>
+
+                <div class="nav-section" data-section="content">
+                    <button type="button" class="nav-group"><span class="nav-text">İÇERİK & PAZARLAMA</span><span class="material-icons nav-group-chevron">expand_more</span></button>
+                    <div class="nav-section-body">
+                        <a href="/admin/sliders" class="@Active("/admin/sliders")"><span class="material-icons">view_carousel</span><span class="nav-text">Slaytlar</span></a>
+                        <a href="/admin/heroes" class="@Active("/admin/heroes")"><span class="material-icons">stars</span><span class="nav-text">Hero Block</span></a>
+                        <a href="/admin/banners" class="@Active("/admin/banners")"><span class="material-icons">image</span><span class="nav-text">Banner'lar</span></a>
+                        <a href="/admin/announcements" class="@Active("/admin/announcements")"><span class="material-icons">campaign</span><span class="nav-text">Duyurular</span></a>
+                        <a href="/admin/blog" class="@Active("/admin/blog")"><span class="material-icons">article</span><span class="nav-text">Blog</span></a>
+                        <a href="/admin/pages" class="@Active("/admin/pages")"><span class="material-icons">description</span><span class="nav-text">Sayfalar</span></a>
+                        <a href="/admin/menu" class="@Active("/admin/menu")"><span class="material-icons">menu</span><span class="nav-text">Menü Yönetimi</span></a>
+                    </div>
+                </div>
+
+                <div class="nav-section" data-section="theme">
+                    <button type="button" class="nav-group"><span class="nav-text">TEMA & AI</span><span class="material-icons nav-group-chevron">expand_more</span></button>
+                    <div class="nav-section-body">
+                        <a href="/admin/themes" class="@Active("/admin/themes")"><span class="material-icons">color_lens</span><span class="nav-text">Tema Seçici</span></a>
+                        <a href="/admin/ai" class="@Active("/admin/ai")"><span class="material-icons">smart_toy</span><span class="nav-text">AI Asistan</span></a>
+                        <a href="/admin/support" class="@Active("/admin/support")"><span class="material-icons">forum</span><span class="nav-text">Canlı Destek</span></a>
+                    </div>
+                </div>
+
+                <div class="nav-section" data-section="system">
+                    <button type="button" class="nav-group"><span class="nav-text">SİSTEM</span><span class="material-icons nav-group-chevron">expand_more</span></button>
+                    <div class="nav-section-body">
+                        <a href="/admin/sanalpos" class="@Active("/admin/sanalpos")"><span class="material-icons">credit_card</span><span class="nav-text">Sanal POS Yönetimi</span></a>
+                        <a href="/admin/banks" class="@Active("/admin/banks")"><span class="material-icons">account_balance</span><span class="nav-text">Banka</span></a>
+                        <a href="/admin/shipping" class="@Active("/admin/shipping")"><span class="material-icons">local_shipping</span><span class="nav-text">Kargo</span></a>
+                        <a href="/admin/shipping/rates" class="@Active("/admin/shipping/rates")"><span class="material-icons">price_check</span><span class="nav-text">Kargo Tarifeleri</span></a>
+                        <a href="/admin/shipping/exclusions" class="@Active("/admin/shipping/exclusions")"><span class="material-icons">block</span><span class="nav-text">Kargo Yasakları</span></a>
+                        <a href="/admin/mail-addresses" class="@Active("/admin/mail-addresses")"><span class="material-icons">alternate_email</span><span class="nav-text">Mail Adresleri</span></a>
+                        <a href="/admin/search-keywords" class="@Active("/admin/search-keywords")"><span class="material-icons">search</span><span class="nav-text">Arama Kelimeleri</span></a>
+                        <a href="/admin/notifications" class="@Active("/admin/notifications")"><span class="material-icons">notifications</span><span class="nav-text">Bildirimler</span></a>
+                        <a href="/admin/audit" class="@Active("/admin/audit")"><span class="material-icons">history</span><span class="nav-text">Etkinlik Günlüğü</span></a>
+                        <a href="/admin/bulk" class="@Active("/admin/bulk")"><span class="material-icons">dynamic_form</span><span class="nav-text">Toplu İşlemler</span></a>
+                        <a href="/admin/settings" class="@Active("/admin/settings")"><span class="material-icons">settings</span><span class="nav-text">Ayarlar</span></a>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+        <script>
+            /* Erken geri yükleme — sayfa boyanmadan menü modu/durumunu uygula (FOUC önleme) */
+            (function () {
+                try {
+                    var shell = document.getElementById('adminShell');
+                    var nav = document.getElementById('adminNav');
+                    if (localStorage.getItem('gn_admin_sidebarCollapsed') === '1') shell.classList.add('collapsed');
+                    var mode = localStorage.getItem('gn_admin_menuMode') || 'default';
+                    nav.dataset.mode = mode;
+                    var sections = Array.prototype.slice.call(nav.querySelectorAll('.nav-section'));
+                    var open;
+                    if (mode === 'default') {
+                        open = sections.map(function (s) { return s.dataset.section; });
+                    } else if (mode === 'accordion') {
+                        var acc = localStorage.getItem('gn_admin_navOpenAcc');
+                        var act = nav.querySelector('.nav-section .active');
+                        acc = acc || (act ? act.closest('.nav-section').dataset.section : (sections[0] && sections[0].dataset.section));
+                        open = acc ? [acc] : [];
+                    } else {
+                        var tree = localStorage.getItem('gn_admin_navOpenTree');
+                        open = tree ? JSON.parse(tree) : sections.map(function (s) { return s.dataset.section; });
+                    }
+                    sections.forEach(function (s) {
+                        var o = open.indexOf(s.dataset.section) !== -1;
+                        s.classList.add(o ? 'open' : 'closed');
+                    });
+                } catch (e) { }
+            })();
+        </script>
+
+        <main class="admin-content">
+            <header class="admin-topbar">
+                <button class="topbar-toggle" onclick="window.toggleSidebar && window.toggleSidebar()">
+                    <span class="material-icons">menu</span>
+                </button>
+                <div class="topbar-right">
+                    <a href="/analiz" class="topbar-analiz-btn" title="Analiz Modu (BI / Raporlama)">
+                        <span class="material-icons">insights</span>
+                        <span>📊 Analiz Modu</span>
+                    </a>
+                    <select class="culture-select" onchange="window.location.href='/culture/set?culture='+this.value+'&returnUrl='+encodeURIComponent(window.location.pathname)">
+                        <option value="tr" selected="@(currentCulture == "tr")">🇹🇷 Türkçe</option>
+                        <option value="en" selected="@(currentCulture == "en")">🇬🇧 English</option>
+                        <option value="ar" selected="@(currentCulture == "ar")">🇸🇦 العربية</option>
+                        <option value="de" selected="@(currentCulture == "de")">🇩🇪 Deutsch</option>
+                        <option value="fr" selected="@(currentCulture == "fr")">🇫🇷 Français</option>
+                        <option value="ru" selected="@(currentCulture == "ru")">🇷🇺 Русский</option>
+                        <option value="es" selected="@(currentCulture == "es")">🇪🇸 Español</option>
+                        <option value="it" selected="@(currentCulture == "it")">🇮🇹 Italiano</option>
+                    </select>
+                    <span class="user-info"><strong>@roleName</strong></span>
+                    <a href="/adminlogout" class="btn-logout"><span class="material-icons" style="font-size:18px;">logout</span> ÇIKIŞ</a>
+                </div>
+            </header>
+            <div class="admin-page">
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+
+    <!-- Blazor Server reconnect/error UI -->
+    <div id="blazor-error-ui" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#b91c1c; color:#fff; padding:10px 20px; z-index:9999; box-shadow:0 -2px 8px rgba(0,0,0,.2); font-size:.9rem;">
+        Bir bağlantı hatası oluştu.
+        <a href="" class="reload" style="color:#fff; text-decoration:underline; margin-left:10px;">Yenile</a>
+        <a class="dismiss" style="color:#fff; cursor:pointer; float:right; font-weight:bold;">🗙</a>
+    </div>
+
+    <!-- Sidebar: menü modu (Varsayılan / Akordiyon / Ağaç) + arama -->
+    <script>
+        (function () {
+            const shell = document.getElementById('adminShell');
+            const nav = document.getElementById('adminNav');
+            const input = document.getElementById('navSearchInput');
+            const clear = document.getElementById('navSearchClear');
+            if (!shell || !nav) return;
+
+            const LS_MODE = 'gn_admin_menuMode';
+            const LS_TREE = 'gn_admin_navOpenTree';
+            const LS_ACC = 'gn_admin_navOpenAcc';
+            const LS_SIDEBAR = 'gn_admin_sidebarCollapsed';
+
+            const sections = Array.from(nav.querySelectorAll('.nav-section'));
+            const allLinks = Array.from(nav.querySelectorAll('a'));
+            const collapseAll = document.getElementById('navCollapseAll');
+            const key = s => s.dataset.section;
+
+            let mode = localStorage.getItem(LS_MODE) || 'default';
+            let openSet = new Set();
+
+            function activeSectionKey() {
+                const a = nav.querySelector('.nav-section .active');
+                return a ? key(a.closest('.nav-section')) : null;
+            }
+
+            function loadOpen() {
+                if (mode === 'default') { openSet = new Set(sections.map(key)); return; }
+                if (mode === 'accordion') {
+                    const saved = localStorage.getItem(LS_ACC) || activeSectionKey();
+                    openSet = new Set(saved ? [saved] : []);
+                    if (openSet.size === 0 && sections[0]) openSet.add(key(sections[0]));
+                    return;
+                }
+                const saved = localStorage.getItem(LS_TREE);
+                if (saved) { try { openSet = new Set(JSON.parse(saved)); } catch (e) { openSet = new Set(sections.map(key)); } }
+                else openSet = new Set(sections.map(key));
+            }
+
+            function saveOpen() {
+                if (mode === 'accordion') {
+                    const k = [...openSet][0];
+                    if (k) localStorage.setItem(LS_ACC, k); else localStorage.removeItem(LS_ACC);
+                } else if (mode === 'tree') {
+                    localStorage.setItem(LS_TREE, JSON.stringify([...openSet]));
+                }
+            }
+
+            function render() {
+                nav.dataset.mode = mode;
+                sections.forEach(s => {
+                    const open = openSet.has(key(s));
+                    s.classList.toggle('open', open);
+                    s.classList.toggle('closed', !open);
+                });
+                document.querySelectorAll('#navModeGroup button').forEach(b =>
+                    b.classList.toggle('active', b.dataset.mode === mode));
+                if (collapseAll) {
+                    collapseAll.classList.toggle('disabled', mode === 'default');
+                    const allOpen = sections.every(s => openSet.has(key(s)));
+                    const icon = collapseAll.querySelector('.material-icons');
+                    if (icon) icon.textContent = allOpen ? 'unfold_less' : 'unfold_more';
+                }
+            }
+
+            function setMode(m) {
+                mode = m;
+                localStorage.setItem(LS_MODE, m);
+                loadOpen();
+                render();
+            }
+
+            function toggleSection(k) {
+                if (mode === 'default') return;
+                if (mode === 'accordion') {
+                    if (openSet.has(k)) openSet.clear();
+                    else { openSet.clear(); openSet.add(k); }
+                } else {
+                    if (openSet.has(k)) openSet.delete(k); else openSet.add(k);
+                }
+                saveOpen();
+                render();
+            }
+
+            // Bölüm başlığı tıklaması
+            sections.forEach(s => {
+                const h = s.querySelector('.nav-group');
+                if (h) h.addEventListener('click', () => toggleSection(key(s)));
+            });
+
+            // Mod butonları
+            document.querySelectorAll('#navModeGroup button').forEach(b =>
+                b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+            // Tümünü daralt / genişlet
+            if (collapseAll) collapseAll.addEventListener('click', () => {
+                if (mode === 'default') return;
+                const allOpen = sections.every(s => openSet.has(key(s)));
+                if (allOpen) {
+                    openSet.clear();
+                } else if (mode === 'accordion') {
+                    openSet = new Set([key(sections[0])]);
+                } else {
+                    openSet = new Set(sections.map(key));
+                }
+                saveOpen();
+                render();
+            });
+
+            // Kenar çubuğu daralt/genişlet (ikon modu) — kalıcı
+            // Mobilde: .mobile-open class'ı ile sidebar overlay olarak açılır
+            // Desktop'ta: .collapsed class'ı ile 72px'e daralır
+            window.toggleSidebar = function () {
+                if (window.matchMedia('(max-width: 768px)').matches) {
+                    shell.classList.toggle('mobile-open');
+                } else {
+                    const c = shell.classList.toggle('collapsed');
+                    localStorage.setItem(LS_SIDEBAR, c ? '1' : '0');
+                }
+            };
+            if (localStorage.getItem(LS_SIDEBAR) === '1' && !window.matchMedia('(max-width: 768px)').matches) {
+                shell.classList.add('collapsed');
+            }
+            // Mobilde sidebar dışına tıklayınca kapat
+            document.addEventListener('click', function (e) {
+                if (!shell.classList.contains('mobile-open')) return;
+                if (e.target.closest('.admin-sidebar') || e.target.closest('.topbar-toggle')) return;
+                shell.classList.remove('mobile-open');
+            });
+
+            loadOpen();
+            render();
+
+            // --- Menüde arama ---
+            function normalize(s) {
+                if (!s) return '';
+                return s.toLocaleLowerCase('tr-TR')
+                    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
+                    .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+            }
+
+            function applyFilter(query) {
+                const q = normalize(query.trim());
+                if (clear) clear.style.display = query.length ? 'block' : 'none';
+                nav.classList.toggle('searching', q.length > 0);
+
+                let visibleCount = 0;
+                allLinks.forEach(a => {
+                    const txt = normalize(a.textContent || '');
+                    const match = !q || txt.indexOf(q) !== -1;
+                    a.classList.toggle('nav-hidden', !match);
+                    if (match) visibleCount++;
+                });
+
+                sections.forEach(s => {
+                    const any = Array.from(s.querySelectorAll('.nav-section-body a'))
+                        .some(a => !a.classList.contains('nav-hidden'));
+                    s.classList.toggle('nav-hidden', !any);
+                });
+
+                nav.classList.toggle('is-empty', visibleCount === 0);
+            }
+
+            if (input) {
+                input.addEventListener('input', e => applyFilter(e.target.value));
+                if (clear) clear.addEventListener('click', () => { input.value = ''; applyFilter(''); input.focus(); });
+                document.addEventListener('keydown', e => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                        e.preventDefault();
+                        input.focus();
+                        input.select();
+                    }
+                    if (e.key === 'Escape' && document.activeElement === input) {
+                        input.value = '';
+                        applyFilter('');
+                        input.blur();
+                    }
+                });
+            }
+        })();
+    </script>
+
+    <!-- Cropper.js + Admin Image Picker -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="/js/admin-image-cropper.js"></script>
+    <script src="/js/modern-alert.js"></script>
+    <script src="/js/admin-tooltip.js"></script>
+    <script src="/js/flag-emoji.js"></script>
+
+    <!-- Blazor Server -->
+    <script src="/_framework/blazor.server.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

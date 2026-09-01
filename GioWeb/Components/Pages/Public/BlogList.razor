@@ -1,0 +1,65 @@
+@page "/blog"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@implements IDisposable
+
+<PageTitle>@(SS.GetCached("company_name_tr", L["AppTitle"])) — @L["Blog"]</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@L["BlogHeaderTitle"]" Subtitle="@L["BlogHeaderSubtitle"]"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(L["Blog"]) })" />
+}
+else
+{
+<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
+    <div class="pub-container" style="text-align: center;">
+        <h1 style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0; font-size: 2.5rem;">@L["BlogHeaderTitle"]</h1>
+        <p style="color: #64748b; margin-bottom: 0; font-size: 1.1rem;">@L["BlogHeaderSubtitle"]</p>
+    </div>
+</section>
+}
+
+<section class="pub-section">
+    <div class="pub-container">
+        <div class="section-grid-3">
+            @foreach (var b in _posts)
+            {
+                <a href="/blog/@b.Slug" class="blog-card">
+                    @if (!string.IsNullOrEmpty(b.CoverImageUrl))
+                    { <img src="@b.CoverImageUrl" alt="@b.TitleTr" /> }
+                    else
+                    { <div class="product-placeholder" style="height:180px;">✍️</div> }
+                    <div class="blog-card-body">
+                        <h4>@L.GetLocalizedProperty(b, "Title")</h4>
+                        <span class="blog-date">@(b.PublishDate?.ToString("dd MMMM yyyy") ?? b.CreatedAt.ToString("dd MMMM yyyy"))</span>
+                    </div>
+                </a>
+            }
+        </div>
+        @if (!_posts.Any())
+        { <p style="text-align:center;color:#999;padding:40px;">@L["NoBlogPosts"]</p> }
+    </div>
+</section>
+
+@code {
+    private List<BlogPost> _posts = new();
+    private string _headerBg = "#fdf2e9";
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _pageVariant = await SS.GetProductsVariantAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { try { using var db = await DbFactory.CreateDbContextAsync(); _posts = await db.BlogPosts.Where(b => b.IsPublished).OrderByDescending(b => b.PublishDate ?? b.CreatedAt).ToListAsync(); StateHasChanged(); } catch { } } }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+}

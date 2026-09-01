@@ -1,0 +1,186 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@inject NatraDbContext Db
+@inject NavigationManager NavigationManager
+
+<style>
+    .order-grid-container { 
+        padding: 0; 
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+    .order-grid-header {
+        background: #f8f9fa;
+        padding: 20px;
+        border-bottom: 1px solid #eee;
+        border-radius: 8px 8px 0 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .order-grid-header h4 { 
+        margin: 0; 
+        color: #1a1a1a; 
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .rz-grid-table thead th {
+        background-color: #f1f3f5 !important;
+        color: #495057 !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        letter-spacing: 0.5px;
+    }
+    .grid-cell-tooltip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
+</style>
+
+<div class="order-grid-container">
+    <div class="order-grid-header">
+        <h4 style="display:flex;align-items:center;gap:8px;"><span class="material-icons" style="color:#c0392b;">shopping_cart</span> Sipariş Yönetimi</h4>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <input type="text" class="gw-search-inline" placeholder="Hızlı Ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+        </div>
+    </div>
+    <style>
+        .gw-search-inline { padding:8px 12px; border:1px solid #ced4da; border-radius:6px; font-size:.9rem; min-width:240px; }
+        .gw-action-btn { width:34px; height:34px; border:none; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+        .gw-action-btn .material-icons { font-size:16px; }
+        .gw-action-view { background:#3498db; }
+    </style>
+
+    <RadzenDataGrid Data="@filteredOrders" TItem="OrderViewModel" AllowPaging="true" PageSize="15" 
+                    AllowSorting="true" AllowFiltering="false"
+                    AllowColumnResize="true" Style="border: none;">
+        <Columns>
+            <RadzenDataGridColumn TItem="OrderViewModel" Property="OrderNumber" Title="Sipariş No" Width="120px">
+                <Template Context="order">
+                    <span class="grid-cell-tooltip" title="@(order.OrderNumber ?? "")">@(order.OrderNumber)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="OrderViewModel" Property="AddedDate" Title="Tarih" Width="160px">
+                <Template Context="order">
+                    @order.AddedDate.ToString("g")
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="OrderViewModel" Property="CustomerName" Title="Müşteri">
+                <Template Context="order">
+                    <span class="grid-cell-tooltip" title="@(order.CustomerName ?? "")">@(order.CustomerName)</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="OrderViewModel" Property="Price" Title="Toplam" Width="120px" TextAlign="TextAlign.Right">
+                <Template Context="order">
+                    <span style="font-weight: 700;">@order.Price.ToString("N2") ₺</span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="OrderViewModel" Property="StatusText" Title="Durum" Width="130px" TextAlign="TextAlign.Center">
+                <Template Context="order">
+                    <RadzenBadge BadgeStyle="@GetStatusStyle(order.Status)" Text="@order.StatusText" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="OrderViewModel" Title="İşlemler" Width="100px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
+                <Template Context="order">
+                    <button class="gw-action-btn gw-action-view" @onclick="@(() => OnViewOrder(order))" title="Detay"><span class="material-icons">visibility</span></button>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+<RadzenDialog />
+<RadzenNotification />
+<RadzenTooltip />
+<RadzenContextMenu />
+
+@code {
+    List<OrderViewModel> allOrders = new();
+    IEnumerable<OrderViewModel> filteredOrders;
+    string searchText = "";
+
+    [Inject] TooltipService TooltipService { get; set; }
+
+    void ShowTooltip(ElementReference elementReference, string text) {
+        TooltipService.Open(elementReference, text);
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadOrders();
+    }
+
+    void LoadOrders() {
+        // Grouping by OrderNumber to get a single row per order from the 'Order' table (which contains UserID)
+        var orders = Db.Order.ToList();
+        var users = Db.User.ToList();
+
+        allOrders = orders
+            .GroupBy(o => o.OrderNumber)
+            .Select(g => {
+                var first = g.First();
+                return new OrderViewModel {
+                    OrderNumber = first.OrderNumber,
+                    AddedDate = first.AddedDate,
+                    CustomerName = users.FirstOrDefault(u => u.ID == first.UserID)?.UserName ?? "Bilinmeyen Müşteri",
+                    Price = g.Sum(x => x.Price),
+                    Status = first.Status,
+                    StatusText = GetStatusText(first.Status)
+                };
+            })
+            .OrderByDescending(o => o.AddedDate)
+            .ToList();
+            
+        ApplyFilter();
+    }
+
+    void ApplyFilter() {
+        if (string.IsNullOrWhiteSpace(searchText)) {
+            filteredOrders = allOrders;
+        } else {
+            var search = searchText.ToLowerInvariant();
+            filteredOrders = allOrders.Where(o => 
+                (o.CustomerName?.ToLowerInvariant().Contains(search) ?? false) ||
+                (o.OrderNumber?.ToLowerInvariant().Contains(search) ?? false) ||
+                (o.StatusText?.ToLowerInvariant().Contains(search) ?? false)
+            );
+        }
+    }
+
+    void OnSearch(string value) {
+        searchText = value;
+        ApplyFilter();
+    }
+
+    void OnViewOrder(OrderViewModel order)
+    {
+        NavigationManager.NavigateTo($"/siparisdetay?ordernumber={order.OrderNumber}", true);
+    }
+
+    public class OrderViewModel
+    {
+        public string OrderNumber { get; set; }
+        public string CustomerName { get; set; }
+        public decimal Price { get; set; }
+        public DateTime AddedDate { get; set; }
+        public int Status { get; set; }
+        public string StatusText { get; set; }
+    }
+
+    BadgeStyle GetStatusStyle(int? status) => status switch {
+        1 => BadgeStyle.Info,
+        2 => BadgeStyle.Success,
+        3 => BadgeStyle.Danger,
+        4 => BadgeStyle.Warning,
+        _ => BadgeStyle.Secondary
+    };
+
+    string GetStatusText(int? status) => status switch {
+        1 => "Yeni",
+        2 => "Onaylandı",
+        3 => "İptal",
+        4 => "Hazırlanıyor",
+        _ => "Bilinmiyor"
+    };
+}

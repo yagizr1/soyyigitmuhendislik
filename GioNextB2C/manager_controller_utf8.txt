@@ -1,0 +1,1365 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using GioNextB2C.Db.Bussiness.Abstract;
+using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
+using GioNextB2C.Db.Entities.Concrete;
+using GioNextB2C.Web.Models;
+using GioNextB2C.Web.Sevices;
+using Newtonsoft.Json;
+using RestSharp;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace GioNextB2C.Web.Controllers
+{
+    public class ManagerController : Controller
+    {
+        private IBasketSessionService _basketSessionService;
+        private IBasketService _basketService;
+        private IProductService _productService;
+        private IProductImagesService _productImagesService;
+        private IOrderMailAddressService _orderMailAddressService;
+        private ISearchKeywordService _searchKeywordService;
+        private ISearchKeywordMapService _searchKeywordMapService;
+        private IBankService _bankService;
+        private IHttpContextAccessor _httpContextAccessor;
+        private readonly IHttpClientFactory _httpClientFactory;
+        NatraDbContext db = new NatraDbContext();
+
+        public ManagerController(
+            IBasketSessionService basketSessionService,
+            IHttpClientFactory httpClientFactory,
+            IBasketService basketService,
+            IOrderMailAddressService orderMailAddressService,
+            ISearchKeywordService searchKeywordService,
+            ISearchKeywordMapService searchKeywordMapService,
+            IBankService bankService,
+            IProductService productService,
+            IProductImagesService productImagesService,
+            IHttpContextAccessor httpContextAccessor)
+        {
+            _productService = productService;
+            _productImagesService = productImagesService;
+            _basketService = basketService;
+            _orderMailAddressService = orderMailAddressService;
+            _searchKeywordService = searchKeywordService;
+            _searchKeywordMapService = searchKeywordMapService;
+            _bankService = bankService;
+            _httpClientFactory = httpClientFactory;
+            _basketSessionService = basketSessionService;
+            _httpContextAccessor = httpContextAccessor;
+        }
+
+        public String ConvertImageURLToBase64(String url)
+        {
+            StringBuilder _sb = new StringBuilder();
+            Byte[] _byte = this.GetImage(url);
+            _sb.Append(Convert.ToBase64String(_byte));
+
+            return _sb.ToString();
+        }
+
+        string ReplaceName(string name)
+        {
+            return name
+                .Replace(" - ", "-")
+                .Replace(" ? ", "-")
+                .Replace(" ? -", "-")
+                .Replace(" ?", "")
+                .Replace(" ", "-")
+                .Replace("?", "")
+                .Replace(":", "-")
+                .ToLower()
+                .Replace("ç", "c")
+                .Replace("ı", "i")
+                .Replace("ş", "s")
+                .Replace("ö", "o")
+                .Replace("ü", "u")
+                .Replace("ğ", "g")
+                .Replace(",", "-")
+                .Replace("'", "-")
+                .Replace(".", "-")
+                .Replace("#", "sharp");
+        }
+
+        private byte[] GetImage(string url)
+        {
+            Stream stream = null;
+            byte[] buf;
+
+            try
+            {
+                WebProxy myProxy = new WebProxy();
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+
+                HttpWebResponse response = (HttpWebResponse)req.GetResponse();
+                stream = response.GetResponseStream();
+
+                using (BinaryReader br = new BinaryReader(stream))
+                {
+                    int len = (int)(response.ContentLength);
+                    buf = br.ReadBytes(len);
+                    br.Close();
+                }
+
+                stream.Close();
+                response.Close();
+            }
+            catch (Exception exp)
+            {
+                buf = null;
+            }
+
+            return (buf);
+        }
+
+        [Route("manager/index")]
+        [Route("manager")]
+        public ActionResult Index()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+
+            DashboardViewModel mv = new DashboardViewModel();
+            var siparissay = db.Order.GroupBy(x => x.OrderNumber).Count();
+            ViewBag.siparissay = siparissay;
+
+            var ciro = db.Order.Where(x => x.Status != 4 & x.Status != 3).Sum(c => c.Price * Convert.ToDecimal(c.Quantiy));
+            ViewBag.ciro = ciro;
+
+            var user = db.User.Count();
+            ViewBag.user = user;
+
+            ViewBag.today = db.Order.Where(c => c.AddedDate == DateTime.Now & c.Status != 4 & c.Status != 3).Sum(c => c.Price * Convert.ToDecimal(c.Quantiy));
+
+            return View();
+        }
+
+        [Route("manager/urunler")]
+        public ActionResult ProductList(int page)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            ProductAddViewsModel mv = new ProductAddViewsModel();
+            var take = 20;
+            if (page <= 0) { page = 1; }
+
+            mv.ProductsList = (from i in db.Products.OrderBy(x => x.ID) select i).Skip((page - 1) * take).Take(take).ToList();
+            mv.PaginationModel.TotalItemCount = db.Products.Count(); ;
+            mv.PaginationModel.TotalPageCount = (int)Math.Ceiling(db.Products.Count() / (double)take);
+            mv.PaginationModel.CurrentPage = page;
+
+            return View(mv);
+        }
+
+        [Route("manager/resimDosyasiOlmayanUrunler")]
+        public ActionResult ResimDosyasiOlmayanUrunler(int page)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            ProductAddViewsModel mv = new ProductAddViewsModel();
+            var take = 20;
+            if (page <= 0) { page = 1; }
+
+            var itemsHasImages = _productImagesService.GetAll(x => x.IsActive == true).GroupBy(x => x.StockCode).Select(x => x.Key);
+            var items = _productService.GetAll(x => itemsHasImages.Contains(x.stokKodu) == false);
+            mv.ProductsList = items.Skip((page - 1) * take).Take(take).ToList();
+            mv.PaginationModel.TotalItemCount = db.Products.Count(); ;
+            mv.PaginationModel.TotalPageCount = (int)Math.Ceiling(db.Products.Count() / (double)take);
+            mv.PaginationModel.CurrentPage = page;
+
+            return View(mv);
+        }
+
+        [Route("manager/siparisler")]
+        public ActionResult OrderList(int page, int type, int status, string aranan)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            UserViewModel mv = new UserViewModel();
+
+            int page1 = page;
+            if (page1 <= 0) { page = 1; }
+            else { page = page1; }
+            int pageSize = 20;
+
+            var say = db.Order.GroupBy(r => r.OrderNumber).Count();
+            if (aranan == null)
+            {
+                if (status >= 0)
+                {
+                    mv.OrderList = (from i in db.Order.OrderByDescending(x => x.OrderHId) select i).ToList();
+                    say = db.Order.GroupBy(r => r.OrderNumber).Count();
+                }
+
+                if (status >= 1)
+                {
+                    mv.OrderList = (from i in db.Order.OrderByDescending(x => x.OrderHId) where i.Status == status select i).ToList();
+                    say = db.Order.Where(o => o.Status == status).GroupBy(r => r.OrderNumber).Count();
+                }
+            }
+            if (aranan != null)
+            {
+                if (status >= 0)
+                {
+                    mv.OrderList = (from i in db.Order.OrderByDescending(x => x.OrderHId) where i.OrderNumber == aranan select i).ToList();
+                    say = db.Order.Where(o => o.OrderNumber == aranan).GroupBy(r => r.OrderNumber).Count();
+                }
+                if (status >= 1)
+                {
+                    mv.OrderList = (from i in db.Order.OrderByDescending(x => x.OrderHId) where i.Status == status & i.OrderNumber == aranan select i).ToList();
+                    say = db.Order.Where(o => o.OrderNumber == aranan & o.Status == status).GroupBy(r => r.OrderNumber).Count();
+                }
+            }
+
+            //mv.PaginationModel.TotalItemCount = totalCount;
+            mv.PaginationModel.TotalPageCount = (int)Math.Ceiling(say / (double)pageSize);
+            mv.PaginationModel.CurrentPage = page;
+            mv.PaginationModel.Status = status;
+
+            return View(mv);
+        }
+
+        [Route("manager/kullanicilar")]
+        public ActionResult Users(int page)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+
+            int page1 = page;
+            if (page1 <= 0) { page = 1; }
+            else { page = page1; }
+            int pageSize = 20;
+
+            UserViewModel vm = new UserViewModel();
+            vm.UserList = (from i in db.User select i).Skip(pageSize * page - 20).Take(pageSize).ToList();
+
+            int totalItemCount = db.User.Count();
+            vm.PaginationModel.TotalItemCount = totalItemCount;
+            vm.PaginationModel.TotalPageCount = (int)Math.Ceiling(totalItemCount / (double)pageSize);
+            vm.PaginationModel.CurrentPage = page;
+
+            return View(vm);
+        }
+
+        [Route("manager/userupdate")]
+        public ActionResult UsersUpdate(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            CartSummaryViewModel cartSummary = new CartSummaryViewModel();
+            cartSummary.UserList = (from u in db.User where u.ID == id select u).ToList();
+            cartSummary.DistrictList = (from d in db.District select d).ToList();
+            cartSummary.CityList = (from c in db.City select c).ToList();
+            ViewBag.ID = id;
+
+            return View(cartSummary);
+        }
+
+        [HttpPost]
+        [Route("manager/userupdate")]
+        public ActionResult UsersUpdate(User user, int id)
+        {
+            var ay3 = DateTime.Now.Month;
+            var tarih2 = DateTime.Now.Day + "." + ay3 + "." + DateTime.Now.Year;
+            var uye = id;
+            var basket = _basketSessionService.GetBasket();
+            CartSummaryViewModel cartSummary = new CartSummaryViewModel
+            {
+                Basket = basket
+            };
+
+            cartSummary.User = (from up in db.User where up.ID == uye select up).FirstOrDefault();
+            cartSummary.User.TC = user.TC;
+            cartSummary.User.UserName = user.UserName;
+            cartSummary.User.UserAddressAciklama = user.UserAddressAciklama;
+            cartSummary.User.UserEmail = user.UserEmail;
+            cartSummary.User.UserPhone = user.UserPhone;
+            cartSummary.User.UserAddress = user.UserAddress;
+            cartSummary.User.UserPostCode = user.UserPostCode;
+            cartSummary.User.UserIlceId = user.UserIlceId;
+            cartSummary.User.UserILId = user.UserILId;
+            cartSummary.User.TC2 = user.TC2;
+            cartSummary.User.UserName2 = user.UserName2;
+            cartSummary.User.UserAddressAciklama2 = user.UserAddressAciklama2;
+            cartSummary.User.UserEmail2 = user.UserEmail2;
+            cartSummary.User.UserPhone2 = user.UserPhone2;
+            cartSummary.User.UserAddress2 = user.UserAddress2;
+            cartSummary.User.UserPostCode2 = user.UserPostCode2;
+            cartSummary.User.UserIlceId2 = user.UserIlceId2;
+            cartSummary.User.UserILId2 = user.UserILId2;
+
+            db.SaveChanges();
+            cartSummary.UserList = (from u in db.User where u.ID == id select u).ToList();
+            cartSummary.DistrictList = (from d in db.District select d).ToList();
+            cartSummary.CityList = (from c in db.City select c).ToList();
+
+            ViewBag.ID = id;
+
+            return View(cartSummary);
+        }
+
+        [Route("manager/kategoriler")]
+        public ActionResult CategoryList(int page)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            CategoryViewsModel mv = new CategoryViewsModel();
+            var take = 20;
+            int page1 = page;
+            if (page1 <= 0) { page = 1; }
+            else { page = page1; }
+            int pageSize = 20;
+
+            mv.CategoryList = (from i in db.Categories.OrderByDescending(x => x.ID) select i).Skip((page - 1) * pageSize).Take(take).ToList();
+
+            int totalItemCount = db.Categories.Count();
+            mv.PaginationModel.TotalItemCount = totalItemCount;
+            mv.PaginationModel.TotalPageCount = (int)Math.Ceiling(totalItemCount / (double)pageSize);
+            mv.PaginationModel.CurrentPage = page;
+
+            return View(mv);
+        }
+
+        [Route("manager/modeller")]
+        public ActionResult ModelList(int page)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            ModelViewModel mv = new ModelViewModel();
+            var take = 20;
+            int page1 = page;
+            if (page1 <= 0) { page = 1; }
+            else { page = page1; }
+            int pageSize = 20;
+
+            mv.ModelList = (from i in db.Modeller.OrderByDescending(x => x.ID) select i).Skip((page - 1) * pageSize).Take(take).ToList();
+
+            int totalItemCount = db.Modeller.Count();
+            mv.PaginationModel.TotalItemCount = totalItemCount;
+            mv.PaginationModel.TotalPageCount = (int)Math.Ceiling(totalItemCount / (double)pageSize);
+            mv.PaginationModel.CurrentPage = page;
+
+            return View(mv);
+        }
+
+        [Route("manager/siparisdetay")]
+        public ActionResult OrderDetail(string ordernumber)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            OrderViewModel mv = new OrderViewModel();
+            mv.OrderList = (from order in db.Order where order.OrderNumber == ordernumber select order).ToList();
+            mv.BankList = (from i in db.Bank select i).ToList();
+            mv.KargoLsit = (from k in db.Kargo where k.Aktif == 1 select k).ToList();
+            mv.CityList = (from c in db.City select c).ToList();
+            mv.DistrictList = (from d in db.District select d).ToList();
+            var ciro = db.Order.Where(x => x.OrderNumber == ordernumber).Sum(c => c.Price * Convert.ToDecimal(c.Quantiy));
+            ViewBag.sepettoplam = ciro;
+            return View(mv);
+        }
+
+        [HttpPost]
+        [Route("manager/siparisdetay")]
+        public ActionResult OrderDetail(Order orders, string ordernumber)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            OrderViewModel mv = new OrderViewModel();
+            if (orders.Status >= 0)
+            {
+                mv.OrderList = (from x in db.Order where x.OrderNumber == ordernumber select x).ToList();
+                mv.BankList = (from i in db.Bank select i).ToList();
+                mv.KargoLsit = (from k in db.Kargo where k.Aktif == 1 select k).ToList();
+                mv.CityList = (from c in db.City select c).ToList();
+                mv.DistrictList = (from d in db.District select d).ToList();
+                foreach (var x in mv.OrderList)
+                {
+                    mv.OrderList.FirstOrDefault();
+                    x.Status = orders.Status;
+                    db.SaveChanges();
+                }
+            }
+
+            var ciro = db.Order.Where(x => x.OrderNumber == ordernumber).Sum(c => c.Price * c.Quantiy);
+            ViewBag.sepettoplam = ciro;
+            mv.OrderList = (from order in db.Order where order.OrderNumber == ordernumber select order).ToList();
+
+            return View(mv);
+        }
+
+        [Route("manager/bannerekle")]
+        public ActionResult BannerAdd()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            return View();
+        }
+
+        [Route("manager/bannerlist")]
+        public ActionResult BannerList()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            BannerViewModel vm = new BannerViewModel();
+            vm.BannerList = (from i in db.Banner select i).ToList();
+            return View(vm);
+        }
+
+        [Route("manager/kargolist")]
+        public ActionResult Shipment()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            ShipmentViewModel mv = new ShipmentViewModel();
+            mv.KargoLsit = (from i in db.Kargo select i).ToList();
+            return View(mv);
+        }
+
+        [Route("manager/banklist")]
+        public ActionResult Bank()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            BankViewModel mv = new BankViewModel();
+            mv.BankList = (from i in db.Bank select i).ToList();
+            return View(mv);
+        }
+
+        [Route("manager/kargoadd")]
+        public ActionResult ShipmentAdd()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            return View();
+        }
+
+        [HttpGet]
+        [Route("manager/bankadd")]
+        public ActionResult BankAdd()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            return View();
+        }
+
+        [HttpPost]
+        [Route("manager/banneradd")]
+        public ActionResult BannerAdd(IFormFile[] BannerPathFile, Banner banners)
+        {
+
+            BannerViewModel vm = new BannerViewModel();
+            Random rand = new Random();
+            int number = rand.Next(0, 100000);
+            foreach (IFormFile photo in BannerPathFile)
+            {
+                var path = Path.Combine("wwwroot/Content/images/banner", Guid.NewGuid() + "&" + photo.FileName);
+                var stream = new FileStream(path, FileMode.Create);
+                photo.CopyToAsync(stream);
+                var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                banners.BannerPath = path2;
+                vm.BannerList = (from x in db.Banner.OrderByDescending(x => x.BannerID) select x).Take(1).ToList();
+                var idy = 0;
+                foreach (var id in vm.BannerList)
+                {
+                    idy = id.BannerID;
+                }
+                var ay = DateTime.Now.Month;
+                string ay2 = "0" + ay;
+                var tarih = DateTime.Now.Day + "-" + ay2 + "-" + DateTime.Now.Year;
+                banners.BannerID = idy + 1;
+                db.Banner.Add(banners);
+                db.SaveChanges();
+            }
+            ViewBag.mesaj = "Banner Eklendi";
+            return RedirectToAction("bannerlist");
+        }
+
+        [HttpPost]
+        [Route("manager/kargoadd")]
+        public ActionResult ShipmentAdd(IFormFile[] LogoPathFile, Kargo kargo)
+        {
+            ShipmentViewModel mv = new ShipmentViewModel();
+            foreach (IFormFile photo in LogoPathFile)
+            {
+                var path = Path.Combine("wwwroot/Content/images/shipment", Guid.NewGuid() + "&" + photo.FileName);
+                var stream = new FileStream(path, FileMode.Create);
+                photo.CopyToAsync(stream);
+                var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                kargo.KargoLogo = path2;
+                db.Kargo.Add(kargo);
+                db.SaveChanges();
+            }
+
+            ViewBag.mesaj = "Kargo Eklendi";
+            return RedirectToAction("kargolist");
+        }
+
+        [HttpPost]
+        [Route("manager/bankadd")]
+        public ActionResult BankAdd(IFormFile[] LogoPathFile, Bank bank)
+        {
+            BankViewModel mv = new BankViewModel();
+            foreach (IFormFile photo in LogoPathFile)
+            {
+                var path = Path.Combine("wwwroot/Content/images/bank", Guid.NewGuid() + "&" + photo.FileName);
+                var stream = new FileStream(path, FileMode.Create);
+                photo.CopyToAsync(stream);
+                var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                bank.BankLogo = path2;
+                db.Bank.Add(bank);
+                db.SaveChanges();
+            }
+
+            ViewBag.mesaj = "Banka Eklendi";
+            return RedirectToAction("banklist");
+        }
+
+        [Route("manager/bannerupdate")]
+        public ActionResult BannerUpdate(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            BannerViewModel vm = new BannerViewModel();
+            vm.BannerList = (from i in db.Banner where i.BannerID == id select i).ToList();
+            return View(vm);
+        }
+
+        [Route("manager/bankupdate")]
+        public ActionResult BankUpdate(int id)
+        {
+            int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+            int adminkontol = 1;
+            if (userkontrolrole != adminkontol)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            BankViewModel vm = new BankViewModel();
+            vm.BankList = (from i in db.Bank where i.BankID == id select i).ToList();
+            return View(vm);
+        }
+
+
+        [Route("manager/shipmentupdate")]
+        public ActionResult ShipmentUpdate(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            ShipmentViewModel vm = new ShipmentViewModel();
+            vm.KargoLsit = (from i in db.Kargo where i.KargoID == id select i).ToList();
+            return View(vm);
+        }
+
+        [HttpPost]
+        [Route("manager/shipmentupdate")]
+        public ActionResult ShipmentUpdate(IFormFile[] LogoPathFile, Kargo kargo, int id)
+        {
+
+            ShipmentViewModel vm = new ShipmentViewModel();
+            Random rand = new Random();
+            int number = rand.Next(0, 100000);
+
+            if (LogoPathFile != null)
+            {// fotograf yükleme
+                foreach (IFormFile photo in LogoPathFile)
+                {
+                    var path = Path.Combine("wwwroot/Content/images/shipment", Guid.NewGuid() + "&" + photo.FileName);
+                    var stream = new FileStream(path, FileMode.Create);
+                    photo.CopyToAsync(stream);
+                    var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                    vm.Kargo = (from i in db.Kargo where i.KargoID == id select i).FirstOrDefault();
+                    vm.Kargo.KargoName = kargo.KargoName;
+                    vm.Kargo.KargoFiyat = kargo.KargoFiyat;
+                    vm.Kargo.KapidaOdeme = kargo.KapidaOdeme;
+                    vm.Kargo.Aktif = kargo.Aktif;
+                    vm.Kargo.KargoLogo = path2;
+                    db.SaveChanges();
+                }
+            }
+            vm.Kargo = (from i in db.Kargo where i.KargoID == id select i).FirstOrDefault();
+            vm.Kargo.KargoName = kargo.KargoName;
+            vm.Kargo.KargoFiyat = kargo.KargoFiyat;
+            vm.Kargo.KapidaOdeme = kargo.KapidaOdeme;
+            vm.Kargo.Aktif = kargo.Aktif;
+            db.SaveChanges();
+            ViewBag.mesaj = "Kargo Güncellendi";
+            return RedirectToAction("kargolist");
+
+
+        }
+
+        [HttpPost]
+        [Route("manager/bankupdate")]
+        public ActionResult BankUpdate(IFormFile[] LogoPathFile, Bank Bank, int id)
+        {
+            BankViewModel vm = new BankViewModel();
+            Random rand = new Random();
+            int number = rand.Next(0, 100000);
+
+            if (LogoPathFile != null)
+            {// fotograf yükleme
+                foreach (IFormFile photo in LogoPathFile)
+                {
+                    var path = Path.Combine("wwwroot/Content/images/bank", Guid.NewGuid() + "&" + photo.FileName);
+                    var stream = new FileStream(path, FileMode.Create);
+                    photo.CopyToAsync(stream);
+                    var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                    vm.Bank = (from i in db.Bank where i.BankID == id select i).FirstOrDefault();
+                    vm.Bank.BankLogo = path2;
+                    db.SaveChanges();
+                }
+            }
+            vm.Bank = (from i in db.Bank where i.BankID == id select i).FirstOrDefault();
+            vm.Bank.BankName = Bank.BankName;
+            vm.Bank.BankIban = Bank.BankIban;
+
+
+            db.SaveChanges();
+            ViewBag.mesaj = "Banka Güncellendi";
+            return RedirectToAction("Banklist");
+        }
+
+        [HttpPost]
+        [Route("manager/bannerupdate")]
+        public ActionResult BannerUpdate(IFormFile[] BannerPathFile, Banner banners, int id)
+        {
+            BannerViewModel vm = new BannerViewModel();
+            Random rand = new Random();
+            int number = rand.Next(0, 100000);
+
+            if (BannerPathFile != null)
+            {// fotograf yükleme
+                foreach (IFormFile photo in BannerPathFile)
+                {
+                    var path = Path.Combine("wwwroot/Content/images/banner", Guid.NewGuid() + "&" + photo.FileName);
+                    var stream = new FileStream(path, FileMode.Create);
+                    photo.CopyToAsync(stream);
+                    var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                    vm.Banner = (from i in db.Banner where i.BannerID == id select i).FirstOrDefault();
+                    vm.Banner.BannerPath = path2;
+                    db.SaveChanges();
+                }
+            }
+            vm.Banner = (from i in db.Banner where i.BannerID == id select i).FirstOrDefault();
+            vm.Banner.BannerTitle = banners.BannerTitle;
+            vm.Banner.BannerType = banners.BannerType;
+            vm.Banner.BannerUrl = banners.BannerUrl;
+            db.SaveChanges();
+            ViewBag.mesa = "Banner Güncellendi";
+            return RedirectToAction("bannerlist");
+        }
+
+        [Route("manager/bannerdelete")]
+        public ActionResult BannerDelete(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            var idbul = db.Banner.Find(id);
+            if (idbul != null)
+            {
+                db.Banner.Remove(idbul);
+                db.SaveChanges();
+            }
+            return RedirectToAction("BannerList");
+        }
+
+        [Route("manager/shipmentdelete")]
+        public ActionResult ShipmentDelete(int id)
+        {
+            int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+            int adminkontol = 1;
+            if (userkontrolrole != adminkontol)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            var idbul = db.Kargo.Find(id);
+            if (idbul != null)
+            {
+                db.Kargo.Remove(idbul);
+                db.SaveChanges();
+            }
+            return RedirectToAction("kargolist");
+        }
+
+        [Route("manager/bankdelete")]
+        public ActionResult BankDelete(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            var idbul = db.Bank.Find(id);
+            if (idbul != null)
+            {
+                db.Bank.Remove(idbul);
+                db.SaveChanges();
+            }
+            return RedirectToAction("kargolist");
+        }
+
+        [Route("manager/settings")]
+        public ActionResult Settings()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            SettingsViewModel mv = new SettingsViewModel();
+            mv.SettingsList = (from i in db.Settings select i).ToList();
+
+            return View(mv);
+        }
+
+        [HttpPost]
+        [Route("manager/settings")]
+        public ActionResult Settings(IFormFile[] LogoPathFile, Settings settings, int id)
+        {
+            int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+            int adminkontol = 1;
+            if (userkontrolrole != adminkontol)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            SettingsViewModel mv = new SettingsViewModel();
+
+            if (LogoPathFile != null)
+            {
+                foreach (IFormFile photo in LogoPathFile)
+                {
+                    var path = Path.Combine("wwwroot/Content/images/logo", Guid.NewGuid() + "&" + photo.FileName);
+                    var stream = new FileStream(path, FileMode.Create);
+                    photo.CopyToAsync(stream);
+
+                    var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                    mv.Settings = (from i in db.Settings where i.SettingID == id select i).FirstOrDefault();
+                    mv.Settings.Logo = path2;
+
+                    db.SaveChanges();
+                }
+            }
+
+            mv.Settings = (from i in db.Settings where i.SettingID == id select i).FirstOrDefault();
+            mv.Settings.Address = settings.Address;
+            mv.Settings.CompanyName = settings.CompanyName;
+            mv.Settings.Description = settings.Description;
+            mv.Settings.Email = settings.Email;
+            mv.Settings.Facebook = settings.Facebook;
+            mv.Settings.GgUID = settings.GgUID;
+            mv.Settings.Instagram = settings.Instagram;
+            mv.Settings.Keyword = settings.Keyword;
+            mv.Settings.Map = settings.Map;
+            mv.Settings.Mobile = settings.Mobile;
+            mv.Settings.Phone = settings.Phone;
+            mv.Settings.Title = settings.Title;
+            mv.Settings.Twitter = settings.Twitter;
+            mv.Settings.WorkTime = settings.WorkTime;
+            mv.Settings.ApiKey = settings.ApiKey;
+            mv.Settings.SecretKey = settings.SecretKey;
+            mv.Settings.Reservation = settings.Reservation;
+            mv.Settings.SiteAddress = settings.SiteAddress;
+            mv.Settings.AnsayfaKatLimit = settings.AnsayfaKatLimit;
+            mv.Settings.MenuLimit = settings.MenuLimit;
+            mv.Settings.UcretsizKargo = settings.UcretsizKargo;
+            mv.Settings.SayfadaGoster = settings.SayfadaGoster;
+            mv.Settings.AALimit = settings.AALimit;
+            //mv.Settings.Theme = settings.Theme;
+            //mv.Settings.MenuDesign = settings.MenuDesign;
+            mv.Settings.TeslimatSaat = settings.TeslimatSaat;
+            mv.Settings.KartIleOdeme = settings.KartIleOdeme;
+            mv.Settings.HavaleIleOdeme = settings.HavaleIleOdeme;
+            mv.Settings.KapidaOdeme = settings.KapidaOdeme;
+            db.SaveChanges();
+
+            mv.SettingsList = (from i in db.Settings select i).ToList();
+
+            return View(mv);
+        }
+
+        [Route("manager/sayfaduzenle")]
+        public ActionResult PageUpdate(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+
+            PageViewModel mv = new PageViewModel();
+            mv.PageList = (from i in db.Page where i.PageID == id select i).ToList();
+
+            return View(mv);
+        }
+
+
+        [HttpPost]
+        [Route("manager/sayfaduzenle")]
+        public ActionResult PageUpdate(Page pages, int id)
+        {
+            PageViewModel mv = new PageViewModel();
+            mv.Page = (from i in db.Page where i.PageID == id select i).FirstOrDefault();
+            //mv.Page.PageName = pages.PageName;
+            mv.Page.PageContent = pages.PageContent;
+            db.SaveChanges();
+
+            mv.PageList = (from i in db.Page where i.PageID == id select i).ToList();
+
+            return View(mv);
+        }
+
+
+        [Route("manager/sayfalar")]
+        public ActionResult PageList()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            PageViewModel mv = new PageViewModel();
+            mv.PageList = (from i in db.Page select i).ToList();
+
+            return View(mv);
+        }
+
+        [HttpGet]
+        [Route("manager/kategoriduzenle")]
+        public ActionResult CategoryUpdate(int id)
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return RedirectToAction("login", "manager");
+            }
+            if (HttpContext.Session.GetString("role") != null)
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return RedirectToAction("login", "manager");
+                }
+            }
+            CategoryViewsModel mv = new CategoryViewsModel();
+            mv.CategoryList = (from i in db.Categories where i.ID == id select i).ToList();
+            ViewBag.id = id;
+            mv.SettingsList = (from s in db.Settings select s).ToList();
+
+            return View(mv);
+        }
+
+        [HttpPost]
+        [Route("manager/kategoriduzenle")]
+        public ActionResult CategoryUpdate(IFormFile[] BannerPathFile, int id, int n11Id2)
+        {
+            var splitid = n11Id2;
+            var splitcattree = n11Id2.ToString();
+
+            CategoryViewsModel mv = new CategoryViewsModel();
+            if (BannerPathFile != null)
+            {
+                foreach (IFormFile photo in BannerPathFile)
+                {
+                    var path = Path.Combine("wwwroot/Content/images/categories", Guid.NewGuid() + "&" + photo.FileName);
+                    var stream = new FileStream(path, FileMode.Create);
+                    photo.CopyToAsync(stream);
+
+                    var path2 = path.Substring(path.IndexOf("wwwroot") + 7).Replace(@"\", "/");
+                    mv.Category = (from i in db.Categories where i.ID == id select i).FirstOrDefault();
+                    mv.Category.BannerPath = path2;
+
+                    db.SaveChanges();
+                }
+            }
+
+            mv.Category = (from i in db.Categories where i.ID == id select i).FirstOrDefault();
+            mv.Category.n11ID = splitid;
+            mv.Category.n11CatTree = splitcattree;
+            db.SaveChanges();
+            mv.SettingsList = (from s in db.Settings select s).ToList();
+
+            return RedirectToAction("kategoriler");
+        }
+
+        [Route("manager/orderMailAddressList")]
+        public ActionResult OrderMailAddressList()
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View(_orderMailAddressService.GetAll());
+        }
+
+        [HttpGet]
+        [Route("manager/orderMailAddressAdd")]
+        public ActionResult OrderMailAddressAdd()
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View();
+        }
+
+        [HttpPost]
+        [Route("manager/orderMailAddressAdd")]
+        public ActionResult OrderMailAddressAdd(OrderMailAddress orderMailAddress)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            orderMailAddress.CreateDate = DateTime.Now;
+            _orderMailAddressService.Add(orderMailAddress);
+            return RedirectToAction("orderMailAddressList", "manager");
+        }
+
+        [HttpGet]
+        [Route("manager/orderMailAddressUpdate")]
+        public ActionResult OrderMailAddressUpdate(int id)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View(_orderMailAddressService.GetByID(id));
+        }
+
+        [HttpPost]
+        [Route("manager/orderMailAddressUpdate")]
+        public ActionResult OrderMailAddressUpdate(OrderMailAddress orderMailAddress)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            orderMailAddress.CreateDate = _orderMailAddressService.GetByID(orderMailAddress.OrderMailId).CreateDate;
+            orderMailAddress.ModifyDate = DateTime.Now;
+            _orderMailAddressService.Update(orderMailAddress);
+            return RedirectToAction("orderMailAddressList", "manager");
+        }
+
+        [HttpGet]
+        [Route("manager/orderMailAddressDelete")]
+        public ActionResult OrderMailAddressDelete(int id)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            _orderMailAddressService.Delete(_orderMailAddressService.GetByID(id));
+            return RedirectToAction("orderMailAddressList", "manager");
+        }
+
+        [Route("manager/searchKeywordMappingList")]
+        public ActionResult SearchKeywordMappingList()
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View(_searchKeywordService.GetAll());
+        }
+
+        [HttpGet]
+        [Route("manager/searchKeywordMappingAdd")]
+        public ActionResult SearchKeywordMappingAdd()
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View();
+        }
+
+        [HttpPost]
+        [Route("manager/searchKeywordMappingAdd")]
+        public ActionResult SearchKeywordMappingAdd(SearchKeyword searchKeyword)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            searchKeyword.RecDate = DateTime.Now;
+            _searchKeywordService.Add(searchKeyword);
+            return RedirectToAction("searchKeywordMappingList", "manager");
+        }
+
+        [HttpGet]
+        [Route("manager/searchKeywordMappingUpdate")]
+        public ActionResult SearchKeywordMappingUpdate(string searchKeywordKey)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            return View(_searchKeywordService.GetByKey(searchKeywordKey));
+        }
+
+        [HttpPost]
+        [Route("manager/searchKeywordMappingUpdate")]
+        public ActionResult SearchKeywordMappingUpdate(SearchKeyword searchKeyword)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            searchKeyword.RecDate = _searchKeywordService.GetByKey(searchKeyword.SearchKeywordKey).RecDate;
+            searchKeyword.MRecDate = DateTime.Now;
+            _searchKeywordService.Update(searchKeyword);
+            return RedirectToAction("searchKeywordMappingList", "manager");
+        }
+
+        [HttpGet]
+        [Route("manager/searchKeywordMappingDelete")]
+        public ActionResult SearchKeywordMapppingDelete(string searchKeywordKey)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            _searchKeywordService.Delete(_searchKeywordService.GetByKey(searchKeywordKey));
+
+            var mapItems = _searchKeywordMapService.GetAll(x => x.SearchKeywordKey == searchKeywordKey);
+            foreach (var mapItem in mapItems)
+            {
+                _searchKeywordMapService.Delete(mapItem);
+            }
+
+            return RedirectToAction("searchKeywordMappingList", "manager");
+        }
+
+        [Route("manager/searchKeywordMappingMap")]
+        public ActionResult SearchKeywordMappingMap(string searchKeywordKey)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            SearchKeywordKeyMapViewModel searchKeywordKeyMapViewModel = new SearchKeywordKeyMapViewModel();
+            searchKeywordKeyMapViewModel.SearchKeywordKey = searchKeywordKey;
+            searchKeywordKeyMapViewModel.SearchKeywordMapList = _searchKeywordMapService.GetAll(x => x.SearchKeywordKey == searchKeywordKey);
+
+            return View(searchKeywordKeyMapViewModel);
+        }
+
+        [HttpPost]
+        [Route("manager/searchKeywordMappingMapAdd")]
+        public ActionResult SearchKeywordMappingMapAdd(SearchKeywordMap searchKeywordMap)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            searchKeywordMap.RecDate = DateTime.Now;
+            _searchKeywordMapService.Add(searchKeywordMap);
+            return RedirectToAction("searchKeywordMappingMap", "manager", new { @searchKeywordKey = searchKeywordMap.SearchKeywordKey });
+        }
+
+        [HttpGet]
+        [Route("manager/searchKeywordMappingMapDelete")]
+        public ActionResult SearchKeywordMappingMapDelete(string searchKeywordKey, string searchKeywordValue)
+        {
+            if (CheckAuth() == false)
+            {
+                return RedirectToAction("login", "manager");
+            }
+
+            _searchKeywordMapService.Delete(_searchKeywordMapService.GetByKey(searchKeywordKey, searchKeywordValue));
+            return RedirectToAction("searchKeywordMappingMap", "manager", new { @searchKeywordKey = searchKeywordKey });
+        }
+
+        [HttpGet]
+        [Route("manager/checkAnyBank")]
+        public bool CheckAnyBank()
+        {
+            return _bankService.GetAll().Any();
+        }
+
+        private bool CheckAuth()
+        {
+            if (HttpContext.Session.GetString("role") == null)
+            {
+                return false;
+            }
+            else
+            {
+                int userkontrolrole = Convert.ToInt32(HttpContext.Session.GetString("role").ToString());
+                int adminkontol = 1;
+                if (userkontrolrole != adminkontol)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+}
+

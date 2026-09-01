@@ -1,0 +1,248 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.JSInterop
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<style>
+    .sp-layout { display:grid; grid-template-columns:340px 1fr; gap:14px; height:calc(100vh - 200px); min-height:520px; }
+    @@media (max-width:1100px) { .sp-layout { grid-template-columns:1fr; } }
+    .sp-card { background:#fff; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.05); display:flex; flex-direction:column; overflow:hidden; }
+    .sp-thread-list { overflow-y:auto; flex:1; }
+    .sp-thread { padding:12px 14px; border-bottom:1px solid #f1f3f5; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
+    .sp-thread:hover { background:#fafbfc; }
+    .sp-thread.active { background:#fef2f2; border-left:3px solid #c0392b; padding-left:11px; }
+    .sp-avatar { width:38px; height:38px; border-radius:50%; background:#e0e7ff; color:#3730a3; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.9rem; flex-shrink:0; }
+    .sp-thread-info { flex:1; min-width:0; }
+    .sp-thread-name { font-weight:700; font-size:.9rem; color:#1a1d24; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; justify-content:space-between; gap:6px; }
+    .sp-thread-time { font-weight:400; color:#94a3b8; font-size:.72rem; flex-shrink:0; }
+    .sp-thread-msg { font-size:.78rem; color:#6c757d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+    .sp-unread { background:#c0392b; color:#fff; min-width:18px; height:18px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:.65rem; font-weight:700; padding:0 5px; }
+
+    .sp-chat-header { padding:14px 18px; border-bottom:1px solid #e9ecef; display:flex; align-items:center; gap:10px; }
+    .sp-chat-header h5 { margin:0; font-weight:700; }
+    .sp-chat-msgs { flex:1; overflow-y:auto; padding:18px; background:#f8f9fa; display:flex; flex-direction:column; gap:10px; }
+    .msg { max-width:75%; padding:10px 14px; border-radius:14px; font-size:.9rem; line-height:1.4; word-break:break-word; }
+    .msg-customer { background:#fff; border:1px solid #e9ecef; align-self:flex-start; border-bottom-left-radius:4px; }
+    .msg-operator { background:#c0392b; color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+    .msg-ai { background:#e0e7ff; color:#3730a3; align-self:flex-start; border-bottom-left-radius:4px; }
+    .msg-system { background:transparent; color:#94a3b8; align-self:center; font-size:.78rem; font-style:italic; }
+    .msg-time { font-size:.65rem; opacity:.7; margin-top:3px; }
+
+    .sp-chat-input { padding:12px 14px; border-top:1px solid #e9ecef; display:flex; gap:8px; }
+    .sp-chat-input input { flex:1; padding:10px 14px; border:1px solid #ced4da; border-radius:24px; font-size:.9rem; }
+    .sp-send-btn { background:#c0392b; color:#fff; border:none; width:42px; height:42px; border-radius:50%; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+    .sp-send-btn:hover { background:#a93226; }
+    .sp-send-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+    .sp-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#94a3b8; gap:10px; padding:40px; text-align:center; }
+    .sp-empty .material-icons { font-size:64px; opacity:.5; }
+</style>
+
+<div class="sp-layout">
+    <div class="sp-card">
+        <div style="padding:12px 14px; border-bottom:1px solid #e9ecef; display:flex; align-items:center; gap:8px;">
+            <span class="material-icons" style="color:#c0392b;">forum</span>
+            <strong style="flex:1;">Müşteri Sohbetleri</strong>
+            <button @onclick="LoadThreads" style="background:none; border:none; cursor:pointer; color:#6c757d; padding:4px;" title="Yenile"><span class="material-icons" style="font-size:18px;">refresh</span></button>
+        </div>
+        <div class="sp-thread-list">
+            @if (threads != null && threads.Any())
+            {
+                foreach (var t in threads)
+                {
+                    <div class="sp-thread @(activeThread == t.threadId ? "active" : "")" @onclick="@(() => SelectThread(t.threadId))">
+                        <div class="sp-avatar">@(string.IsNullOrEmpty(t.threadId) ? "?" : t.threadId.Substring(0, 1).ToUpper())</div>
+                        <div class="sp-thread-info">
+                            <div class="sp-thread-name">
+                                <span>@(string.IsNullOrEmpty(t.threadId) ? "Anonim" : (t.threadId.Length > 14 ? t.threadId.Substring(0, 14) : t.threadId))</span>
+                                <span class="sp-thread-time">@t.lastTime</span>
+                            </div>
+                            <div class="sp-thread-msg">
+                                @(string.IsNullOrEmpty(t.lastMsg) ? "" : (t.lastMsg.Length > 50 ? t.lastMsg.Substring(0, 50) + "..." : t.lastMsg))
+                            </div>
+                        </div>
+                        @if (t.unread > 0)
+                        {
+                            <span class="sp-unread">@t.unread</span>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="sp-empty"><span class="material-icons">inbox</span><p>Sohbet yok</p></div>
+            }
+        </div>
+    </div>
+
+    <div class="sp-card">
+        @if (string.IsNullOrEmpty(activeThread))
+        {
+            <div class="sp-empty">
+                <span class="material-icons">chat</span>
+                <h5 style="margin:0; font-weight:700;">Sol panelden bir sohbet seçin</h5>
+                <p style="margin:0; font-size:.85rem;">Müşterinizin mesajlarına buradan yanıt verebilirsiniz.</p>
+            </div>
+        }
+        else
+        {
+            <div class="sp-chat-header">
+                <div class="sp-avatar">@(activeThread.Length > 0 ? activeThread.Substring(0, 1).ToUpper() : "?")</div>
+                <div style="flex:1;">
+                    <h5>@(string.IsNullOrEmpty(activeCustomer) ? activeThread : activeCustomer)</h5>
+                    <small style="color:#94a3b8;">Thread: @activeThread</small>
+                </div>
+            </div>
+            <div class="sp-chat-msgs" id="spChatMsgs">
+                @if (messages != null)
+                {
+                    foreach (var m in messages)
+                    {
+                        var cls = m.sender switch { "customer" => "msg-customer", "operator" => "msg-operator", "ai" => "msg-ai", _ => "msg-system" };
+                        <div class="msg @cls">
+                            <div>@m.body</div>
+                            <div class="msg-time">@m.createdAt</div>
+                        </div>
+                    }
+                }
+            </div>
+            <div class="sp-chat-input">
+                <input type="text" @bind="reply" @bind:event="oninput" @onkeydown="OnEnter" placeholder="Yanıtınızı yazın..." />
+                <button class="sp-send-btn" @onclick="SendReply" disabled="@string.IsNullOrWhiteSpace(reply)">
+                    <span class="material-icons">send</span>
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<RadzenNotification />
+
+@code {
+    private record ThreadVm(string threadId, string lastMsg, string lastTime, int unread);
+    private record MessageVm(int id, string sender, string body, string createdAt);
+
+    private List<ThreadVm> threads = new();
+    private string activeThread;
+    private string activeCustomer;
+    private List<MessageVm> messages;
+    private string reply;
+    private System.Threading.Timer pollTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadThreads();
+        // Her 8 saniyede bir thread'leri ve aktif sohbeti yenile
+        pollTimer = new System.Threading.Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                await LoadThreads();
+                if (!string.IsNullOrEmpty(activeThread)) await LoadMessages(activeThread, scrollToBottom: false);
+                StateHasChanged();
+            });
+        }, null, 8000, 8000);
+    }
+
+    private async Task LoadThreads()
+    {
+        try
+        {
+            // EF group-by complex aggregations çevirilemediği için client-side group yapıyoruz.
+            var raw = await Db.SupportMessage.OrderByDescending(m => m.CreatedAt).Take(2000).ToListAsync();
+            threads = raw
+                .GroupBy(m => m.ThreadId)
+                .Select(g =>
+                {
+                    var last = g.OrderByDescending(m => m.CreatedAt).First();
+                    return new ThreadVm(
+                        g.Key,
+                        last.Body,
+                        last.CreatedAt.ToString("dd.MM HH:mm"),
+                        g.Count(m => !m.IsRead && m.Sender == "customer")
+                    );
+                })
+                .OrderByDescending(t => t.lastTime)
+                .Take(80)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 3000 });
+        }
+    }
+
+    private async Task SelectThread(string threadId)
+    {
+        activeThread = threadId;
+        await LoadMessages(threadId, scrollToBottom: true);
+    }
+
+    private async Task LoadMessages(string threadId, bool scrollToBottom)
+    {
+        messages = await Db.SupportMessage.Where(m => m.ThreadId == threadId)
+            .OrderBy(m => m.CreatedAt)
+            .Select(m => new MessageVm(m.SupportMessageId, m.Sender, m.Body, m.CreatedAt.ToString("dd.MM HH:mm")))
+            .ToListAsync();
+
+        var firstWithCustomer = await Db.SupportMessage
+            .Where(m => m.ThreadId == threadId && m.CustomerUserId.HasValue)
+            .Join(Db.User, m => m.CustomerUserId, u => u.ID, (m, u) => u.UserName)
+            .FirstOrDefaultAsync();
+        activeCustomer = firstWithCustomer ?? "Anonim Müşteri";
+
+        // Müşterinin okunmamış mesajlarını okundu işaretle
+        var unread = await Db.SupportMessage.Where(m => m.ThreadId == threadId && !m.IsRead && m.Sender == "customer").ToListAsync();
+        if (unread.Any())
+        {
+            foreach (var u in unread) u.IsRead = true;
+            await Db.SaveChangesAsync();
+        }
+
+        if (scrollToBottom)
+        {
+            await Task.Delay(50);
+            try { await JS.InvokeVoidAsync("eval", "var el = document.getElementById('spChatMsgs'); if(el) el.scrollTop = el.scrollHeight;"); } catch { }
+        }
+    }
+
+    private async Task OnEnter(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey) await SendReply();
+    }
+
+    private async Task SendReply()
+    {
+        if (string.IsNullOrWhiteSpace(reply) || string.IsNullOrEmpty(activeThread)) return;
+        try
+        {
+            var msg = new SupportMessage
+            {
+                ThreadId = activeThread,
+                Sender = "operator",
+                Body = reply.Trim(),
+                IsRead = true,
+                CreatedAt = DateTime.Now
+            };
+            Db.SupportMessage.Add(msg);
+            await Db.SaveChangesAsync();
+            reply = "";
+            await LoadMessages(activeThread, scrollToBottom: true);
+            await LoadThreads();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Gönderilemedi", Detail = ex.Message, Duration = 3000 });
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        pollTimer?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

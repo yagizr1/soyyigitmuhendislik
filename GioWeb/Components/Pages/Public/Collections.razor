@@ -1,0 +1,217 @@
+@page "/koleksiyonlar"
+@layout PublicLayout
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject NavigationManager Nav
+@inject LocalizationService L
+@inject SiteSettingsService SS
+@implements IDisposable
+
+<PageTitle>@_customCollTitle — @L["AppTitle"]</PageTitle>
+
+@if (_pageVariant == ProductsVariant.FruesSageCircles)
+{
+    <FruesPageHeader Title="@L["CollectionHeaderTitle"]" Subtitle="@L["CollectionHeaderSubtitle"]"
+                     Crumbs="@(new List<FruesPageHeader.Crumb>{ new(_customCollTitle ?? L["Collections"]) })" />
+}
+<section style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); padding: @(_pageVariant == ProductsVariant.FruesSageCircles ? "40px 0 60px" : "120px 0 80px");">
+    <div class="pub-container">
+        @if (_pageVariant != ProductsVariant.FruesSageCircles)
+        {
+            <h1 style="font-weight: 900; text-align: center; color: #1e293b; margin-bottom: 20px; letter-spacing: -1.5px; font-size: 2.5rem;">@L["CollectionHeaderTitle"]</h1>
+            <p style="text-align: center; color: #64748b; max-width: 600px; margin: 0 auto 60px; font-size: 1.1rem;">@L["CollectionHeaderSubtitle"]</p>
+        }
+
+        @if (_collections == null)
+        {
+            <div style="text-align:center; padding:100px;">
+                <RadzenProgressBar Circular="true" Value="100" Mode="ProgressBarMode.Indeterminate" />
+            </div>
+        }
+        else if (!_collections.Any())
+        {
+            <div style="text-align:center; padding:100px; background:white; border-radius:30px; box-shadow:0 10px 30px rgba(0,0,0,0.05);">
+                <RadzenIcon Icon="layers_clear" Style="font-size:4rem; color:#cbd5e1; margin-bottom:20px;" />
+                <RadzenText Text="@L["NoCollections"]" TextStyle="TextStyle.H6" Style="color:#94a3b8;" />
+            </div>
+        }
+        else
+        {
+            <RadzenRow Gap="2.5rem">
+                @foreach (var col in _collections)
+                {
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <div class="collection-luxury-card" @onclick="@(() => Nav.NavigateTo($"/urunler?collection={col.Slug}"))">
+                            <div class="col-image-wrap">
+                                <img src="@(string.IsNullOrEmpty(col.ImageUrl) ? "/images/placeholder.png" : col.ImageUrl)" alt="@col.NameTr" />
+                                <div class="col-overlay">
+                                    <div class="col-content">
+                                        <RadzenBadge Text="@($"{col.Products.Count} {L["ProductCountSuffix"]}")" Style="background:var(--primary); color:white; margin-bottom:15px; border-radius:50px; padding:6px 15px; font-weight:700; letter-spacing:0.5px;" />
+                                        <h3 class="col-title">@L.GetLocalizedProperty(col, "Name")</h3>
+                                        <p class="col-desc">@L.GetLocalizedProperty(col, "Description")</p>
+                                        <div class="col-btn">
+                                            <span>@L["ReviewCollection"]</span>
+                                            <RadzenIcon Icon="arrow_forward" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </RadzenColumn>
+                }
+            </RadzenRow>
+        }
+    </div>
+</section>
+
+<style>
+.collection-luxury-card {
+    position: relative;
+    border-radius: 30px;
+    overflow: hidden;
+    height: 450px;
+    cursor: pointer;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+    background: #000;
+}
+
+.collection-luxury-card:hover {
+    transform: translateY(-15px) scale(1.02);
+    box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+}
+
+.col-image-wrap {
+    width: 100%;
+    height: 100%;
+}
+
+.col-image-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1.2s cubic-bezier(0.19, 1, 0.22, 1);
+    opacity: 0.8;
+}
+
+.collection-luxury-card:hover img {
+    transform: scale(1.1);
+    opacity: 0.6;
+}
+
+.col-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+    display: flex;
+    align-items: flex-end;
+    padding: 50px;
+    transition: 0.4s;
+}
+
+.col-content {
+    transform: translateY(20px);
+    transition: 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.collection-luxury-card:hover .col-content {
+    transform: translateY(0);
+}
+
+/* `.public-site h3` tema heading rengi verir — dark overlay üzerinde okunmaz.
+   Burada !important ile beyaz + accent şerit ile karakter veriyoruz. */
+.public-site .col-title {
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: #ffffff !important;
+    margin: 0 0 15px;
+    letter-spacing: -1.5px;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    position: relative;
+    padding-left: 16px;
+}
+.public-site .col-title::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 10%; bottom: 10%;
+    width: 4px;
+    background: var(--primary);
+    border-radius: 2px;
+}
+
+.col-desc {
+    color: rgba(255,255,255,0.8);
+    font-size: 1.05rem;
+    line-height: 1.6;
+    margin-bottom: 30px;
+    max-width: 450px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.3);
+}
+
+.col-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: white;
+    background: var(--primary);
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-size: 0.85rem;
+    padding: 12px 22px;
+    border-radius: 999px;
+    transition: all 0.3s;
+    text-transform: uppercase;
+}
+.collection-luxury-card:hover .col-btn {
+    filter: brightness(0.92);
+    transform: translateX(4px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+}
+
+.col-btn i {
+    transition: 0.3s;
+}
+
+.collection-luxury-card:hover .col-btn i {
+    transform: translateX(10px);
+}
+</style>
+
+@code {
+    private List<Collection>? _collections;
+    private string _customCollTitle = "";
+    private ProductsVariant _pageVariant = ProductsVariant.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        L.OnLanguageChanged += OnLangChanged;
+        _pageVariant = await SS.GetProductsVariantAsync();
+        await LoadCustomTitle();
+        using var db = await DbFactory.CreateDbContextAsync();
+        _collections = await db.Collections
+            .Include(c => c.Products)
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync();
+    }
+
+    private async Task LoadCustomTitle()
+    {
+        var custom = await SS.GetLocalizedSettingAsync("menu_collections_title", L.CurrentLanguage, fallbackToTurkish: false);
+        _customCollTitle = !string.IsNullOrEmpty(custom) ? custom : L["Collections"];
+    }
+
+    private async void OnLangChanged()
+    {
+        await LoadCustomTitle();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= OnLangChanged;
+    }
+}

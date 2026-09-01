@@ -1,0 +1,239 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    .pg-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .pg-search { flex: 1; max-width: 360px; padding: 10px 14px; border-radius: 10px; border: 1px solid #ced4da; background: #fff; font-size: .92rem; }
+    .pg-btn-add { padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .9rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 12px rgba(192,57,43,.3); }
+    .pg-btn-add:hover { transform: translateY(-1px); }
+
+    .pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .pg-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .2s; display: flex; flex-direction: column; }
+    .pg-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.08); }
+    .pg-card.draft { opacity: .7; }
+    .pg-cover { aspect-ratio: 3/1.6; background: linear-gradient(135deg, #fef3c7, #f3e8ff); overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+    .pg-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .pg-cover .ph { color: #cbd5e1; font-size: 3rem; }
+    .pg-pill { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 700; backdrop-filter: blur(6px); }
+    .pg-pill.pub { background: rgba(40,167,69,.92); color: #fff; }
+    .pg-pill.draft { background: rgba(243,156,18,.92); color: #fff; }
+    .pg-body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .pg-title { font-weight: 700; color: #1a1d24; margin: 0; font-size: .98rem; }
+    .pg-slug { font-size: .75rem; color: #94a3b8; font-family: monospace; }
+    .pg-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+    .pg-id { font-size: .72rem; color: #94a3b8; }
+    .pg-acts { display: flex; gap: 6px; }
+    .pg-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .pg-ic .material-icons { font-size: 15px; }
+    .pg-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .pg-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .pg-ic.sil:hover { background: #dc2626; color: #fff; }
+
+    .pg-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    /* Modal sınıfları her ihtimale karşı burada da tanımla (admin layout zaten yüklemiyorsa) */
+    .gn-modal-bd { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
+    .gn-modal { background: #fff; border-radius: 14px; max-width: 720px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+    .gn-modal.sm { max-width: 480px; }
+    .gn-modal.lg { max-width: 960px; }
+    .gn-modal-header { padding: 16px 20px; border-bottom: 1px solid #ececec; display: flex; justify-content: space-between; align-items: center; }
+    .gn-modal-header h5 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+    .gn-modal-close { background: none; border: none; cursor: pointer; padding: 4px; color: #94a3b8; }
+    .gn-modal-body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .gn-modal-body label { font-weight: 600; font-size: .82rem; color: #475569; display: block; margin-bottom: 4px; }
+    .gn-modal-body input, .gn-modal-body textarea, .gn-modal-body select { width: 100%; padding: 9px 12px; border: 1px solid #ced4da; border-radius: 8px; font-size: .9rem; box-sizing: border-box; }
+    .gn-modal-body .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .gn-modal-footer { padding: 14px 20px; border-top: 1px solid #ececec; display: flex; justify-content: flex-end; gap: 8px; }
+    .gn-btn { padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; }
+    .gn-btn-light { background: #f1f5f9; color: #475569; }
+    .gn-btn-primary { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+</style>
+
+<div class="pg-toolbar">
+    <input type="text" class="pg-search" placeholder="🔍 Sayfa adı veya içerik ara..." @bind="searchText" @bind:event="oninput" @bind:after="ApplyFilter" />
+    <button class="pg-btn-add" @onclick="OnAddPage"><span class="material-icons">add</span> Yeni Sayfa</button>
+</div>
+
+@if (filteredPages != null && filteredPages.Any())
+{
+    <div class="pg-grid">
+        @foreach (var p in filteredPages)
+        {
+            var cardCls = p.IsPublished ? "pg-card" : "pg-card draft";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="pg-cover">
+                    @if (!string.IsNullOrEmpty(p.CoverImagePath))
+                    {
+                        <img src="@p.CoverImagePath" alt="@p.PageName" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons ph">description</span>
+                    }
+                    <span class="@($"pg-pill {(p.IsPublished ? "pub" : "draft")}")">@(p.IsPublished ? "✓ Yayında" : "Taslak")</span>
+                </div>
+                <div class="pg-body">
+                    <h4 class="pg-title" title="@p.PageName">@(string.IsNullOrEmpty(p.PageName) ? "(İsimsiz)" : p.PageName)</h4>
+                    @if (!string.IsNullOrEmpty(p.Slug))
+                    {
+                        <div class="pg-slug">/@p.Slug</div>
+                    }
+                </div>
+                <div class="pg-foot">
+                    <span class="pg-id">#@p.PageID</span>
+                    <div class="pg-acts">
+                        <button class="pg-ic edit" title="Düzenle" @onclick="@(() => OnEditPage(p))"><span class="material-icons">edit</span></button>
+                        <button class="pg-ic sil" title="Sil" @onclick="@(() => OnDeletePage(p))"><span class="material-icons">delete</span></button>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="pg-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">description</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Sayfa bulunamadı</h4>
+        <p style="color:#999;margin:0 0 12px;">Yeni Sayfa ile başla.</p>
+        <button class="pg-btn-add" @onclick="OnAddPage"><span class="material-icons">add</span> Yeni Sayfa</button>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">description</span> @(editing.PageID == 0 ? "Yeni Sayfa Ekle" : "Sayfa Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div><label>Sayfa Başlığı *</label><input @bind="editing.PageName" /></div>
+                <div class="row2">
+                    <div><label>Slug (URL)</label><input @bind="editing.Slug" placeholder="otomatik" /></div>
+                    <div><label>Meta Title</label><input @bind="editing.MetaTitle" /></div>
+                </div>
+                <div><label>Meta Description</label><input @bind="editing.MetaDescription" /></div>
+                <div><label>Kapak Görseli</label><ImagePicker @bind-Value="editing.CoverImagePath" Folder="pages" Aspect="16:9" /></div>
+                <div><label>İçerik (HTML)</label><textarea @bind="editing.PageContent" style="min-height:160px;"></textarea></div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" id="pubChk" checked="@editing.IsPublished" @onchange="@((ChangeEventArgs e) => editing.IsPublished = (bool)e.Value)" />
+                    <label for="pubChk" style="margin:0;">Yayında</label>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Page> allPages = new();
+    IEnumerable<Page> filteredPages;
+    string searchText = "";
+
+    protected override void OnInitialized() => LoadPages();
+
+    void LoadPages()
+    {
+        allPages = Db.Page.OrderByDescending(p => p.PageID).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            filteredPages = allPages;
+        }
+        else
+        {
+            var s = searchText.ToLowerInvariant();
+            filteredPages = allPages.Where(p =>
+                (p.PageName?.ToLowerInvariant().Contains(s) ?? false) ||
+                (p.Slug?.ToLowerInvariant().Contains(s) ?? false) ||
+                p.PageID.ToString().Contains(s));
+        }
+    }
+
+    bool dialogOpen = false;
+    Page editing = new();
+
+    void OnAddPage()
+    {
+        editing = new Page { IsPublished = true, PublishedDate = DateTime.Now };
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    void OnEditPage(Page page)
+    {
+        editing = new Page
+        {
+            PageID = page.PageID, PageName = page.PageName, PageContent = page.PageContent, Slug = page.Slug,
+            MetaTitle = page.MetaTitle, MetaDescription = page.MetaDescription, CoverImagePath = page.CoverImagePath,
+            IsPublished = page.IsPublished, PublishedDate = page.PublishedDate
+        };
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.PageName))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Sayfa başlığı zorunlu.");
+            return;
+        }
+        try
+        {
+            if (editing.PageID == 0) Db.Page.Add(editing);
+            else
+            {
+                var entity = await Db.Page.FindAsync(editing.PageID);
+                if (entity != null)
+                {
+                    entity.PageName = editing.PageName; entity.PageContent = editing.PageContent; entity.Slug = editing.Slug;
+                    entity.MetaTitle = editing.MetaTitle; entity.MetaDescription = editing.MetaDescription;
+                    entity.CoverImagePath = editing.CoverImagePath; entity.IsPublished = editing.IsPublished;
+                    entity.PublishedDate = editing.PublishedDate;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadPages();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Sayfa kaydedildi.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+    }
+
+    async Task OnDeletePage(Page page)
+    {
+        try
+        {
+            Db.Page.Remove(page);
+            await Db.SaveChangesAsync();
+            LoadPages();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"'{page.PageName}' silindi.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Sayfa silinirken hata oluştu: " + ex.Message);
+        }
+    }
+}

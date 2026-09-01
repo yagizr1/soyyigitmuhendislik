@@ -1,0 +1,297 @@
+﻿using System;
+using System.Linq;
+using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using GioNextB2C.Db.Bussiness.Abstract;
+using GioNextB2C.Db.Bussiness.Concrete;
+using GioNextB2C.Db.DataAccess.Abstract;
+using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
+using GioNextB2C.Web.Sevices;
+using Microsoft.Data.SqlClient;
+using GioNextB2C.Web.Migration;
+using GioNextB2C.Db.Entities.Concrete;
+using GioNextB2C.Web.Migration._2022_03;
+using System.Data;
+using Microsoft.Extensions.Logging;
+using GioNextB2C.Web.Middleware;
+using Radzen;
+
+namespace GioNextB2C.Web
+{
+    public class Startup
+    {
+        public void ConfigureServices(IServiceCollection services)
+        {
+            services.AddScoped<IProductDal, EfProductDal>();
+            services.AddScoped<IProductService, ProductManager>();
+            services.AddScoped<ICategoryDal, EfCategoryDal>();
+            services.AddScoped<ICategoryService, CategoryManager>();
+            services.AddSingleton<IBasketService, BasketManager>();
+            services.AddScoped<IBasketSessionService, BasketSessionService>();
+            services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
+            services.AddScoped<ITeknikTipDal, EfTeknikTipDal>();
+            services.AddScoped<ITeknikTipService, TeknikTipManager>();
+            services.AddScoped<IBrandingDal, EfBrandingDal>();
+            services.AddScoped<IBrandingService, BrandingManager>();
+            services.AddScoped<IModelDal, EfModelDal>();
+            services.AddScoped<IModelServices, ModelManager>();
+            services.AddScoped<IAlternatifDal, EfAlternatifDal>();
+            services.AddScoped<IAlternatifService, AlternatifManager>();
+            services.AddScoped<IUserDal, EfUserDal>();
+            services.AddScoped<IUserService, UserManager>();
+            services.AddScoped<IResimDal, EfResimDal>();
+            services.AddScoped<IResimService, ResimManager>();
+            services.AddScoped<IOrderDal, EfOrderDal>();
+            services.AddScoped<IOrderService, OrderManager>();
+            services.AddScoped<IOrdersHDal, EfOrdersHDal>();
+            services.AddScoped<IOrdersHService, OrdersHManager>();
+            services.AddScoped<IStokDal, EfStokDal>();
+            services.AddScoped<IStokService, StokManager>();
+            services.AddScoped<IDistrictDal, EfDistrictDal>();
+            services.AddScoped<IDistrictService, DistrictManager>();
+            services.AddScoped<ICityDal, EfCityDal>();
+            services.AddScoped<ICityService, CityManager>();
+            services.AddScoped<IBannerDal, EfBannerDal>();
+            services.AddScoped<IBannerService, BannerManager>();
+            services.AddScoped<ISettingsDal, EfSettingsDal>();
+            services.AddScoped<ISettingsService, SettingsManager>();
+            services.AddScoped<IKargoDal, EfKargoDal>();
+            services.AddScoped<IKargoService, KargoManager>();
+            services.AddScoped<IBankDal, EfBankDal>();
+            services.AddScoped<IBankService, BankManager>();
+            services.AddScoped<IBasketLineDal, EfBasketLineDal>();
+            services.AddScoped<IBasketLineService, BasketLineManager>();
+            services.AddScoped<IOrderMailAddressService, OrderMailAddressManager>();
+            services.AddScoped<IOrderMailAddressDal, EfOrderMailAddressDal>();
+            services.AddScoped<IMailLogService, MailLogManager>();
+            services.AddScoped<IMailLogDal, EfMailLogDal>();     
+            services.AddScoped<ISearchKeywordService, SearchKeywordManager>();
+            services.AddScoped<ISearchKeywordDal, EfSearchKeywordDal>();
+            services.AddScoped<ISearchKeywordMapService, SearchKeywordMapManager>();
+            services.AddScoped<ISearchKeywordMapDal, EfSearchKeywordMapDal>();
+            services.AddScoped<IProductImagesService, ProductImagesManager>();
+            services.AddScoped<IProductImagesDal, EfProductImagesDal>();
+
+            services.AddHttpClient("natra", client =>
+            {
+                client.BaseAddress = new Uri("https://localhost:44305");
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Authorization", "bmF0cmEgTXVzdGFmYTpPenBvbGF0");
+            });
+
+            services.AddSession();
+            services.AddDistributedMemoryCache();
+            services.AddMvc(options => options.EnableEndpointRouting = false)
+                    .AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null);
+
+            services.AddServerSideBlazor();
+            services.AddRadzenComponents();
+        }
+
+        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
+        public void Configure(IApplicationBuilder app, Microsoft.AspNetCore.Hosting.IHostingEnvironment env, ILogger<Startup> logger)
+        {
+            if (env.IsDevelopment())
+            {
+            app.UseDeveloperExceptionPage();
+            }
+            else
+            {
+                app.UseExceptionHandler("/Home/Error");
+                app.UseHsts();
+            }
+
+            // Security headers for all responses - EN ERKEN ÇALIŞMALI
+            // Response başlamadan önce header'ları set etmek için en başta çalıştır
+            app.UseMiddleware<SecurityHeadersMiddleware>();
+
+            // Enforce HTTPS redirection
+            app.UseHttpsRedirection();
+
+            // Basic IP rate limiting to mitigate simple abuse / attacks
+            app.UseMiddleware<IpRateLimitingMiddleware>();
+
+            app.UseSession();
+            app.UseStaticFiles();
+
+            // Run database migrations (both development and production, but with error handling)
+            try
+            {
+            RunMigrations();
+            }
+            catch (Exception ex)
+            {
+                // Log error but don't prevent application startup
+                logger.LogError(ex, "Error while running migrations during startup. Application will continue.");
+            }
+
+            // Resolve default theme/action in a resilient way
+            // Use an existing action name as a safe default (e.g. 'marketv1')
+            string sablon = "marketv1"; // safe default
+            try
+            {
+                using (NatraDbContext themedb = new NatraDbContext())
+                {
+            GioNextB2C.Web.Models.SettingsViewModel themesettings = new GioNextB2C.Web.Models.SettingsViewModel();
+            themesettings.SettingsList = themedb.Settings.ToList();
+            foreach (var itheme in themesettings.SettingsList)
+                    {
+                        if (!string.IsNullOrWhiteSpace(itheme.Theme))
+            {
+                sablon = itheme.Theme;
+            }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Log and continue with default action so the app can start even if DB is not reachable
+                logger.LogError(ex, "Error while reading theme settings during startup. Using default theme.");
+            }
+
+            app.UseMvc(routes =>
+            {
+                routes.MapRoute(
+                        name: "default",
+                        template: "{controller=Home}/{action=" + sablon + "}");
+
+                routes.MapRoute(
+                         name: "manager",
+                         template: "{controller=Manager}/{action=Index}");
+
+                routes.MapRoute(
+                    name: "productlist",
+                    template: "{controller=Products}/{action=ProductList}");
+
+                routes.MapRoute(
+                    name: "urun",
+                    template: "{controller=Home}/{action=ProductDetail}/{id?}");
+                routes.MapRoute(
+                  name: "Home/urun/title/id",
+                  template: "{controller=Home}/{action=ProductDetail}/title/{id?}");
+
+                routes.MapRoute(
+                    name: "kategori",
+                    template: "{controller=Home}/{action=Category}/{id?}");
+
+                routes.MapRoute(
+                   name: "home/kategori",
+                   template: "{controller=Home}/{action=Category}/{id?}");
+
+                routes.MapRoute(
+                    name: "test",
+                    template: "{controller=Home}/{action=ApiAsync}/{id?}");
+
+                routes.MapRoute(
+                    name: "basketadd",
+                    template: "{controller=Basket}/{action=BasketAdd}");
+
+                routes.MapRoute(
+                    name: "modeller",
+                    template: "{controller=Home}/{action=Modeller}");
+
+                routes.MapRoute(
+                    name: "kasalar",
+                    template: "{controller=Home}/{action=Kasalar}");
+                routes.MapRoute(
+                    name: "yil",
+                    template: "{controller=Home}/{action=Yil}");
+
+                routes.MapRoute(
+                    name: "motor",
+                    template: "{controller=Home}/{action=Motor}");
+
+                routes.MapRoute(
+                    name: "vites",
+                    template: "{controller=Home}/{action=Vites}");
+
+                routes.MapRoute(
+                    name: "yakit",
+                    template: "{controller=Home}/{action=Yakit}");
+
+                routes.MapRoute(
+                    name: "beygir",
+                    template: "{controller=Home}/{action=Beygir}");
+
+                routes.MapRoute(
+                    name: "ara",
+                    template: "{controller=Home}/{action=Search}");
+            });
+
+            app.UseRouting();
+            app.UseEndpoints(endpoints =>
+            {
+                endpoints.MapBlazorHub();
+            });
+        }
+
+        private void RunMigrations()
+        {
+            using (NatraDbContext natraDbContext = new NatraDbContext())
+            {
+                try
+                {
+                    var exists = CheckMigrationHistoryTable(natraDbContext);
+                    //henüz migration tablosu yoktur
+                    if (exists == false)
+                    {
+                        var migrationHistoryTable = new _2022_03_06_CreateMigrationHistoryTable();
+                        natraDbContext.Database.ExecuteSqlRaw(migrationHistoryTable.GetQuery(natraDbContext));
+
+                        natraDbContext.MigrationHistory.Add(new MigrationHistory { IsExecuted = true, MigrationName = migrationHistoryTable.GetName() });
+                        natraDbContext.SaveChanges();
+                    }
+
+                    var migrationList = MigrationList.GetMigrations();
+                    foreach (var migration in migrationList)
+                    {
+                        try
+                        {
+                            if (natraDbContext.MigrationHistory.FirstOrDefault(x => x.MigrationName == migration.GetName()) == null)
+                            {
+                                natraDbContext.Database.ExecuteSqlRaw(migration.GetQuery(natraDbContext));
+                                natraDbContext.MigrationHistory.Add(new MigrationHistory { IsExecuted = true, MigrationName = migration.GetName() });
+                                migration.DoAction(natraDbContext);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            natraDbContext.MigrationHistory.Add(new MigrationHistory { IsExecuted = false, MigrationName = migration.GetName(), ErrorMessage = ex.Message });
+                        }
+                        finally
+                        {
+                            natraDbContext.SaveChanges();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                }
+            }
+        }
+
+        private static bool CheckMigrationHistoryTable(NatraDbContext natraDbContext)
+        {
+            bool exists = false;
+
+            var conn = natraDbContext.Database.GetDbConnection();
+            if (conn.State.Equals(ConnectionState.Closed)) conn.Open();
+            using (var command = conn.CreateCommand())
+            {
+                command.CommandText = @"
+                         SELECT 1 FROM sys.tables AS T
+                         INNER JOIN sys.schemas AS S ON T.schema_id = S.schema_id
+                         WHERE S.Name = 'dbo' AND T.Name = 'MigrationHistory'";
+                exists = command.ExecuteScalar() != null;
+            }
+
+            if (conn != null && (conn.State.Equals(ConnectionState.Open))) conn.CloseAsync();
+
+            return exists;
+        }
+    }
+}
+

@@ -1,0 +1,368 @@
+@page "/admin/projects/edit/{Id:int}"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject GroqAiService AI
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<PageTitle>GioWeb - @(_isNew ? L["Add"] : L["Edit"]) @L["Projects"]</PageTitle>
+<h3 class="page-title">@(_isNew ? L["Add"] : L["Edit"]) — @L["Projects"]</h3>
+
+<RadzenCard>
+    <RadzenTabs>
+        <Tabs>
+            <RadzenTabsItem Text="@($"{L["Turkish"]} 🇹🇷")">
+                <div style="margin-bottom:16px;">
+                    <RadzenLabel Text="@L["ProjectTitle"]" style="font-weight:bold; display:block; margin-bottom:4px;" />
+                    <RadzenTextBox @bind-Value="_edit.TitleTr" Style="width:100%;" />
+                </div>
+                <div class="form-group">
+                    <RadzenLabel Text="@L["Description"]" style="font-weight:bold; display:block; margin-bottom:8px;" />
+                    <RadzenHtmlEditor @bind-Value="_edit.DescTr" Style="height: 450px;" />
+                </div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["English"]} 🇬🇧")">
+                <div style="display:flex; justify-content:flex-end; margin-bottom: 8px;">
+                    <RadzenButton Text="@L["AiTranslateFromTr"]" Icon="translate" Click="@(() => OnTranslate("English"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" IsBusy="_aiLoading" />
+                </div>
+                <div class="form-group mb-4"><RadzenLabel Text="@L["TitleEn"]" style="font-weight:bold;" /><RadzenTextBox @bind-Value="_edit.TitleEn" Style="width:100%;" /></div>
+                <RadzenLabel Text="@L["DescriptionEn"]" style="font-weight:bold; display:block; margin-bottom:4px;" />
+                <RadzenHtmlEditor @bind-Value="_edit.DescEn" Style="height: 300px;" />
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["German"]} 🇩🇪")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("German"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitleDe"]" /><RadzenTextBox @bind-Value="_edit.TitleDe" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionDe"]" /><RadzenTextArea @bind-Value="_edit.DescDe" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["French"]} 🇫🇷")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("French"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitleFr"]" /><RadzenTextBox @bind-Value="_edit.TitleFr" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionFr"]" /><RadzenTextArea @bind-Value="_edit.DescFr" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["Spanish"]} 🇪🇸")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Spanish"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitleEs"]" /><RadzenTextBox @bind-Value="_edit.TitleEs" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionEs"]" /><RadzenTextArea @bind-Value="_edit.DescEs" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["Italian"]} 🇮🇹")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Italian"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitleIt"]" /><RadzenTextBox @bind-Value="_edit.TitleIt" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionIt"]" /><RadzenTextArea @bind-Value="_edit.DescIt" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["Portuguese"]} 🇵🇹")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Portuguese"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitlePt"]" /><RadzenTextBox @bind-Value="_edit.TitlePt" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionPt"]" /><RadzenTextArea @bind-Value="_edit.DescPt" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@($"{L["Arabic"]} 🇦🇪")">
+                <RadzenButton Text="@L["AiTranslate"]" Icon="translate" Click="@(() => OnTranslate("Arabic"))" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.ExtraSmall" class="mb-2" IsBusy="_aiLoading" />
+                <div class="form-group"><RadzenLabel Text="@L["TitleAr"]" /><RadzenTextBox @bind-Value="_edit.TitleAr" Style="width:100%;" /></div>
+                <div class="form-group"><RadzenLabel Text="@L["DescriptionAr"]" /><RadzenTextArea @bind-Value="_edit.DescAr" Rows="6" Style="width:100%;" /></div>
+            </RadzenTabsItem>
+            <RadzenTabsItem Text="@L["Images"]">
+                <RadzenRow>
+                    <RadzenColumn Size="12">
+                        <RadzenLabel Text="@L["MainImage"]" style="font-weight: bold; display: block; margin-bottom: 8px;" />
+                        <div style="display:flex; gap:16px; align-items: flex-start; margin-bottom: 24px;">
+                            @if (!string.IsNullOrEmpty(_edit.ImageUrl))
+                            {
+                                <div style="position:relative; width:200px;">
+                                    <img src="@_edit.ImageUrl" style="width:100%; border-radius:8px; border:1px solid #ddd;" />
+                                    <RadzenButton Icon="delete"   ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" 
+                                                  Style="position:absolute; top:4px; right:4px;" Click="@(() => _edit.ImageUrl = "")" />
+                                </div>
+                            }
+                            <div style="flex:1;">
+                                <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["ChangeMainImage"]"
+                                              Click="OpenMainEditor" />
+                                <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]"
+                                              Click="PasteMain" Style="margin-left:8px;" />
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; gap:10px; margin-bottom: 8px;">
+                            <RadzenLabel Text="@L["Gallery"]" style="font-weight: bold;" />
+                            <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.ExtraSmall" Click="PasteGallery" />
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                            @foreach (var img in _edit.Images.OrderBy(x => x.SortOrder).ToList())
+                            {
+                                <div style="position: relative; width: 120px; height: 120px; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden;">
+                                    <img src="@img.ImageUrl" style="width: 100%; height: 100%; object-fit: cover;" />
+                                    <RadzenButton Icon="delete"   ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" 
+                                                  Style="position: absolute; top: 4px; right: 4px; z-index: 2;" 
+                                                  Click="@(() => _edit.Images.Remove(img))" />
+                                </div>
+                            }
+                            <div @onclick="OpenGalleryEditor" style="width: 120px; height: 120px; border: 2px dashed #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                                <div style="text-align: center; color: #64748b;">
+                                    <RadzenIcon Icon="add_to_photos" Style="font-size: 24px;" />
+                                    <div style="font-size: 10px; margin-top: 4px;">@L["AddToGallery"]</div>
+                                </div>
+                            </div>
+                        </div>
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenTabsItem>
+        </Tabs>
+    </RadzenTabs>
+
+    <div style="padding: 25px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; margin-top: 25px;">
+        <RadzenRow Gap="1.5rem">
+            <RadzenColumn Size="12" SizeMD="3">
+                <RadzenLabel Text="@L["ClientName"]" style="font-weight:bold; display:block; margin-bottom:6px; color:#475569;" />
+                <RadzenTextBox @bind-Value="_edit.ClientName" Style="width:100%; height:42px; border-radius:8px;" />
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="3">
+                <RadzenLabel Text="@L["Sector"]" style="font-weight:bold; display:block; margin-bottom:6px; color:#475569;" />
+                <RadzenDropDown TValue="int?" Data="@_allSectors" ValueProperty="Id" @bind-Value="_edit.ProjectSectorId" 
+                                Placeholder="@L["Select"]" Style="width:100%; height:42px; border-radius:8px;" AllowClear="true">
+                    <Template Context="s">
+                        @(L.GetLocalizedProperty(s, "Name"))
+                    </Template>
+                </RadzenDropDown>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="3">
+                <RadzenLabel Text="@L["ServiceType"]" style="font-weight:bold; display:block; margin-bottom:6px; color:#475569;" />
+                <RadzenDropDown TValue="string" Data="@(new[] { L["Furniture"], L["InteriorDesign"], L["Design"], L["Planning"] })" @bind-Value="_edit.ServiceType" Style="width:100%; height:42px; border-radius:8px;" />
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="3">
+                <RadzenLabel Text="@L["Slug"]" style="font-weight:bold; display:block; margin-bottom:6px; color:#475569;" />
+                <RadzenTextBox @bind-Value="_edit.Slug" Style="width:100%; height:42px; border-radius:8px;" />
+            </RadzenColumn>
+        </RadzenRow>
+
+        <RadzenRow class="mt-4" Gap="2rem">
+            <RadzenColumn Size="12" SizeMD="6" style="display:flex; gap:20px; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <RadzenSwitch @bind-Value="_edit.IsFeatured" />
+                    <RadzenLabel Text="@L["IsFeatured"]" style="font-weight:600;" />
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <RadzenSwitch @bind-Value="_edit.IsActive" />
+                    <RadzenLabel Text="@L["IsActive"]" style="font-weight:600;" />
+                </div>
+            </RadzenColumn>
+        </RadzenRow>
+    </div>
+
+    <div style="margin-top:30px; display:flex; gap:12px; border-top:1px solid #eee; padding-top:20px;">
+        <RadzenButton Text="@L["Save"]" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" Style="padding: 0 30px;" />
+        <RadzenButton Text="@L["Cancel"]" Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Click="@(() => Nav.NavigateTo("/admin/projects"))" />
+        <RadzenButton Text="@L["TranslateAllAi"]" Icon="translate" Click="@OnTranslateAll" 
+                      Style="background: #6f42c1; color: white;" IsBusy="_aiLoading" 
+                      Disabled="@(string.IsNullOrEmpty(_edit.TitleTr))" />
+    </div>
+</RadzenCard>
+
+@if (_showCropDialog)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:white;border-radius:12px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column;">
+            <div style="padding:16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;">
+                <h5 style="margin:0;">@L["CropImage"]</h5>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _showCropDialog = false)" />
+            </div>
+            <div style="flex:1; overflow:hidden; background:#f0f0f0; min-height:400px;">
+                <img id="crop-target-project" style="max-width:100%; display:block;" />
+            </div>
+            <div style="padding:16px; border-top:1px solid #eee; display:flex; gap:8px; justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showCropDialog = false)" />
+                <RadzenButton Text="@L["CropAndSave"]" Icon="crop" ButtonStyle="ButtonStyle.Primary" Click="@OnCropSave" />
+            </div>
+        </div>
+    </div>
+}
+
+<ImageEditor @ref="_imgEditor" Folder="projects" OnSaved="OnImgEditorSaved" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Project _edit = new() { IsActive = true };
+    private bool _isNew => Id == 0;
+    private ImageEditor? _imgEditor;
+    private string _imgTarget = "main";
+
+    private async Task OpenMainEditor() { _imgTarget = "main"; await _imgEditor!.OpenAsync(_edit.ImageUrl); }
+    private async Task OpenGalleryEditor() { _imgTarget = "gallery"; await _imgEditor!.OpenAsync(); }
+    private async Task PasteMain() { _imgTarget = "main"; await _imgEditor!.OpenAndPasteAsync(); }
+    private async Task PasteGallery() { _imgTarget = "gallery"; await _imgEditor!.OpenAndPasteAsync(); }
+
+    private void OnImgEditorSaved(string url)
+    {
+        if (_imgTarget == "gallery")
+            _edit.Images.Add(new ProjectImage { ImageUrl = url, SortOrder = _edit.Images.Count + 1 });
+        else
+            _edit.ImageUrl = url;
+        StateHasChanged();
+    }
+    private bool _showCropDialog;
+    private string? _pendingImageSrc;
+    private bool _cropperPending;
+    private bool _isMainImageUpload;
+    private bool _aiLoading;
+    private List<ProjectSector> _allSectors = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            _allSectors = await db.ProjectSectors.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+            
+            if (!_isNew)
+            {
+                var p = await db.Projects.Include(x => x.Images).FirstOrDefaultAsync(x => x.Id == Id);
+                if (p != null) _edit = p;
+            }
+            StateHasChanged();
+        }
+
+        if (_cropperPending && _showCropDialog && !string.IsNullOrEmpty(_pendingImageSrc))
+        {
+            _cropperPending = false;
+            await Task.Delay(200);
+            try {
+                await JS.InvokeVoidAsync("GioWeb.initCropper", "crop-target-project", _pendingImageSrc);
+            } catch { }
+        }
+    }
+
+    private async Task OnSave()
+    {
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            
+            if (string.IsNullOrWhiteSpace(_edit.TitleTr))
+            {
+                Notification.Notify(NotificationSeverity.Warning, L["EnterTitleTr"]);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_edit.DescTr))
+                _edit.DescTr = "";
+
+            if (string.IsNullOrWhiteSpace(_edit.Slug))
+                _edit.Slug = _edit.TitleTr.ToLower().Replace(" ", "-").Replace("ı","i").Replace("ö","o").Replace("ü","u").Replace("ç","c").Replace("ş","s").Replace("ğ","g");
+
+            if (_isNew)
+            {
+                _edit.CreatedAt = DateTime.UtcNow;
+                db.Projects.Add(_edit);
+            }
+            else
+            {
+                var existing = await db.Projects.Include(x => x.Images).FirstOrDefaultAsync(x => x.Id == Id);
+                if (existing != null)
+                {
+                    db.Entry(existing).CurrentValues.SetValues(_edit);
+                    
+                    // Sync images
+                    foreach (var img in existing.Images.ToList())
+                    {
+                        if (!_edit.Images.Any(x => x.Id == img.Id))
+                            db.ProjectImages.Remove(img);
+                    }
+                    foreach (var img in _edit.Images.Where(x => x.Id == 0))
+                    {
+                        existing.Images.Add(img);
+                    }
+                }
+            }
+
+            await db.SaveChangesAsync();
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+            await Task.Delay(500);
+            Nav.NavigateTo("/admin/projects");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private async Task OnTranslateAll()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.TitleTr)) return;
+        var langs = new[] { "English", "German", "French", "Spanish", "Italian", "Portuguese", "Arabic" };
+        _aiLoading = true; StateHasChanged();
+        try {
+            foreach (var lang in langs) await OnTranslate(lang);
+            Notification.Notify(NotificationSeverity.Success, L["TranslatedAll"]);
+        } catch { }
+        _aiLoading = false; StateHasChanged();
+    }
+
+    private async Task OnTranslate(string targetLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(_edit.TitleTr)) return;
+        _aiLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var trTitle = await AI.TranslateAsync(_edit.TitleTr, targetLanguage);
+            var trDesc = string.IsNullOrWhiteSpace(_edit.DescTr) ? "" : await AI.TranslateAsync(_edit.DescTr, targetLanguage);
+
+            if (targetLanguage == "English") { _edit.TitleEn = trTitle; _edit.DescEn = trDesc; }
+            else if (targetLanguage == "German") { _edit.TitleDe = trTitle; _edit.DescDe = trDesc; }
+            else if (targetLanguage == "French") { _edit.TitleFr = trTitle; _edit.DescFr = trDesc; }
+            else if (targetLanguage == "Spanish") { _edit.TitleEs = trTitle; _edit.DescEs = trDesc; }
+            else if (targetLanguage == "Italian") { _edit.TitleIt = trTitle; _edit.DescIt = trDesc; }
+            else if (targetLanguage == "Portuguese") { _edit.TitlePt = trTitle; _edit.DescPt = trDesc; }
+            else if (targetLanguage == "Arabic") { _edit.TitleAr = trTitle; _edit.DescAr = trDesc; }
+        }
+        catch { }
+        _aiLoading = false; StateHasChanged();
+    }
+
+    private async Task OnUpload(InputFileChangeEventArgs e, bool isMain)
+    {
+        try
+        {
+            _isMainImageUpload = isMain;
+            var file = e.File;
+            if (file == null) return;
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(25 * 1024 * 1024).CopyToAsync(ms);
+            _pendingImageSrc = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+            _showCropDialog = true;
+            _cropperPending = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] ProjectEdit.OnUpload failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+
+    private async Task OnCropSave()
+    {
+        try
+        {
+            var croppedBase64 = await JS.InvokeAsync<string>("GioWeb.getCroppedBase64");
+            if (string.IsNullOrEmpty(croppedBase64)) return;
+            var bytes = Convert.FromBase64String(croppedBase64.Split(',')[1]);
+            var fileName = $"{Guid.NewGuid():N}.jpg";
+            var uploadPath = Path.Combine(Env.WebRootPath, "uploads", "projects");
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+            await File.WriteAllBytesAsync(Path.Combine(uploadPath, fileName), bytes);
+
+            var url = $"/uploads/projects/{fileName}";
+            if (_isMainImageUpload) { _edit.ImageUrl = url; }
+            else { _edit.Images.Add(new ProjectImage { ImageUrl = url, SortOrder = _edit.Images.Count + 1 }); }
+
+            _showCropDialog = false;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] ProjectEdit.OnCropSave failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+}

@@ -1,0 +1,130 @@
+@using Microsoft.EntityFrameworkCore.Metadata.Internal
+@using GioNextB2C.Db.Entities.Concrete
+
+@using GioNextB2C.Web.Models
+@model CartSummaryViewModel
+@{
+    string ReplaceName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        return name.
+              Replace(" - ", "-")
+              .Replace(" ? ", "-")
+              .Replace(" ? -", "-")
+              .Replace(" ?", "")
+              .Replace(" ", "-")
+              .Replace("?", "")
+              .Replace(":", "-")
+              .ToLower()
+              .Replace("ç", "c")
+              .Replace("ı", "i")
+              .Replace("ş", "s")
+              .Replace("ö", "o")
+              .Replace("ü", "u")
+              .Replace("ğ", "g")
+              .Replace(",", "-")
+              .Replace("'", "-")
+              .Replace(".", "-")
+              .Replace("#", "sharp")
+              .Replace("+", "-")
+              .Replace("(", "")
+              .Replace(")", "")
+              .Replace("/", "%2F");
+    }
+}
+
+<div class="indicator indicator--trigger--click" id="sepetrefresh">
+    <a href="/cart" class="indicator__button">
+        <span class="indicator__icon">
+            <i class="fa fa-shopping-cart" style="padding:8px;"></i>
+            <span class="indicator__counter">@Model.Basket.Basketlines.Count</span>
+        </span>
+        <span class="indicator__title">Sepetim</span>
+        <span class="indicator__value">
+            @{
+                string total = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.Basket.Total);
+                @total
+            }
+        </span>
+    </a>
+    <div class="indicator__content">
+        <div class="dropcart">
+            <ul class="dropcart__list">
+
+                @foreach (var item in Model.Basket.Basketlines)
+                {
+                    <li class="dropcart__item">
+                        <div class="dropcart__item-image">
+                            <a href="/urun/@ReplaceName(@item.ProductsBasket.stokAciklamasi)/@item.ProductsBasket.ID">
+                                @if (item.ProductsBasket.ProductImages?.FirstOrDefault()?.ImageUrl != null && item.ProductsBasket.ProductImages.FirstOrDefault().ImageUrl.Contains(item.ProductsBasket.stokKodu))
+                                {
+                                    <img src="@item.ProductsBasket.ProductImages.FirstOrDefault().ImageUrl" alt="@item.ProductsBasket.StokAciklamaB2C" style="width: 70px; height: 70px;">
+                                }
+                                else
+                                {
+                                    <img src="~/Content/assets-frontend/images/image-not-available.png" style="width: 70px; height: 70px;"/>
+                                }
+                            </a>
+                        </div>
+                        <div class="dropcart__item-info">
+                            <div class="dropcart__item-name">
+                                <a href="/urun/@ReplaceName(@item.ProductsBasket.stokAciklamasi)/@item.ProductsBasket.ID">
+                                    @{string aciklama = item.ProductsBasket.StokAciklamaB2C ?? "";}
+                                    @if (aciklama != null)
+                                    {
+                                        @aciklama
+                                    }
+                                    else
+                                    {
+                                        @item.ProductsBasket.stokAciklamasi
+                                    }
+                                </a>
+                                @if (!string.IsNullOrEmpty(item.VariantSummary))
+                                {
+                                    <div style="margin-top:4px;font-size:11px;color:var(--theme-primary);font-weight:600;">@item.VariantSummary</div>
+                                }
+                            </div>
+
+                            <div class="dropcart__item-meta">
+                                <div class="dropcart__item-quantity">@item.Quantity</div>
+                                <div class="dropcart__item-price">
+                                    @{
+                                        decimal toplamurun = item.ProductsBasket.B2Csatisfiyati * item.Quantity;
+                                        string price = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplamurun);
+                                        @price
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <a href="/basketdelete?productId=@item.ProductsBasket.ID" class="dropcart__item-remove">
+                            <svg width="10" height="10">
+                                <path d="M8.8,8.8L8.8,8.8c-0.4,0.4-1,0.4-1.4,0L5,6.4L2.6,8.8c-0.4,0.4-1,0.4-1.4,0l0,0c-0.4-0.4-0.4-1,0-1.4L3.6,5L1.2,2.6
+	c-0.4-0.4-0.4-1,0-1.4l0,0c0.4-0.4,1-0.4,1.4,0L5,3.6l2.4-2.4c0.4-0.4,1-0.4,1.4,0l0,0c0.4,0.4,0.4,1,0,1.4L6.4,5l2.4,2.4
+	C9.2,7.8,9.2,8.4,8.8,8.8z" />
+                            </svg>
+                        </a>
+                    </li>
+                }
+                <li class="dropcart__divider" role="presentation"></li>
+            </ul>
+            <div class="dropcart__totals">
+                <table>
+                    <tr>
+                        <th>Toplam</th>
+                        <td>
+                            @{
+                                string total2 = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.Basket.Total);
+                                @total2
+                            }
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <div class="dropcart__actions">
+                <a href="/sepetbosalt" class="btn btn-outline-danger">Sepeti Boşalt</a>
+                <a href="/cart" class="btn btn-secondary">Sepete Git</a>
+
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,283 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Sevices
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+@inject IOrderNotificationService OrderNotify
+
+<style>
+    .ord-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .ord-stat { background: #fff; border-radius: 12px; padding: 18px 20px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 14px; position: relative; overflow: hidden; }
+    .ord-stat::before { content:''; position:absolute; top:0; bottom:0; left:0; width:4px; }
+    .ord-stat.today::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .ord-stat.week::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .ord-stat.month::before { background: linear-gradient(180deg, #a18cd1, #fbc2eb); }
+    .ord-stat.pending::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .ord-stat-ico { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .ord-stat.today .ord-stat-ico { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .ord-stat.week .ord-stat-ico { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .ord-stat.month .ord-stat-ico { background: linear-gradient(135deg, #a18cd1, #fbc2eb); }
+    .ord-stat.pending .ord-stat-ico { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .ord-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .ord-stat-val { font-size: 1.55rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+    .ord-stat-sub { font-size: .8rem; color: #28a745; margin-top: 4px; font-weight: 600; }
+    .ord-stat.pending .ord-stat-sub { color: #c0392b; }
+
+    .ord-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .ord-search-wrap { position: relative; flex: 1; max-width: 400px; }
+    .ord-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .ord-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; background: #fff; font-size: .9rem; box-sizing: border-box; transition: all .15s; }
+    .ord-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .ord-filter { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; background: #fff; font-size: .9rem; cursor: pointer; }
+
+    .ord-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .ord-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; padding: 16px 18px 14px 22px; position: relative; overflow: hidden; transition: all .2s; display: flex; flex-direction: column; gap: 10px; }
+    .ord-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .ord-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); border-color: #ddd; }
+    .ord-card.pending::before { background: linear-gradient(180deg, #f39c12, #e67e22); }
+    .ord-card.success::before { background: linear-gradient(180deg, #28a745, #20963d); }
+    .ord-card.shipped::before { background: linear-gradient(180deg, #3498db, #2076b8); }
+    .ord-card.cancel::before { background: linear-gradient(180deg, #c0392b, #a02719); }
+
+    .ord-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .ord-card-num { font-family: 'Menlo', 'Courier New', monospace; font-weight: 700; font-size: 1.02rem; color: #1a1d24; margin: 0; }
+    .ord-card-date { font-size: .76rem; color: #888; margin-top: 2px; display: flex; align-items: center; gap: 4px; }
+    .ord-card-status { padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .ord-card-status.pending { background: #fff3cd; color: #856404; }
+    .ord-card-status.success { background: #d4edda; color: #155724; }
+    .ord-card-status.shipped { background: #cfe2ff; color: #0d6efd; }
+    .ord-card-status.cancel { background: #f8d7da; color: #721c24; }
+
+    .ord-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: .82rem; color: #555; }
+    .ord-meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .ord-meta-lbl { color: #999; font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; }
+    .ord-meta-val { color: #1a1d24; font-weight: 600; }
+
+    .ord-amount { display: flex; align-items: baseline; justify-content: space-between; padding-top: 10px; border-top: 1px dashed #e0e0e0; margin-top: 4px; }
+    .ord-amount-lbl { font-size: .76rem; color: #888; }
+    .ord-amount-val { font-size: 1.3rem; font-weight: 800; color: #28a745; }
+    .ord-amount-pay { font-size: .8rem; color: #6c757d; display: flex; align-items: center; gap: 4px; }
+
+    .ord-actions { display: flex; gap: 6px; }
+    .ord-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #ddd; background: #fff; cursor: pointer; font-size: .8rem; color: #495057; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 600; transition: all .15s; }
+    .ord-btn:hover { background: #f1f5f9; border-color: #ccc; }
+    .ord-btn.cycle { color: #3498db; border-color: #3498db; }
+    .ord-btn.cycle:hover { background: #3498db; color: #fff; }
+
+    .ord-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+    .ord-empty-ico { color: #d0d0d0; margin-bottom: 12px; }
+    .ord-empty h4 { color: #555; margin: 0 0 6px; }
+    .ord-empty p { color: #999; margin: 0; }
+
+    .ord-pager { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: #fff; border-radius: 12px; margin-top: 16px; border: 1px solid #ececec; }
+    .ord-pager button { padding: 6px 12px; background: #fff; border: 1px solid #ced4da; border-radius: 6px; cursor: pointer; }
+    .ord-pager button:disabled { opacity: .4; cursor: not-allowed; }
+</style>
+
+<div class="ord-stats">
+    <div class="ord-stat today">
+        <div class="ord-stat-ico"><span class="material-icons">today</span></div>
+        <div>
+            <div class="ord-stat-lbl">Bugün</div>
+            <div class="ord-stat-val">@todayCount</div>
+            <div class="ord-stat-sub">₺@todayRevenue.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="ord-stat week">
+        <div class="ord-stat-ico"><span class="material-icons">date_range</span></div>
+        <div>
+            <div class="ord-stat-lbl">Bu Hafta</div>
+            <div class="ord-stat-val">@weekCount</div>
+            <div class="ord-stat-sub">₺@weekRevenue.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="ord-stat month">
+        <div class="ord-stat-ico"><span class="material-icons">calendar_month</span></div>
+        <div>
+            <div class="ord-stat-lbl">Bu Ay</div>
+            <div class="ord-stat-val">@monthCount</div>
+            <div class="ord-stat-sub">₺@monthRevenue.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="ord-stat pending">
+        <div class="ord-stat-ico"><span class="material-icons">pending_actions</span></div>
+        <div>
+            <div class="ord-stat-lbl">Bekleyen</div>
+            <div class="ord-stat-val">@pendingCount</div>
+            <div class="ord-stat-sub">Onay/sevkiyat bekliyor</div>
+        </div>
+    </div>
+</div>
+
+<div class="ord-toolbar">
+    <div class="ord-search-wrap">
+        <span class="material-icons">search</span>
+        <input type="text" class="ord-search" placeholder="Sipariş no, müşteri ID veya ürün ID ara..." @bind="searchText" @bind:event="oninput" @bind:after="Filter" />
+    </div>
+    <select class="ord-filter" @bind="filterStatus" @bind:after="Filter">
+        <option value="all">Tüm durumlar</option>
+        <option value="pending">⏳ Bekleyen</option>
+        <option value="success">✅ Tamamlandı</option>
+        <option value="shipped">🚚 Kargoda</option>
+        <option value="cancel">❌ İptal</option>
+    </select>
+</div>
+
+@{ var page = Math.Max(1, currentPage); var total = filtered?.Count ?? 0; var pageSize = 24; var pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize)); var pageItems = (filtered ?? new()).Skip((page-1)*pageSize).Take(pageSize).ToList(); }
+
+@if (filtered == null || !filtered.Any())
+{
+    <div class="ord-empty">
+        <div class="ord-empty-ico"><span class="material-icons" style="font-size:4rem;">shopping_cart</span></div>
+        <h4>Sipariş bulunamadı</h4>
+        <p>Bu filtrede henüz sipariş yok. Filtreyi temizle veya yeni siparişleri bekle.</p>
+    </div>
+}
+else
+{
+    <div class="ord-grid">
+        @foreach (var o in pageItems)
+        {
+            var cls = StatusClass(o.Status);
+            <RadzenCard class="@($"ord-card {cls}")" Style="padding:0;">
+                <div class="ord-card-head">
+                    <div>
+                        <h4 class="ord-card-num">#@(o.OrderNumber ?? o.OrderId.ToString())</h4>
+                        <div class="ord-card-date"><span class="material-icons" style="font-size:13px;">schedule</span> @o.AddedDate.ToString("dd.MM.yyyy HH:mm")</div>
+                    </div>
+                    <span class="ord-card-status @cls">@StatusLabel(o.Status)</span>
+                </div>
+
+                <div class="ord-meta">
+                    <div class="ord-meta-item">
+                        <span class="ord-meta-lbl">Müşteri</span>
+                        <span class="ord-meta-val">#@o.UserID</span>
+                    </div>
+                    <div class="ord-meta-item">
+                        <span class="ord-meta-lbl">Ürün</span>
+                        <span class="ord-meta-val">#@o.ProductID</span>
+                    </div>
+                    <div class="ord-meta-item">
+                        <span class="ord-meta-lbl">Adet</span>
+                        <span class="ord-meta-val">@o.Quantiy</span>
+                    </div>
+                    <div class="ord-meta-item">
+                        <span class="ord-meta-lbl">Birim</span>
+                        <span class="ord-meta-val">₺@o.Price.ToString("N2")</span>
+                    </div>
+                </div>
+
+                <div class="ord-amount">
+                    <div>
+                        <div class="ord-amount-lbl">Toplam</div>
+                        <div class="ord-amount-val">₺@((o.Price * o.Quantiy).ToString("N2"))</div>
+                    </div>
+                    <div class="ord-amount-pay">@PaymentLabel(o.PaymentType)</div>
+                </div>
+
+                <div class="ord-actions">
+                    <button class="ord-btn" @onclick="() => View(o)"><span class="material-icons" style="font-size:15px;">visibility</span> Detay</button>
+                    <button class="ord-btn cycle" @onclick="() => CycleStatus(o)"><span class="material-icons" style="font-size:15px;">sync</span> Durum</button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+
+    <div class="ord-pager">
+        <span>Toplam <strong>@total</strong> sipariş · Sayfa <strong>@(page)</strong> / @pageCount</span>
+        <div style="display:flex;gap:6px;">
+            <button @onclick="() => currentPage = 1" disabled="@(page == 1)">⟪</button>
+            <button @onclick="() => currentPage = page - 1" disabled="@(page == 1)">‹</button>
+            <button @onclick="() => currentPage = page + 1" disabled="@(page >= pageCount)">›</button>
+            <button @onclick="() => currentPage = pageCount" disabled="@(page >= pageCount)">⟫</button>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<Order> all;
+    private List<Order> filtered;
+    private string searchText = "";
+    private string filterStatus = "all";
+    private int currentPage = 1;
+    private int todayCount, weekCount, monthCount, pendingCount;
+    private decimal todayRevenue, weekRevenue, monthRevenue;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        all = await Task.Run(() => Db.Order.OrderByDescending(o => o.AddedDate).Take(2000).ToList());
+        var today = DateTime.Today; var week = today.AddDays(-7); var month = new DateTime(today.Year, today.Month, 1);
+        todayCount = all.Count(o => o.AddedDate.Date == today);
+        weekCount = all.Count(o => o.AddedDate >= week);
+        monthCount = all.Count(o => o.AddedDate >= month);
+        pendingCount = all.Count(o => o.Status == 0);
+        todayRevenue = all.Where(o => o.AddedDate.Date == today).Sum(o => o.Price * o.Quantiy);
+        weekRevenue = all.Where(o => o.AddedDate >= week).Sum(o => o.Price * o.Quantiy);
+        monthRevenue = all.Where(o => o.AddedDate >= month).Sum(o => o.Price * o.Quantiy);
+        Filter();
+    }
+
+    private void Filter()
+    {
+        var q = (all ?? new()).AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var t = searchText.ToLower();
+            q = q.Where(o => (o.OrderNumber ?? "").ToLower().Contains(t)
+                          || o.OrderId.ToString().Contains(t)
+                          || o.UserID.ToString().Contains(t)
+                          || o.ProductID.ToString().Contains(t));
+        }
+        q = filterStatus switch
+        {
+            "pending" => q.Where(o => o.Status == 0),
+            "success" => q.Where(o => o.Status == 1),
+            "shipped" => q.Where(o => o.Status == 2),
+            "cancel" => q.Where(o => o.Status == 3),
+            _ => q
+        };
+        filtered = q.ToList();
+        if (currentPage > Math.Ceiling(filtered.Count / 24.0)) currentPage = 1;
+        StateHasChanged();
+    }
+
+    private string StatusClass(int s) => s switch
+    {
+        1 => "success",
+        2 => "shipped",
+        3 => "cancel",
+        _ => "pending"
+    };
+
+    private MarkupString StatusLabel(int s) => s switch
+    {
+        1 => new MarkupString("<span class='material-icons' style='font-size:13px;'>check_circle</span> Tamamlandı"),
+        2 => new MarkupString("<span class='material-icons' style='font-size:13px;'>local_shipping</span> Kargoda"),
+        3 => new MarkupString("<span class='material-icons' style='font-size:13px;'>cancel</span> İptal"),
+        _ => new MarkupString("<span class='material-icons' style='font-size:13px;'>schedule</span> Bekliyor")
+    };
+
+    private string PaymentLabel(int t) => t switch
+    {
+        1 => "💳 Kart",
+        2 => "🏦 Havale",
+        3 => "📦 Kapıda",
+        _ => "—"
+    };
+
+    private void View(Order o) =>
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "Detay", Detail = $"Sipariş #{o.OrderNumber}", Duration = 2500 });
+
+    private async Task CycleStatus(Order o)
+    {
+        var oldStatus = o.Status;
+        o.Status = (o.Status + 1) % 4;
+        await Db.SaveChangesAsync();
+        try { await OrderNotify.NotifyOrderStatusChangedAsync(o.OrderHId, oldStatus, o.Status); } catch { }
+        await Load();
+    }
+}

@@ -1,0 +1,100 @@
+@{
+    Layout = "~/Views/_admin.cshtml";
+    ViewBag.Title = "AI Asistan";
+}
+<style>
+    .ai-page { padding: 24px; }
+    .ai-header { background: linear-gradient(135deg,#667eea,#764ba2); color:white; padding: 24px 32px; border-radius: 16px; margin-bottom: 24px; }
+    .ai-header h2 { margin: 0; font-weight: 700; }
+    .ai-chat-container { background:#fff; border-radius:12px; box-shadow: 0 4px 12px rgba(0,0,0,.05); overflow:hidden; }
+    .ai-messages { padding: 20px; min-height: 400px; max-height: 600px; overflow-y: auto; background:#f8f9fa; }
+    .msg { padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; max-width: 80%; }
+    .msg.user { background:#667eea; color:#fff; margin-left: auto; text-align:right; }
+    .msg.bot { background:#fff; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .ai-input-bar { display:flex; gap:8px; padding:16px; border-top: 1px solid #eee; }
+    .ai-input-bar input { flex:1; padding:12px 16px; border-radius: 999px; border: 1px solid #dee2e6; font-size: 0.95rem; }
+    .ai-input-bar button { background: var(--theme-primary, #667eea); color:#fff; border:none; border-radius: 999px; padding: 0 24px; font-weight: 600; cursor:pointer; }
+    .quick-prompts { display:flex; flex-wrap:wrap; gap: 8px; padding: 16px 16px 0; }
+    .quick-prompts button { background:#e7f1ff; color:#007bff; border:none; border-radius: 999px; padding: 6px 14px; font-size: 0.85rem; cursor:pointer; }
+    .quick-prompts button:hover { background:#cfe2ff; }
+    .ai-status { font-size: 0.85rem; padding: 8px 16px; background:#fff3cd; color:#856404; border-radius: 6px; margin-bottom: 12px; }
+    .ai-status.ok { background:#d4edda; color:#155724; }
+</style>
+
+<div class="ai-page">
+    <div class="ai-header">
+        <h2>🤖 AI Asistan — Doğal dilde sor, veriyi bul</h2>
+        <p style="margin: 8px 0 0; opacity: 0.9;">"Bu hafta ciro?", "Stok 5'in altındaki ürünler?", "En çok satan 10 ürün?"</p>
+    </div>
+
+    <div id="aiStatus" class="ai-status">AI durumu kontrol ediliyor...</div>
+
+    <div class="ai-chat-container">
+        <div class="quick-prompts">
+            <button onclick="quick('Bu hafta toplam ciromuz ne kadar?')">📊 Bu hafta ciro</button>
+            <button onclick="quick('Stoğu 5 altında olan ürünleri listele')">📦 Düşük stok</button>
+            <button onclick="quick('Bu ay en çok satan 10 ürünü göster')">🏆 En çok satanlar</button>
+            <button onclick="quick('Kaç onay bekleyen yorum var?')">⏳ Onay bekleyen</button>
+            <button onclick="quick('Aktif kuponları listele')">🎟 Aktif kuponlar</button>
+        </div>
+        <div id="aiMessages" class="ai-messages">
+            <div class="msg bot">Merhaba 👋 Ne öğrenmek istersiniz?</div>
+        </div>
+        <div class="ai-input-bar">
+            <input id="aiInput" type="text" placeholder="Sorunuzu yazın..." />
+            <button id="aiSend">Gönder</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const sessionId = 'admin-' + Date.now();
+
+async function checkStatus(){
+    try {
+        const r = await fetch('/admin/ai/status');
+        const data = await r.json();
+        const el = document.getElementById('aiStatus');
+        if (data.chatReady) { el.className = 'ai-status ok'; el.textContent = '✓ AI hazır (chat: aktif' + (data.embedReady ? ', embed: aktif' : ', embed: kapalı') + ')'; }
+        else { el.textContent = '⚠ Hiçbir AI sağlayıcı yapılandırılmamış. appsettings.json içine Ai:Groq:ApiKey veya Ai:OpenAi:ApiKey ekleyin.'; }
+    } catch {}
+}
+function add(role, text){
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    div.textContent = text;
+    document.getElementById('aiMessages').appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth' });
+}
+async function ask(question){
+    if (!question) return;
+    add('user', question);
+    const placeholder = document.createElement('div');
+    placeholder.className = 'msg bot';
+    placeholder.textContent = '...';
+    document.getElementById('aiMessages').appendChild(placeholder);
+    const fd = new FormData(); fd.append('question', question); fd.append('sessionId', sessionId);
+    try {
+        const r = await fetch('/admin/ai/ask', { method: 'POST', body: fd });
+        const data = await r.json();
+        placeholder.textContent = data.answer || ('Hata: ' + (data.error || 'bilinmeyen'));
+        if (data.toolsUsed && data.toolsUsed.length){
+            const t = document.createElement('small');
+            t.style.cssText = 'display:block;color:#28a745;margin-top:4px;';
+            t.textContent = '🔧 Kullanılan tool: ' + data.toolsUsed.join(', ');
+            placeholder.appendChild(t);
+        }
+    } catch (e) {
+        placeholder.textContent = 'Bağlantı hatası: ' + e.message;
+    }
+}
+function quick(t){ document.getElementById('aiInput').value = t; document.getElementById('aiSend').click(); }
+document.getElementById('aiSend').addEventListener('click', () => {
+    const v = document.getElementById('aiInput').value.trim();
+    if (!v) return;
+    document.getElementById('aiInput').value = '';
+    ask(v);
+});
+document.getElementById('aiInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('aiSend').click(); });
+checkStatus();
+</script>

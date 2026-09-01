@@ -1,0 +1,342 @@
+@model GioNextB2C.Web.ViewComponents.FruesHeaderModel
+@{
+    var v = Model.Variant;
+    var tops = Model.NavItems?.Where(n => n.ParentId == null).OrderBy(n => n.SortOrder).ToList() ?? new List<GioNextB2C.Db.Entities.Concrete.NavMenuItem>();
+}
+
+<header class="frues-header" data-variant="@v">
+    <div class="pub-container frues-header-row">
+        @{
+            var validLogo = !string.IsNullOrWhiteSpace(Model.Logo) && !Model.Logo.Contains("default", StringComparison.OrdinalIgnoreCase);
+            var brandName = string.IsNullOrWhiteSpace(Model.CompanyName) || Model.CompanyName.Contains("Giriniz", StringComparison.OrdinalIgnoreCase) ? "GioNextB2C" : Model.CompanyName;
+        }
+        @* MOBİL: Hamburger butonu - sadece mobil ekranda görünür *@
+        <button type="button" class="frues-hamburger" aria-label="Menü" onclick="document.getElementById('fruesMobileDrawer').classList.add('open'); document.body.style.overflow='hidden';">
+            <span class="material-icons" style="font-size:28px;">menu</span>
+        </button>
+
+        <a href="/" class="frues-logo">
+            @if (validLogo)
+            {
+                <img src="@Model.Logo" alt="@brandName" />
+            }
+            else
+            {
+                <span class="frues-logo-text">@brandName</span>
+            }
+        </a>
+
+        <nav class="frues-nav">
+            @foreach (var top in tops)
+            {
+                var subs = Model.NavItems.Where(n => n.ParentId == top.NavMenuItemId && n.IsVisible).OrderBy(n => n.SortOrder).ToList();
+                if (subs.Any())
+                {
+                    <div class="frues-nav-item has-sub">
+                        <a href="@top.Url" class="frues-link">
+                            @top.Label
+                            <span class="material-icons" style="font-size:14px;margin-left:2px;vertical-align:-3px;">keyboard_arrow_down</span>
+                        </a>
+                        <div class="frues-submenu">
+                            @foreach (var s in subs)
+                            {
+                                <a href="@s.Url" class="frues-submenu-link">@s.Label</a>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <a href="@top.Url" class="frues-link">@top.Label</a>
+                }
+            }
+        </nav>
+
+        <div class="frues-icons">
+            @{
+                var langs = new (string code, string flag, string label)[] {
+                    ("tr", "🇹🇷", "Türkçe"),
+                    ("en", "🇬🇧", "English"),
+                    ("ar", "🇸🇦", "العربية"),
+                    ("de", "🇩🇪", "Deutsch"),
+                    ("fr", "🇫🇷", "Français"),
+                    ("ru", "🇷🇺", "Русский"),
+                    ("es", "🇪🇸", "Español"),
+                    ("it", "🇮🇹", "Italiano")
+                };
+                var current = langs.FirstOrDefault(l => l.code == (Model.CurrentCulture ?? "tr"));
+                if (current.code == null) current = langs[0];
+            }
+            @* 0) ADMİN PANELE GEÇIŞ — sadece admin login ise göster *@
+            @if (Model.IsAdmin)
+            {
+                <a href="/admin" class="frues-icon-btn frues-icon-admin" aria-label="Admin Panel" data-tip="Admin Panel" style="color:#7c3aed;">
+                    <span class="material-icons-outlined" style="font-size:28px;color:#7c3aed;">admin_panel_settings</span>
+                </a>
+            }
+
+            @* 1) DİL — en solda *@
+            <div class="frues-lang-switch" id="fruesLangSwitch">
+                <button type="button" class="frues-lang-btn" aria-haspopup="listbox" aria-expanded="false" data-tip="Dil Seçimi" onclick="document.getElementById('fruesLangSwitch').classList.toggle('open')">
+                    <span class="frues-lang-flag">@current.flag</span>
+                    <span class="frues-lang-code">@current.code.ToUpper()</span>
+                    <span class="material-icons frues-lang-caret" style="font-size:14px;">keyboard_arrow_down</span>
+                </button>
+                <ul class="frues-lang-menu" role="listbox">
+                    @foreach (var l in langs)
+                    {
+                        var isActive = l.code == current.code;
+                        <li role="option" aria-selected="@isActive">
+                            <a href="/culture/set?culture=@l.code&returnUrl=/" class="frues-lang-item @(isActive ? "active" : "")" onclick="this.href='/culture/set?culture=@l.code&returnUrl='+encodeURIComponent(window.location.pathname + window.location.search);">
+                                <span class="frues-lang-flag">@l.flag</span>
+                                <span class="frues-lang-name">@l.label</span>
+                                @if (isActive)
+                                {
+                                    <span class="material-icons frues-lang-tick" style="font-size:16px;">check</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            @* 2) FAVORİ *@
+            <a href="/favorilerim" class="frues-icon-btn frues-icon-fav @(Model.WishlistCount > 0 ? "has-fav" : "")" aria-label="Favorilerim" data-tip="Favorilerim">
+                <span class="@(Model.WishlistCount > 0 ? "material-icons" : "material-icons-outlined")" style="font-size:26px;">@(Model.WishlistCount > 0 ? "favorite" : "favorite_border")</span>
+                @if (Model.WishlistCount > 0)
+                {
+                    <span class="frues-fav-badge">@Model.WishlistCount</span>
+                }
+            </a>
+
+            @* 3) ARAMA *@
+            <button type="button" class="frues-icon-btn frues-search-toggle" aria-label="Search" data-tip="Ara" onclick="document.getElementById('fruesSearchBar').classList.toggle('open')">
+                <span class="material-icons-outlined" style="font-size:26px;">search</span>
+            </button>
+
+            @* 3b) AÇIK / KOYU MOD *@
+            <button type="button" class="frues-icon-btn frues-scheme-toggle" aria-label="Açık/koyu tema" data-tip="Görünüm" onclick="window.gioToggleColorScheme && window.gioToggleColorScheme()">
+                <span class="material-icons-outlined frues-scheme-ic-light" style="font-size:26px;">dark_mode</span>
+                <span class="material-icons-outlined frues-scheme-ic-dark" style="font-size:26px;">light_mode</span>
+            </button>
+
+            @* 4) HESAP *@
+            <a href="/uyeol" class="frues-icon-btn" aria-label="Account" data-tip="Hesabım">
+                <span class="material-icons-outlined" style="font-size:26px;">person</span>
+            </a>
+
+            @* (Opsiyonel) PUAN *@
+            @if (Model.PuanAktif)
+            {
+                <a href="/puanlarim" class="frues-icon-btn frues-icon-puan @(Model.PuanBakiye > 0 ? "has-puan" : "")" aria-label="Puanlarım" data-tip="Puanlarım">
+                    <span class="material-icons-outlined" style="font-size:26px;">card_giftcard</span>
+                    @if (Model.PuanBakiye > 0)
+                    {
+                        <span class="frues-puan-badge">@Math.Floor(Model.PuanBakiye).ToString("N0")</span>
+                    }
+                </a>
+            }
+
+            @* 5) SEPET *@
+            @if (string.Equals(Model.CartBehavior, "Drawer", StringComparison.OrdinalIgnoreCase))
+            {
+                <button type="button" class="frues-icon-btn" aria-label="Cart" data-tip="Sepetim" onclick="window.fruesOpenCart && window.fruesOpenCart()">
+                    <span class="material-icons-outlined" style="font-size:26px;">shopping_bag</span>
+                    @if (Model.CartItemCount > 0)
+                    {
+                        <span class="frues-bag-badge">@Model.CartItemCount</span>
+                    }
+                </button>
+            }
+            else
+            {
+                <a href="/cart" class="frues-icon-btn" aria-label="Cart" data-tip="Sepetim">
+                    <span class="material-icons-outlined" style="font-size:26px;">shopping_bag</span>
+                    @if (Model.CartItemCount > 0)
+                    {
+                        <span class="frues-bag-badge">@Model.CartItemCount</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+    <script>
+        (function () {
+            var ls = document.getElementById('fruesLangSwitch');
+            if (!ls) return;
+            document.addEventListener('click', function (e) {
+                if (!ls.contains(e.target)) ls.classList.remove('open');
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') ls.classList.remove('open');
+            });
+        })();
+    </script>
+    <div class="frues-search-bar" id="fruesSearchBar">
+        <form action="/search" method="get" class="pub-container frues-search-form">
+            <span class="material-icons-outlined frues-search-icon" style="font-size:20px;">search</span>
+            <input type="search" name="aranan" id="fruesSearchInput" class="frues-search-input" placeholder="Ürün, marka veya kategori arayın..." autocomplete="off">
+            <button type="submit" class="frues-search-submit">Ara</button>
+            <button type="button" class="frues-search-close" aria-label="Kapat" onclick="document.getElementById('fruesSearchBar').classList.remove('open'); var sp=document.getElementById('fruesSuggestPanel'); if(sp) sp.classList.remove('open');">
+                <span class="material-icons" style="font-size:26px;">close</span>
+            </button>
+        </form>
+        @if (Model.SearchLiveSuggest)
+        {
+            <div class="frues-suggest-panel" id="fruesSuggestPanel" aria-live="polite">
+                <div class="pub-container">
+                    <div class="frues-suggest-head">
+                        <span class="frues-suggest-title">ARAMA SONUÇLARI</span>
+                        <span class="frues-suggest-count" id="fruesSuggestCount"></span>
+                    </div>
+                    <div class="frues-suggest-list" id="fruesSuggestList"></div>
+                    <div class="frues-suggest-footer" id="fruesSuggestFooter" style="display:none;">
+                        <a href="#" id="fruesSuggestAllLink" class="frues-suggest-all">Tüm sonuçları gör →</a>
+                    </div>
+                    <div class="frues-suggest-empty" id="fruesSuggestEmpty" style="display:none;">
+                        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <p>Aramanızla eşleşen ürün bulunamadı.</p>
+                    </div>
+                </div>
+            </div>
+            <script>
+                (function () {
+                    var input = document.getElementById('fruesSearchInput');
+                    var panel = document.getElementById('fruesSuggestPanel');
+                    var list = document.getElementById('fruesSuggestList');
+                    var footer = document.getElementById('fruesSuggestFooter');
+                    var empty = document.getElementById('fruesSuggestEmpty');
+                    var allLink = document.getElementById('fruesSuggestAllLink');
+                    var countEl = document.getElementById('fruesSuggestCount');
+                    if (!input || !panel) return;
+                    var t = null;
+                    function trFormat(n) {
+                        return (n == null ? 0 : Number(n)).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+                    }
+                    function esc(s) { return (s || '').replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+                    function render(items, q) {
+                        if (!items || !items.length) {
+                            list.innerHTML = ''; footer.style.display = 'none'; empty.style.display = 'block';
+                            countEl.textContent = ''; panel.classList.add('open'); return;
+                        }
+                        empty.style.display = 'none';
+                        countEl.textContent = items.length + ' ürün';
+                        list.innerHTML = items.map(function (it) {
+                            var img = it.image ? esc(it.image) : '/Content/assets-frontend/img/no-image.png';
+                            var price = trFormat(it.price);
+                            var oldPrice = it.hasDiscount ? '<span class="frues-suggest-old">' + trFormat(it.oldPrice) + '</span>' : '';
+                            var cat = it.category ? '<span class="frues-suggest-cat">' + esc(it.category) + '</span>' : '';
+                            return '<a href="' + esc(it.url) + '" class="frues-suggest-item">'
+                                + '<div class="frues-suggest-img"><img src="' + img + '" alt="" loading="lazy" onerror="this.style.opacity=0.3" /></div>'
+                                + '<div class="frues-suggest-body">'
+                                + '<div class="frues-suggest-name">' + esc(it.name) + '</div>'
+                                + '<div class="frues-suggest-meta"><span class="frues-suggest-code">#' + esc(it.code) + '</span>' + cat + '</div>'
+                                + '</div>'
+                                + '<div class="frues-suggest-price-col"><span class="frues-suggest-price">' + price + '</span>' + oldPrice + '</div>'
+                                + '</a>';
+                        }).join('');
+                        allLink.setAttribute('href', '/search?aranan=' + encodeURIComponent(q));
+                        footer.style.display = 'block';
+                        panel.classList.add('open');
+                    }
+                    input.addEventListener('input', function () {
+                        var q = this.value.trim();
+                        clearTimeout(t);
+                        if (q.length < 2) { panel.classList.remove('open'); return; }
+                        t = setTimeout(function () {
+                            fetch('/frues-search-suggest?q=' + encodeURIComponent(q))
+                                .then(function (r) { return r.json(); })
+                                .then(function (data) { if (data && data.disabled !== true) render(data.items || [], q); })
+                                .catch(function () { panel.classList.remove('open'); });
+                        }, 280);
+                    });
+                    input.addEventListener('focus', function () {
+                        if (input.value.trim().length >= 2 && list.children.length > 0) panel.classList.add('open');
+                    });
+                    document.addEventListener('click', function (e) {
+                        if (!panel.contains(e.target) && e.target !== input) panel.classList.remove('open');
+                    });
+                })();
+            </script>
+        }
+    </div>
+</header>
+
+@* MOBİL: Sol slide-in drawer — hamburgere tıklayınca açılır *@
+<div class="frues-mobile-drawer" id="fruesMobileDrawer">
+    <div class="frues-mobile-drawer-bd" onclick="document.getElementById('fruesMobileDrawer').classList.remove('open'); document.body.style.overflow='';"></div>
+    <aside class="frues-mobile-drawer-panel">
+        <div class="frues-mobile-drawer-head">
+            <a href="/" class="frues-mobile-drawer-logo">
+                @if (validLogo) { <img src="@Model.Logo" alt="@brandName" /> } else { <span class="frues-logo-text">@brandName</span> }
+            </a>
+            <button type="button" class="frues-mobile-drawer-close" aria-label="Kapat" onclick="document.getElementById('fruesMobileDrawer').classList.remove('open'); document.body.style.overflow='';">
+                <span class="material-icons">close</span>
+            </button>
+        </div>
+        <nav class="frues-mobile-nav">
+            @foreach (var top in tops)
+            {
+                var subs = Model.NavItems.Where(n => n.ParentId == top.NavMenuItemId && n.IsVisible).OrderBy(n => n.SortOrder).ToList();
+                if (subs.Any())
+                {
+                    <details class="frues-mobile-nav-group">
+                        <summary>@top.Label <span class="material-icons" style="font-size:20px;">keyboard_arrow_down</span></summary>
+                        <div class="frues-mobile-nav-subs">
+                            @foreach (var sub in subs)
+                            {
+                                <a href="@sub.Url" class="frues-mobile-nav-sublink">@sub.Label</a>
+                            }
+                        </div>
+                    </details>
+                }
+                else
+                {
+                    <a href="@top.Url" class="frues-mobile-nav-link">@top.Label</a>
+                }
+            }
+        </nav>
+        <div class="frues-mobile-drawer-foot">
+            <a href="/uyeol" class="frues-mobile-drawer-foot-link"><span class="material-icons-outlined">person</span> Hesabım</a>
+            <a href="/favorilerim" class="frues-mobile-drawer-foot-link"><span class="material-icons-outlined">favorite_border</span> Favorilerim</a>
+            <button type="button" class="frues-mobile-drawer-foot-link frues-scheme-toggle" style="background:none;border:none;width:100%;text-align:left;font:inherit;cursor:pointer;" onclick="window.gioToggleColorScheme && window.gioToggleColorScheme()">
+                <span class="material-icons-outlined frues-scheme-ic-light">dark_mode</span>
+                <span class="material-icons-outlined frues-scheme-ic-dark">light_mode</span>
+                <span class="frues-scheme-label-light">Koyu Görünüm</span>
+                <span class="frues-scheme-label-dark">Açık Görünüm</span>
+            </button>
+            @if (Model.PuanAktif)
+            {
+                <a href="/puanlarim" class="frues-mobile-drawer-foot-link"><span class="material-icons-outlined">card_giftcard</span> Puanlarım</a>
+            }
+            @if (Model.IsAdmin)
+            {
+                <a href="/admin" class="frues-mobile-drawer-foot-link" style="color:#7c3aed;"><span class="material-icons-outlined">admin_panel_settings</span> Admin Panel</a>
+            }
+        </div>
+    </aside>
+</div>
+
+@* MOBİL: Alt sabit nav bar — 4 hızlı erişim *@
+<nav class="frues-mobile-bottombar">
+    <a href="/kategoriler" class="frues-mobile-bottombar-btn" aria-label="Kategoriler">
+        <span class="material-icons-outlined">grid_view</span>
+        <span>Kategori</span>
+    </a>
+    <button type="button" class="frues-mobile-bottombar-btn" aria-label="Ara" onclick="document.getElementById('fruesSearchBar').classList.toggle('open')">
+        <span class="material-icons-outlined">search</span>
+        <span>Ara</span>
+    </button>
+    <a href="/uyeol" class="frues-mobile-bottombar-btn" aria-label="Hesabım">
+        <span class="material-icons-outlined">person</span>
+        <span>Hesabım</span>
+    </a>
+    <button type="button" class="frues-mobile-bottombar-btn" aria-label="Sepet" onclick="window.fruesOpenCart && window.fruesOpenCart()">
+        <span class="material-icons-outlined">shopping_bag</span>
+        <span>Sepet</span>
+        @if (Model.CartItemCount > 0)
+        {
+            <span class="frues-mobile-bottombar-badge">@Model.CartItemCount</span>
+        }
+    </button>
+</nav>

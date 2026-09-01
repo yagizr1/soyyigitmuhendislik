@@ -1,0 +1,9 @@
+@{
+    Layout = "~/Views/_analiz.cshtml";
+    ViewBag.Title = "Türkiye Haritası";
+    ViewBag.Icon = "map";
+}
+@section Head {
+    <script src="~/Content/js/gioMap.js"></script>
+}
+<component type="typeof(GioNextB2C.Web.Components.Analiz.GeoMapPanel)" render-mode="ServerPrerendered" />

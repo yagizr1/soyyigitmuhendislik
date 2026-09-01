@@ -1,0 +1,152 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Services
+@inject INotificationDispatcher Notify
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .np-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .np-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .np-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .np-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .np-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .np-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .np-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .np-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .np-stat-ico.unread { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .np-stat-ico.read { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .np-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .np-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .np-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .np-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .np-toolbar-right { display: flex; gap: 8px; align-items: center; }
+    .np-btn { padding: 8px 14px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: .82rem; display: inline-flex; align-items: center; gap: 6px; }
+    .np-btn .material-icons { font-size: 16px; }
+    .np-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .np-btn-primary { background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; }
+    .np-btn-light { background: #fff; color: #475569; border-color: #ced4da; }
+    .np-btn-light:hover:not(:disabled) { background: #f1f5f9; }
+
+    .np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+    .np-card { background: #fff; border-radius: 14px; padding: 18px 20px; border: 1px solid #f0f0f0; position: relative; transition: all .2s; display: flex; gap: 14px; }
+    .np-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .np-card.unread { background: #fffbeb; }
+    .np-card.unread::before { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+    .np-card.read::before { background: linear-gradient(180deg, #cbd5e1, #94a3b8); }
+    .np-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.06); }
+    .np-card.severity-info::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .np-card.severity-success::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .np-card.severity-warn::before { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+    .np-card.severity-error::before { background: linear-gradient(180deg, #ff5e62, #ff2d55); }
+
+    .np-card-ico { width: 46px; height: 46px; border-radius: 12px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+    .np-card-body { flex: 1; min-width: 0; }
+    .np-card-title { font-weight: 700; font-size: .98rem; color: #1a1d24; margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .np-unread-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(239,68,68,.2); }
+    .np-card-text { color: #475569; font-size: .86rem; line-height: 1.5; margin: 0 0 8px; }
+    .np-card-meta { display: flex; gap: 8px; align-items: center; font-size: .74rem; color: #94a3b8; flex-wrap: wrap; }
+    .np-type-pill { padding: 2px 8px; border-radius: 999px; background: #f1f5f9; font-weight: 600; }
+
+    .np-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="np-stats">
+    <div class="np-stat">
+        <div class="np-stat-ico total"><span class="material-icons">notifications</span></div>
+        <div><div class="np-stat-lbl">Toplam</div><div class="np-stat-val">@(notifications?.Count ?? 0)</div></div>
+    </div>
+    <div class="np-stat">
+        <div class="np-stat-ico unread"><span class="material-icons">notifications_active</span></div>
+        <div><div class="np-stat-lbl">Okunmamış</div><div class="np-stat-val">@unreadCount</div></div>
+    </div>
+    <div class="np-stat">
+        <div class="np-stat-ico read"><span class="material-icons">mark_email_read</span></div>
+        <div><div class="np-stat-lbl">Okunmuş</div><div class="np-stat-val">@((notifications?.Count ?? 0) - unreadCount)</div></div>
+    </div>
+</div>
+
+<div class="np-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">notifications</span> Bildirimler</h3>
+    <div class="np-toolbar-right">
+        <button class="np-btn np-btn-primary" @onclick="MarkAll" disabled="@(unreadCount == 0)"><span class="material-icons">done_all</span> Hepsini Okundu</button>
+        <button class="np-btn np-btn-light" @onclick="Load"><span class="material-icons">refresh</span> Yenile</button>
+    </div>
+</div>
+
+@if (notifications == null || !notifications.Any())
+{
+    <div class="np-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">notifications_off</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Bildirim yok</h4>
+        <p style="color:#999;margin:0;">Şu an okunmamış bildiriminiz bulunmuyor.</p>
+    </div>
+}
+else
+{
+    <div class="np-grid">
+        @foreach (var n in notifications)
+        {
+            var sev = n.Severity ?? "info";
+            var cardCls = (n.IsRead ? "np-card read" : "np-card unread") + " severity-" + sev;
+            <a href="@(string.IsNullOrEmpty(n.Link) ? "javascript:void(0)" : n.Link)" style="text-decoration:none;color:inherit;" @onclick="@(() => MarkOne(n.AdminNotificationId))" @onclick:preventDefault="@(string.IsNullOrEmpty(n.Link))">
+                <RadzenCard class="@cardCls" Style="padding:18px 20px;">
+                    <div class="np-card-ico">@GetIcon(n.Type)</div>
+                    <div class="np-card-body">
+                        <div class="np-card-title">
+                            <span>@n.Title</span>
+                            @if (!n.IsRead) { <span class="np-unread-dot" title="Okunmamış"></span> }
+                        </div>
+                        <div class="np-card-text">@n.Body</div>
+                        <div class="np-card-meta">
+                            <span><span class="material-icons" style="font-size:13px;">schedule</span> @n.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                            @if (!string.IsNullOrEmpty(n.Type))
+                            {
+                                <span class="np-type-pill">@n.Type</span>
+                            }
+                            @if (!string.IsNullOrEmpty(n.Link))
+                            {
+                                <span style="color:#3498db;"><span class="material-icons" style="font-size:13px;">open_in_new</span> Aç</span>
+                            }
+                        </div>
+                    </div>
+                </RadzenCard>
+            </a>
+        }
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<AdminNotification> notifications;
+    private int unreadCount;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        notifications = await Task.Run(() => Db.AdminNotification.OrderByDescending(n => n.CreatedAt).Take(60).ToList());
+        unreadCount = notifications.Count(n => !n.IsRead);
+        StateHasChanged();
+    }
+
+    private async Task MarkOne(int id) { await Notify.MarkReadAsync(id); await Load(); }
+    private async Task MarkAll()
+    {
+        await Notify.MarkAllReadAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tüm bildirimler okundu", Duration = 2000 });
+        await Load();
+    }
+
+    private string GetIcon(string type) => type switch
+    {
+        "NewOrder" => "🛒",
+        "LowStock" => "📦",
+        "PendingReview" => "⏳",
+        "AiSuggestion" => "🤖",
+        "SystemError" => "⚠️",
+        _ => "🔔"
+    };
+}

@@ -1,0 +1,324 @@
+@page "/admin/brands"
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject TooltipService Tooltip
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<PageTitle>@L["AppTitle"] - @L["Brands"]</PageTitle>
+<h3 class="page-title">🏷️ @L["Brands"]</h3>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+    <RadzenButton Text="@L["Add"]" Icon="add" Click="@OnAdd" ButtonStyle="ButtonStyle.Primary" />
+    <div style="flex:1; display:flex; justify-content:flex-end; align-items:center; gap:10px;">
+        <div style="position:relative; width:100%; max-width:350px;">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]" @bind="_searchQuery" @bind:event="oninput" style="width:100%; padding:0.5rem; padding-right:2.5rem;" />
+            @if(!string.IsNullOrEmpty(_searchQuery))
+            {
+                <RadzenIcon Icon="close" Style="position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer; color:#94a3b8; font-size:18px;" @onclick="@(() => _searchQuery = "")" />
+            }
+        </div>
+        <RadzenSelectBar @bind-Value="_isCardView" TValue="bool" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["TableView"]" Value="false" Icon="view_list" />
+                <RadzenSelectBarItem Text="@L["CardView"]" Value="true" Icon="view_module" />
+            </Items>
+        </RadzenSelectBar>
+    </div>
+</div>
+
+@if (!_isCardView)
+{
+    <RadzenDataGrid Data="@_items.GlobalFilter(_searchQuery)" TItem="Brand" AllowSorting="true" AllowPaging="true" PageSize="20" class="responsive-grid">
+        <Columns>
+            <RadzenDataGridColumn TItem="Brand" Property="Id" Title="ID" Width="60px" />
+            <RadzenDataGridColumn TItem="Brand" Title="@L["Logo"]" Width="120px">
+                <Template Context="b">
+                    @if (!string.IsNullOrEmpty(b.ImageUrl))
+                    { <img src="@b.ImageUrl" style="height:48px; width:auto; max-width:100px; border-radius:4px; object-fit:contain; background:#fff; border:1px solid #f1f5f9;" /> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Brand" Property="Name" Title="@L["BrandName"]" />
+            <RadzenDataGridColumn TItem="Brand" Property="WebsiteUrl" Title="@L["Website"]" Width="250px">
+                <Template Context="b">
+                    @if (!string.IsNullOrEmpty(b.WebsiteUrl))
+                    { <a href="@b.WebsiteUrl" target="_blank" style="color:var(--rz-primary);">@b.WebsiteUrl</a> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Brand" Property="SortOrder" Title="@L["SortOrder"]" Width="80px" />
+            <RadzenDataGridColumn TItem="Brand" Property="IsActive" Title="@L["IsActive"]" Width="80px">
+                <Template Context="b"><RadzenSwitch Value="@b.IsActive" Disabled="true" /></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Brand" Property="IsHidden" Title="Gizli" Width="80px">
+                <Template Context="b">
+                    @if (b.IsHidden) { <RadzenBadge Text="GİZLİ" BadgeStyle="BadgeStyle.Warning" /> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Brand" Title="@L["Actions"]" Width="150px" Sortable="false">
+                <Template Context="b">
+                    <div style="display:flex; gap:4px;">
+                        <RadzenButton Icon="edit" Size="ButtonSize.Small" Click="@(() => OnEdit(b))" ButtonStyle="ButtonStyle.Info"
+                                      MouseEnter="@(a => ShowTip(a, L["Edit"]))" />
+                        <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(b))" ButtonStyle="ButtonStyle.Danger"
+                                      MouseEnter="@(a => ShowTip(a, L["Delete"]))" />
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+else
+{
+    <RadzenDataList Data="@_items.GlobalFilter(_searchQuery)" TItem="Brand" PageSize="12" AllowPaging="true" Style="border:none;" WrapItems="true">
+        <Template Context="b">
+            <RadzenCard Style="width: 320px; margin: 10px; border-radius:15px; box-shadow:0 6px 15px rgba(0,0,0,0.05); padding:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <span>ID: @b.Id</span>
+                    @if (b.IsHidden) { <RadzenBadge Text="GİZLİ" BadgeStyle="BadgeStyle.Warning" Style="font-size:0.7rem;" /> }
+                </div>
+                <div style="display:flex; gap:15px; align-items:center; margin-bottom:15px;">
+                    <img src="@(string.IsNullOrEmpty(b.ImageUrl) ? "/images/placeholder.png" : b.ImageUrl)"
+                         style="width:80px; height:80px; border-radius:10px; object-fit:contain; border:1px solid #f1f5f9; padding:4px; background:white;" />
+                    <div style="flex:1; min-width:0;">
+                        <h4 style="margin:0 0 5px 0; font-size:1.1rem; font-weight:800; color:#0f172a; line-height:1.2;">@b.Name</h4>
+                        @if (!string.IsNullOrEmpty(b.WebsiteUrl))
+                        {
+                            <a href="@b.WebsiteUrl" target="_blank" style="display:block; color:var(--rz-primary); font-size:0.8rem; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@b.WebsiteUrl</a>
+                        }
+                        <div style="font-size:0.75rem; color:#64748b; font-weight:600; margin-top:4px;">@L["SortOrder"]: @b.SortOrder</div>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px dashed #f1f5f9; padding-top:15px;">
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <RadzenSwitch Value="@b.IsActive" Disabled="true" Style="transform:scale(0.8);" /> @L["IsActive"]
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <RadzenButton Icon="edit" Size="ButtonSize.Small" Click="@(() => OnEdit(b))" ButtonStyle="ButtonStyle.Info" Style="border-radius:8px;"
+                                      MouseEnter="@(a => ShowTip(a, L["Edit"]))" />
+                        <RadzenButton Icon="delete" Size="ButtonSize.Small" Click="@(() => OnDelete(b))" ButtonStyle="ButtonStyle.Danger" Style="border-radius:8px;"
+                                      MouseEnter="@(a => ShowTip(a, L["Delete"]))" />
+                    </div>
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@if (_showDialog)
+{
+    <div class="dialog-overlay" @onclick="@(() => _showDialog = false)">
+        <div class="dialog-box" @onclick:stopPropagation="true" style="max-width: 600px;">
+            <h4 @onclick:stopPropagation="true" style="margin:0 0 20px 0; font-weight:700;">@(_isNew ? L["Add"] : L["Edit"]) — @L["Brand"]</h4>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["BrandName"]" />
+                <RadzenTextBox @bind-Value="_edit.Name" Style="width:100%;" />
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Website"]" />
+                <RadzenTextBox @bind-Value="_edit.WebsiteUrl" Style="width:100%;" Placeholder="@L["WebsitePlaceholder"]" />
+                <small style="color: #64748b;">@L["WebsiteHelp"]</small>
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="Marka Logosuna Tıklandığında" Style="font-weight:700;" />
+                <RadzenSelectBar @bind-Value="_edit.ClickAction" TValue="int" Size="ButtonSize.Small" Style="width:100%; margin-top:6px;">
+                    <Items>
+                        <RadzenSelectBarItem Text="🌐 Marka Sitesini Aç" Value="0" />
+                        <RadzenSelectBarItem Text="🛍️ Bu Markanın Ürünlerini Listele" Value="1" />
+                    </Items>
+                </RadzenSelectBar>
+                <small style="color:#64748b; display:block; margin-top:6px;">
+                    @if (_edit.ClickAction == 1)
+                    { <span>Tıklandığında <code>/urunler?brand=@(_edit.Id)</code> adresine gider; bu markanın ürünleri filtrelenir.</span> }
+                    else
+                    { <span>Tıklandığında marka sitesi (Website alanındaki URL) yeni sekmede açılır.</span> }
+                </small>
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Logo"]" />
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:8px;">
+                    @if (!string.IsNullOrEmpty(_edit.ImageUrl))
+                    {
+                        <img src="@_edit.ImageUrl" style="height:50px; border-radius:4px; border:1px solid #ddd; padding:2px; background:#fff;" />
+                    }
+                    <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["SelectLogo"]" Size="ButtonSize.Small"
+                                  Click="@OnOpenImgEditor" />
+                    <RadzenButton Icon="content_paste" ButtonStyle="ButtonStyle.Light" Text="@L["PasteFromClipboard"]" Size="ButtonSize.Small"
+                                  Click="@OnOpenImgEditorPaste" />
+                </div>
+            </div>
+
+            <div class="form-group">
+                <RadzenLabel Text="@L["Description"]" />
+                <RadzenTextArea @bind-Value="_edit.DescriptionTr" Style="width:100%;" Rows="3" />
+            </div>
+
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="6">
+                    <div class="form-group">
+                        <RadzenLabel Text="@L["SortOrder"]" />
+                        <RadzenNumeric @bind-Value="_edit.SortOrder" Style="width:100%;" />
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="6">
+                    <div class="form-group mt-4">
+                        <RadzenSwitch @bind-Value="_edit.IsActive" />
+                        <RadzenLabel Text="@L["IsActive"]" Style="margin-left:8px;" />
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <div class="form-group" style="background:#fef3c7; border:1px solid #fcd34d; border-radius:8px; padding:12px; margin-top:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <RadzenSwitch @bind-Value="_edit.IsHidden" />
+                    <div>
+                        <RadzenLabel Text="Markayı Gizle" Style="font-weight:700; color:#92400e;" />
+                        <div style="font-size:0.8rem; color:#78350f;">Aktif olduğunda: Hakkımızda sayfasında, ürün kartlarında ve filtrelerde bu marka görünmez. Ürünler silinmez, sadece marka adı/logosu gizlenir.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showDialog = false)" />
+                <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" />
+            </div>
+        </div>
+    </div>
+}
+
+<ImageEditor @ref="_imgEditor" Folder="brands" OnSaved="OnImgEditorSaved" />
+
+@code {
+    private bool _isCardView = true;
+    private string _searchQuery = "";
+    private List<Brand> _items = new();
+    private Brand _edit = new();
+    private bool _showDialog, _isNew;
+    private ImageEditor? _imgEditor;
+
+    private void ShowTip(ElementReference a, string text)
+        => Tooltip.Open(a, text, new TooltipOptions { Position = TooltipPosition.Top, Duration = 3000 });
+
+    private void OnImgEditorSaved(string url) { _edit.ImageUrl = url; StateHasChanged(); }
+
+    private async Task OnOpenImgEditor()
+    {
+        try
+        {
+            if (_imgEditor is null) { Notification.Notify(NotificationSeverity.Warning, "Editör hazır değil, sayfayı yenile."); return; }
+            await _imgEditor.OpenAsync(_edit.ImageUrl);
+        }
+        catch (Exception ex) { Notification.Notify(NotificationSeverity.Error, "Görsel editörü açılmadı", ex.Message); }
+    }
+
+    private async Task OnOpenImgEditorPaste()
+    {
+        try
+        {
+            if (_imgEditor is null) { Notification.Notify(NotificationSeverity.Warning, "Editör hazır değil, sayfayı yenile."); return; }
+            await _imgEditor.OpenAndPasteAsync();
+        }
+        catch (Exception ex) { Notification.Notify(NotificationSeverity.Error, "Görsel editörü açılmadı", ex.Message); }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        _items = await db.Brands.OrderBy(r => r.SortOrder).ToListAsync();
+    }
+
+    private void OnAdd() { _edit = new Brand { IsActive = true, SortOrder = _items.Count + 1 }; _isNew = true; _showDialog = true; }
+    private void OnEdit(Brand b) {
+        _edit = new Brand {
+            Id = b.Id,
+            Name = b.Name,
+            Slug = b.Slug,
+            ImageUrl = b.ImageUrl,
+            WebsiteUrl = b.WebsiteUrl,
+            DescriptionTr = b.DescriptionTr,
+            DescriptionEn = b.DescriptionEn,
+            SortOrder = b.SortOrder,
+            IsActive = b.IsActive,
+            IsHidden = b.IsHidden,
+            ClickAction = b.ClickAction
+        };
+        _isNew = false; _showDialog = true;
+    }
+
+    private async Task OnSave()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.Name))
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["EnterBrandName"]);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(_edit.Slug))
+        {
+            _edit.Slug = _edit.Name.ToLower().Replace(" ", "-").Replace("ı", "i").Replace("ğ", "g").Replace("ü", "u").Replace("ş", "s").Replace("ö", "o").Replace("ç", "c");
+        }
+
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            if (_isNew) db.Brands.Add(_edit);
+            else
+            {
+                var e = await db.Brands.FindAsync(_edit.Id);
+                if (e != null) { db.Entry(e).CurrentValues.SetValues(_edit); }
+            }
+            await db.SaveChangesAsync();
+            _showDialog = false;
+            await LoadData();
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.InnerException?.Message ?? ex.Message;
+            Notification.Notify(NotificationSeverity.Error, L["Save"], msg, 8000);
+        }
+    }
+
+    private async Task OnDelete(Brand b)
+    {
+        if (await Dialog.Confirm(L["DeleteConfirm"], L["Delete"], new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) == true)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var e = await db.Brands.FindAsync(b.Id);
+            if (e != null) { db.Brands.Remove(e); await db.SaveChangesAsync(); }
+            await LoadData();
+        }
+    }
+
+    private async Task OnUpload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(file.Name)}";
+            var uploadPath = Path.Combine(Env.WebRootPath, "uploads", "brands");
+            if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+
+            using var stream = file.OpenReadStream(25 * 1024 * 1024);
+            using var fs = File.Create(Path.Combine(uploadPath, fileName));
+            await stream.CopyToAsync(fs);
+
+            _edit.ImageUrl = $"/uploads/brands/{fileName}";
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Upload] Brands.OnUpload failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["UploadError"], ex.Message);
+        }
+    }
+}

@@ -1,0 +1,33 @@
+@using Microsoft.AspNetCore.Http
+
+<div class="fx-page">
+    <div class="pub-container">
+        <div class="fx-steps">
+            <div class="fx-steps__item is-done"><span class="fx-steps__num">&#10003;</span> Sepet</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item is-done"><span class="fx-steps__num">&#10003;</span> Adres</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item is-done"><span class="fx-steps__num">&#10003;</span> Ödeme</div>
+            <span class="fx-steps__line"></span>
+            <div class="fx-steps__item is-active"><span class="fx-steps__num">4</span> Onay</div>
+        </div>
+
+        <div class="fx-card">
+            <div class="fx-empty">
+                <div class="fx-empty__icon" style="background:color-mix(in srgb, var(--success) 14%, transparent);color:var(--success);">
+                    <i class="fa fa-check"></i>
+                </div>
+                <h2>Siparişiniz Alındı</h2>
+                <p>
+                    <a href="/dasboard?id=@Context.Session.GetString("userid")">Siparişlerim</a>
+                    sayfasından siparişinizi görüntüleyebilirsiniz.<br />
+                    Bizi tercih ettiğiniz için teşekkür ederiz.
+                </p>
+                <div class="fx-success-actions">
+                    <a href="/dasboard?id=@Context.Session.GetString("userid")" class="fx-btn fx-btn--primary fx-btn--lg">Siparişlerim</a>
+                    <a href="/" class="fx-btn fx-btn--ghost fx-btn--lg">Alışverişe Devam Et</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

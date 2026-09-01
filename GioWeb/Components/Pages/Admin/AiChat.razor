@@ -1,0 +1,99 @@
+@page "/admin/ai-chat"
+@inject GroqAiService AI
+@inject LocalizationService L
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+@inject IJSRuntime JS
+
+<PageTitle>GioWeb - @L["AIAssistant"]</PageTitle>
+<h3 class="page-title">🤖 @L["AIAssistant"]</h3>
+
+<RadzenCard class="chat-container">
+    <div class="chat-messages" id="chatMessages">
+        @foreach (var msg in _messages)
+        {
+            <div class="chat-msg @(msg.IsUser ? "user" : "ai")">
+                <div class="chat-bubble">
+                    @(msg.IsUser ? $"👤 {L["User"]}" : "🤖 AI")
+                    <p style="white-space:pre-wrap;">@msg.Text</p>
+                </div>
+            </div>
+        }
+        @if (_loading)
+        {
+            <div class="chat-msg ai"><div class="chat-bubble">🤖 AI<p>@L["AiThinking"]</p></div></div>
+        }
+    </div>
+
+    <div class="chat-input-area">
+        <RadzenTextBox @bind-Value="_input" Placeholder="@L["EnterMessage"]" Style="flex:1;" @onkeydown="OnKeyDown" />
+        <RadzenButton Text="@L["Send"]" Icon="send" Click="@OnSend" ButtonStyle="ButtonStyle.Primary" IsBusy="_loading" />
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions mt-2">
+        <RadzenButton Text="@L["AiProductDesc"]" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="@(() => SetInput(L["AiProductDescPrompt"]))" />
+        <RadzenButton Text="@L["AiBlogTopic"]" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="@(() => SetInput(L["AiBlogTopicPrompt"]))" />
+        <RadzenButton Text="@L["AiSeoMeta"]" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="@(() => SetInput(L["AiSeoMetaPrompt"]))" />
+        <RadzenButton Text="@L["AiEnglishTranslate"]" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Warning" Click="@(() => SetInput(L["AiEnglishTranslatePrompt"]))" />
+    </div>
+</RadzenCard>
+
+@implements IDisposable
+@code {
+    protected override void OnInitialized()
+    {
+        L.OnLanguageChanged += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        L.OnLanguageChanged -= StateHasChanged;
+    }
+
+    private string _input = "";
+    private bool _loading;
+    private List<ChatMsg> _messages = new();
+
+    private async Task OnKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") await OnSend(); }
+
+    private void SetInput(string text) { _input = text; StateHasChanged(); }
+
+    private async Task OnSend()
+    {
+        if (string.IsNullOrWhiteSpace(_input) || _loading) return;
+
+        var userMsg = _input.Trim();
+        _messages.Add(new ChatMsg(true, userMsg));
+        _input = "";
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            var response = await AI.AssistantChatAsync(userMsg);
+            _messages.Add(new ChatMsg(false, response));
+
+            // Save to DB
+            using var db = await DbFactory.CreateDbContextAsync();
+            db.AiChatHistory.Add(new AiChatHistory
+            {
+                UserId = 1,
+                UserMessage = userMsg,
+                AiResponse = response,
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _messages.Add(new ChatMsg(false, $"{L["Error"]}: {ex.Message}"));
+        }
+
+        _loading = false;
+        StateHasChanged();
+
+        try { await JS.InvokeVoidAsync("eval", "document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight"); } catch { }
+    }
+
+    private record ChatMsg(bool IsUser, string Text);
+}

@@ -1,0 +1,301 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .bk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .bk-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .bk-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .bk-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .bk-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .bk-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .bk-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .bk-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .bk-stat-ico.featured { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .bk-stat-ico.vitrin { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .bk-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .bk-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .bk-info { background: linear-gradient(135deg, #e0f2fe, #bae6fd); border-left: 5px solid #0284c7; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; gap: 12px; align-items: flex-start; }
+    .bk-info-ico { width: 38px; height: 38px; border-radius: 10px; background: #0284c7; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .bk-info-text { color: #0c4a6e; font-size: .9rem; }
+    .bk-info-text strong { display: block; margin-bottom: 2px; font-size: .95rem; }
+
+    .bk-section { background: #fff; border: 1px solid #f0f0f0; border-radius: 16px; padding: 0; margin-bottom: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.03); position: relative; transition: all .2s; }
+    .bk-section::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .bk-section.price::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .bk-section.active::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .bk-section.vitrin::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .bk-section:hover { box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+
+    .bk-section-head { padding: 18px 22px 16px 26px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #f4f4f4; background: #fafafa; }
+    .bk-section-ico { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .bk-section.price .bk-section-ico { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .bk-section.active .bk-section-ico { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .bk-section.vitrin .bk-section-ico { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .bk-section-title { flex: 1; }
+    .bk-section-title h5 { margin: 0; font-size: 1.05rem; font-weight: 700; color: #1a1d24; }
+    .bk-section-title p { margin: 2px 0 0; font-size: .82rem; color: #6b7280; }
+
+    .bk-section-body { padding: 20px 22px 22px 26px; }
+    .bk-grid { display: grid; grid-template-columns: 1fr 1fr 140px auto; gap: 14px; align-items: end; }
+    .bk-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .bk-field label { font-size: .76rem; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .bk-input { padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: .9rem; background: #fff; transition: all .15s; box-sizing: border-box; width: 100%; }
+    .bk-input:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+
+    .bk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bk-btn { padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; white-space: nowrap; }
+    .bk-btn .material-icons { font-size: 17px; }
+    .bk-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .bk-btn-preview { background: #fff; color: #475569; border: 1.5px solid #e2e8f0; }
+    .bk-btn-preview:hover:not(:disabled) { background: #f1f5f9; border-color: #cbd5e1; }
+    .bk-btn-apply { color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.15); }
+    .bk-btn-apply:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(0,0,0,.2); }
+    .bk-section.price .bk-btn-apply { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .bk-section.active .bk-btn-apply { background: linear-gradient(135deg, #f97316, #ea580c); }
+    .bk-section.vitrin .bk-btn-apply { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+
+    .bk-preview-box { background: linear-gradient(135deg, #fff8e1, #fef3c7); border: 1px solid #fbbf24; border-radius: 10px; padding: 12px 16px; margin-top: 14px; font-size: .88rem; color: #92400e; display: flex; align-items: center; gap: 10px; }
+    .bk-preview-box .material-icons { color: #f59e0b; }
+
+    @@media (max-width: 900px) {
+        .bk-grid { grid-template-columns: 1fr; }
+    }
+</style>
+
+<div class="bk-stats">
+    <div class="bk-stat">
+        <div class="bk-stat-ico total"><span class="material-icons">inventory_2</span></div>
+        <div><div class="bk-stat-lbl">Aktif B2C Ürün</div><div class="bk-stat-val">@productCount</div></div>
+    </div>
+    <div class="bk-stat">
+        <div class="bk-stat-ico featured"><span class="material-icons">stars</span></div>
+        <div><div class="bk-stat-lbl">Öne Çıkan</div><div class="bk-stat-val">@featuredCount</div></div>
+    </div>
+    <div class="bk-stat">
+        <div class="bk-stat-ico vitrin"><span class="material-icons">storefront</span></div>
+        <div><div class="bk-stat-lbl">Vitrinde</div><div class="bk-stat-val">@vitrinCount</div></div>
+    </div>
+</div>
+
+<div class="bk-info">
+    <div class="bk-info-ico"><span class="material-icons">info</span></div>
+    <div class="bk-info-text">
+        <strong>Filtre kriterine göre toplu işlem</strong>
+        Önce "Önizle" ile etkilenecek ürün sayısını gör, sonra "Uygula" butonuna tıkla. Boş bırakırsan tüm ürünlere uygulanır.
+    </div>
+</div>
+
+<div class="bk-section price">
+    <div class="bk-section-head">
+        <div class="bk-section-ico"><span class="material-icons">payments</span></div>
+        <div class="bk-section-title">
+            <h5>Toplu Fiyat Güncelleme</h5>
+            <p>Yüzde veya sabit değerle ürün fiyatlarını topluca değiştir</p>
+        </div>
+    </div>
+    <div class="bk-section-body">
+        <div class="bk-grid">
+            <div class="bk-field">
+                <label>Filtre — Stok Kodu</label>
+                <input type="text" class="bk-input" @bind="priceFilter" placeholder="Boş bırak: tüm ürünler" />
+            </div>
+            <div class="bk-field">
+                <label>İşlem Tipi</label>
+                <select class="bk-input" @bind="priceOp">
+                    <option>Yüzde Artır</option><option>Yüzde Azalt</option>
+                    <option>Sabit Ekle</option><option>Sabit Çıkar</option><option>Sabit Değer</option>
+                </select>
+            </div>
+            <div class="bk-field">
+                <label>Değer</label>
+                <input type="number" step="0.01" class="bk-input" @bind="priceValue" />
+            </div>
+            <div class="bk-actions">
+                <button class="bk-btn bk-btn-preview" @onclick="PreviewPrice"><span class="material-icons">visibility</span> Önizle</button>
+                <button class="bk-btn bk-btn-apply" @onclick="ApplyPrice" disabled="@(!previewReady)"><span class="material-icons">check</span> Uygula</button>
+            </div>
+        </div>
+        @if (previewMessage != null)
+        {
+            <div class="bk-preview-box">
+                <span class="material-icons">warning</span>
+                <div>@previewMessage</div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="bk-section active">
+    <div class="bk-section-head">
+        <div class="bk-section-ico"><span class="material-icons">toggle_on</span></div>
+        <div class="bk-section-title">
+            <h5>Toplu Aktif / Pasif</h5>
+            <p>Ürünleri B2C kanalında topluca aktifleştir veya pasifleştir</p>
+        </div>
+    </div>
+    <div class="bk-section-body">
+        <div class="bk-grid">
+            <div class="bk-field">
+                <label>Filtre — Stok Kodu</label>
+                <input type="text" class="bk-input" @bind="activeFilter" placeholder="Boş bırak: tüm ürünler" />
+            </div>
+            <div class="bk-field" style="grid-column: span 2;">
+                <label>Yeni Durum</label>
+                <select class="bk-input" @bind="activeNewState">
+                    <option>Aktif Yap</option><option>Pasif Yap</option>
+                </select>
+            </div>
+            <div class="bk-actions">
+                <button class="bk-btn bk-btn-apply" @onclick="ApplyActiveToggle"><span class="material-icons">check</span> Uygula</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="bk-section vitrin">
+    <div class="bk-section-head">
+        <div class="bk-section-ico"><span class="material-icons">stars</span></div>
+        <div class="bk-section-title">
+            <h5>Toplu Vitrin / Öne Çıkar</h5>
+            <p>Ürünleri ana sayfa vitrinine veya öne çıkanlara ekle/çıkar</p>
+        </div>
+    </div>
+    <div class="bk-section-body">
+        <div class="bk-grid">
+            <div class="bk-field">
+                <label>Filtre — Stok Kodu</label>
+                <input type="text" class="bk-input" @bind="vitrinFilter" placeholder="Boş bırak: tüm ürünler" />
+            </div>
+            <div class="bk-field" style="grid-column: span 2;">
+                <label>İşlem</label>
+                <select class="bk-input" @bind="vitrinNewState">
+                    <option>Vitrine Ekle</option>
+                    <option>Vitrinden Çıkar</option>
+                    <option>Öne Çıkan İşaretle (IsFeatured)</option>
+                </select>
+            </div>
+            <div class="bk-actions">
+                <button class="bk-btn bk-btn-apply" @onclick="ApplyVitrin"><span class="material-icons">star</span> Uygula</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div style="margin-top:24px;background:#fff;border-radius:14px;padding:22px 26px;box-shadow:0 1px 3px rgba(0,0,0,.05);border-left:4px solid #7c3aed;">
+    <h3 style="margin:0 0 6px;font-size:1.05rem;display:flex;align-items:center;gap:8px;">
+        <span class="material-icons" style="color:#7c3aed;">file_download</span>
+        Excel Çıktıları
+    </h3>
+    <p style="color:#64748b;font-size:.86rem;margin:0 0 14px;">Hızlı dışa aktar — tek tıkla XLSX olarak indirir.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+        <a href="/admin/export/products" download style="padding:13px 16px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;text-decoration:none;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 4px 12px rgba(124,58,237,.3);transition:all .15s;">
+            <span class="material-icons" style="font-size:18px;">inventory_2</span> Ürünler.xlsx
+        </a>
+        <a href="/admin/export/orders" download style="padding:13px 16px;border-radius:10px;background:linear-gradient(135deg,#16a34a,#059669);color:#fff;text-decoration:none;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 4px 12px rgba(22,163,74,.3);transition:all .15s;">
+            <span class="material-icons" style="font-size:18px;">shopping_cart</span> Siparişler.xlsx
+        </a>
+        <a href="/admin/export/users" download style="padding:13px 16px;border-radius:10px;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;text-decoration:none;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 4px 12px rgba(14,165,233,.3);transition:all .15s;">
+            <span class="material-icons" style="font-size:18px;">people</span> Kullanıcılar.xlsx
+        </a>
+        <a href="/admin/export/stockmovements" download style="padding:13px 16px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;text-decoration:none;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 4px 12px rgba(245,158,11,.3);transition:all .15s;">
+            <span class="material-icons" style="font-size:18px;">swap_horiz</span> Stok Hareketleri.xlsx
+        </a>
+    </div>
+</div>
+
+<RadzenNotification />
+
+@code {
+    private int productCount;
+    private int featuredCount;
+    private int vitrinCount;
+    private string priceFilter = "";
+    private string priceOp = "Yüzde Artır";
+    private decimal priceValue = 10;
+    private string previewMessage;
+    private List<int> previewIds = new();
+    private bool previewReady;
+
+    private string activeFilter = "";
+    private string activeNewState = "Aktif Yap";
+
+    private string vitrinFilter = "";
+    private string vitrinNewState = "Vitrine Ekle";
+
+    protected override void OnInitialized()
+    {
+        productCount = Db.Products.Count(p => p.B2C);
+        featuredCount = Db.Products.Count(p => p.IsFeatured);
+        vitrinCount = Db.Products.Count(p => p.Vitrinurun == 1);
+    }
+
+    private async Task PreviewPrice()
+    {
+        var q = Db.Products.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(priceFilter)) q = q.Where(p => p.stokKodu.Contains(priceFilter));
+        previewIds = await Task.Run(() => q.Select(p => p.ID).ToList());
+        previewMessage = $"{previewIds.Count} ürün etkilenecek. {priceOp} {priceValue:N2} uygulanacak. Devam etmek için 'Uygula' butonuna tıklayın.";
+        previewReady = previewIds.Any();
+        StateHasChanged();
+    }
+
+    private async Task ApplyPrice()
+    {
+        if (!previewReady) return;
+        var products = await Task.Run(() => Db.Products.Where(p => previewIds.Contains(p.ID)).ToList());
+        foreach (var p in products)
+        {
+            p.satisFiyati1 = priceOp switch
+            {
+                "Yüzde Artır" => Math.Round(p.satisFiyati1 * (1 + priceValue / 100m), 2),
+                "Yüzde Azalt" => Math.Round(p.satisFiyati1 * (1 - priceValue / 100m), 2),
+                "Sabit Ekle" => p.satisFiyati1 + priceValue,
+                "Sabit Çıkar" => Math.Max(0, p.satisFiyati1 - priceValue),
+                "Sabit Değer" => priceValue,
+                _ => p.satisFiyati1
+            };
+            p.mrecdate = DateTime.Now;
+        }
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tamamlandı", Detail = $"{products.Count} ürün fiyatı güncellendi", Duration = 4000 });
+        previewReady = false;
+        previewMessage = null;
+        previewIds.Clear();
+    }
+
+    private async Task ApplyActiveToggle()
+    {
+        var q = Db.Products.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(activeFilter)) q = q.Where(p => p.stokKodu.Contains(activeFilter));
+        var products = await Task.Run(() => q.Take(5000).ToList());
+        bool target = activeNewState == "Aktif Yap";
+        foreach (var p in products) { p.B2C = target; p.mrecdate = DateTime.Now; }
+        await Db.SaveChangesAsync();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tamamlandı", Detail = $"{products.Count} ürün {(target ? "aktifleştirildi" : "pasifleştirildi")}", Duration = 4000 });
+        productCount = Db.Products.Count(p => p.B2C);
+    }
+
+    private async Task ApplyVitrin()
+    {
+        var q = Db.Products.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(vitrinFilter)) q = q.Where(p => p.stokKodu.Contains(vitrinFilter));
+        var products = await Task.Run(() => q.Take(5000).ToList());
+        foreach (var p in products)
+        {
+            switch (vitrinNewState)
+            {
+                case "Vitrine Ekle": p.Vitrinurun = 1; break;
+                case "Vitrinden Çıkar": p.Vitrinurun = 0; break;
+                case "Öne Çıkan İşaretle (IsFeatured)": p.IsFeatured = true; break;
+            }
+            p.mrecdate = DateTime.Now;
+        }
+        await Db.SaveChangesAsync();
+        featuredCount = Db.Products.Count(p => p.IsFeatured);
+        vitrinCount = Db.Products.Count(p => p.Vitrinurun == 1);
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Tamamlandı", Detail = $"{products.Count} ürün güncellendi", Duration = 4000 });
+    }
+}

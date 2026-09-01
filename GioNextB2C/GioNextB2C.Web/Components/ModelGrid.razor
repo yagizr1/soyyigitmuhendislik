@@ -1,0 +1,284 @@
+@using Microsoft.AspNetCore.Components
+@inject NatraDbContext Db
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+
+<style>
+    .md-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .md-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .md-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+    .md-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .md-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .md-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ff9966, #ff5e62); }
+    .md-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .md-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .md-stat-ico.brand { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .md-stat-ico.types { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+    .md-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .md-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .md-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .md-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .md-toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .md-search-wrap { position: relative; min-width: 260px; }
+    .md-search-wrap .material-icons { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 19px; pointer-events: none; }
+    .md-search { width: 100%; padding: 11px 16px 11px 42px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .9rem; background: #fff; box-sizing: border-box; transition: all .15s; }
+    .md-search:focus { outline: none; border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+    .md-filter { padding: 11px 14px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .88rem; background: #fff; cursor: pointer; min-width: 160px; }
+    .md-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .md-card { background: #fff; border-radius: 14px; padding: 16px 18px; border: 1px solid #f0f0f0; transition: all .2s; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .md-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 14px 0 0 14px; background: linear-gradient(180deg, #667eea, #764ba2); }
+    .md-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(0,0,0,.07); }
+    .md-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .md-card-name { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
+    .md-card-name .material-icons { color: #667eea; font-size: 1.1rem; }
+    .md-card-id { background: #f1f5f9; color: #475569; padding: 3px 9px; border-radius: 999px; font-size: .7rem; font-weight: 700; font-family: monospace; }
+    .md-card-meta { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; color: #475569; }
+    .md-card-meta-row { display: flex; align-items: center; gap: 6px; }
+    .md-card-meta-row .material-icons { font-size: 15px; color: #94a3b8; flex-shrink: 0; }
+    .md-card-meta-row strong { color: #1a1d24; font-weight: 700; }
+    .md-card-foot { display: flex; justify-content: flex-end; gap: 6px; padding-top: 8px; border-top: 1px solid #f4f4f4; }
+    .md-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all .15s; }
+    .md-ic .material-icons { font-size: 15px; }
+    .md-ic.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .md-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .md-ic.sil:hover { background: #dc2626; color: #fff; }
+    .md-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="md-stats">
+    <div class="md-stat">
+        <div class="md-stat-ico total"><span class="material-icons">precision_manufacturing</span></div>
+        <div><div class="md-stat-lbl">Toplam Model</div><div class="md-stat-val">@allModels.Count</div></div>
+    </div>
+    <div class="md-stat">
+        <div class="md-stat-ico brand"><span class="material-icons">sell</span></div>
+        <div><div class="md-stat-lbl">Farklı Marka</div><div class="md-stat-val">@(allModels.Select(m => m.MarkaKodu).Where(c => !string.IsNullOrEmpty(c)).Distinct().Count())</div></div>
+    </div>
+    <div class="md-stat">
+        <div class="md-stat-ico types"><span class="material-icons">category</span></div>
+        <div><div class="md-stat-lbl">Farklı Tip</div><div class="md-stat-val">@(allModels.Select(m => m.ModelTipi).Where(t => !string.IsNullOrEmpty(t)).Distinct().Count())</div></div>
+    </div>
+</div>
+
+<div class="md-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">precision_manufacturing</span> Model Yönetimi</h3>
+    <div class="md-toolbar-right">
+        <div class="md-search-wrap">
+            <span class="material-icons">search</span>
+            <input type="text" class="md-search" placeholder="Model kodu, tip veya marka ara..." @bind="searchText" @bind:event="oninput" @bind:after="OnSearchInline" />
+        </div>
+        <select class="md-filter" @bind="markaFilter" @bind:after="OnSearchInline">
+            <option value="">Tüm Markalar</option>
+            @foreach (var marka in markaList)
+            {
+                <option value="@marka">@marka</option>
+            }
+        </select>
+        <button class="md-btn-add" @onclick="OnAddModel"><span class="material-icons">add</span> Yeni Model</button>
+    </div>
+</div>
+
+@if (filteredModels != null && filteredModels.Any())
+{
+    <div class="md-grid">
+        @foreach (var m in filteredModels)
+        {
+            <RadzenCard class="md-card" Style="padding:16px 18px;">
+                <div class="md-card-head">
+                    <h4 class="md-card-name"><span class="material-icons">precision_manufacturing</span> @m.ModelKodu</h4>
+                    <span class="md-card-id">#@m.ID</span>
+                </div>
+                <div class="md-card-meta">
+                    @if (!string.IsNullOrEmpty(m.MarkaKodu))
+                    {
+                        <div class="md-card-meta-row"><span class="material-icons">sell</span><span>Marka: <strong>@m.MarkaKodu</strong></span></div>
+                    }
+                    @if (!string.IsNullOrEmpty(m.ModelTipi))
+                    {
+                        <div class="md-card-meta-row"><span class="material-icons">category</span><span>Tip: <strong>@m.ModelTipi</strong></span></div>
+                    }
+                    @if (string.IsNullOrEmpty(m.MarkaKodu) && string.IsNullOrEmpty(m.ModelTipi))
+                    {
+                        <div class="md-card-meta-row" style="color:#94a3b8;font-style:italic;font-size:.78rem;">Ek bilgi tanımlı değil</div>
+                    }
+                </div>
+                <div class="md-card-foot">
+                    <button class="md-ic edit" title="Düzenle" @onclick="@(() => OnEditModel(m))"><span class="material-icons">edit</span></button>
+                    <button class="md-ic sil" title="Sil" @onclick="@(() => OnDeleteModel(m))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="md-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">precision_manufacturing</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Model bulunamadı</h4>
+        <p style="color:#999;margin:0;">Yeni Model ile ekle.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal sm" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">precision_manufacturing</span> @(editing.ID == 0 ? "Yeni Model Ekle" : "Model Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="row2">
+                    <div><label>Model Kodu *</label><input @bind="editing.ModelKodu" /></div>
+                    <div><label>Model Tipi</label><input @bind="editing.ModelTipi" /></div>
+                </div>
+                <div>
+                    <label>Marka Kodu</label>
+                    <select @bind="editing.MarkaKodu">
+                        <option value="">— Seçiniz —</option>
+                        @if (brands != null)
+                        {
+                            foreach (var b in brands) { <option value="@b.MarkaID">@b.MarkaID</option> }
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:440px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Model Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 10px;font-size:.95rem;">
+                    <strong>@(deleteTarget.ModelKodu ?? $"#{deleteTarget.ID}")</strong> modelini silmek üzeresiniz.
+                </p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;">
+                    <span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.
+                </div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDeleteModel"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    List<Model> allModels = new();
+    IEnumerable<Model> filteredModels;
+    string searchText = "";
+    string markaFilter = "";
+    List<string> markaList = new();
+
+    protected override void OnInitialized() => LoadModels();
+
+    void LoadModels()
+    {
+        allModels = Db.Modeller.OrderByDescending(m => m.ID).ToList();
+        markaList = allModels.Select(m => m.MarkaKodu).Where(c => !string.IsNullOrEmpty(c)).Distinct().OrderBy(c => c).ToList();
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        var q = allModels.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var s = searchText.ToLowerInvariant();
+            q = q.Where(m =>
+                (m.ModelKodu?.ToLowerInvariant().Contains(s) ?? false) ||
+                (m.MarkaKodu?.ToLowerInvariant().Contains(s) ?? false) ||
+                (m.ModelTipi?.ToLowerInvariant().Contains(s) ?? false) ||
+                m.ID.ToString().Contains(s));
+        }
+        if (!string.IsNullOrEmpty(markaFilter))
+        {
+            q = q.Where(m => m.MarkaKodu == markaFilter);
+        }
+        filteredModels = q;
+    }
+
+    void OnSearchInline() => ApplyFilter();
+
+    bool dialogOpen = false;
+    Model editing = new();
+    List<Branding> brands = new();
+
+    void OnAddModel()
+    {
+        editing = new Model();
+        brands = Db.Branding.OrderBy(b => b.MarkaID).ToList();
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    void OnEditModel(Model model)
+    {
+        editing = new Model { ID = model.ID, ModelKodu = model.ModelKodu, MarkaKodu = model.MarkaKodu, ModelTipi = model.ModelTipi };
+        brands = Db.Branding.OrderBy(b => b.MarkaID).ToList();
+        dialogOpen = true;
+        StateHasChanged();
+    }
+
+    void CloseDialog() => dialogOpen = false;
+
+    async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editing.ModelKodu)) { NotificationService.Notify(NotificationSeverity.Warning, "Eksik", "Model Kodu zorunlu."); return; }
+        try
+        {
+            if (editing.ID == 0) Db.Modeller.Add(editing);
+            else
+            {
+                var entity = await Db.Modeller.FindAsync(editing.ID);
+                if (entity != null) { entity.ModelKodu = editing.ModelKodu; entity.MarkaKodu = editing.MarkaKodu; entity.ModelTipi = editing.ModelTipi; }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            LoadModels();
+            NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Model bilgisi kaydedildi.");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    Model deleteTarget;
+    bool deleteConfirmOpen = false;
+    void OnDeleteModel(Model model) { deleteTarget = model; deleteConfirmOpen = true; }
+    async Task ConfirmDeleteModel()
+    {
+        var model = deleteTarget;
+        deleteConfirmOpen = false;
+        if (model == null) return;
+        var name = model.ModelKodu ?? $"#{model.ID}";
+        try
+        {
+            Db.Modeller.Remove(model);
+            await Db.SaveChangesAsync();
+            LoadModels();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", $"'{name}' silindi.");
+        }
+        catch (Exception ex)
+        {
+            var inner = ex; while (inner.InnerException != null) inner = inner.InnerException;
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Model silinirken hata oluştu: " + inner.Message);
+        }
+    }
+}

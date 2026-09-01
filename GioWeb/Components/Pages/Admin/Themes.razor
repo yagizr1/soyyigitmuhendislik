@@ -1,0 +1,610 @@
+@page "/admin/themes"
+@inject ThemeService ThemeSvc
+@inject LocalizationService L
+@inject DialogService Dialog
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+@inject SiteSettingsService SS
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+
+<PageTitle>GioWeb - @L["ThemeManagement"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
+    <div>
+        <h3 class="page-title" style="margin:0;">🎨 @L["ThemeManagement"]</h3>
+        <div style="color:#64748b; font-size:0.9rem; margin-top:4px;">@L["ThemeManagementHint"]</div>
+    </div>
+    <RadzenButton Text="@L["CreateCustomTheme"]" Icon="add" Click="@OnNew" ButtonStyle="ButtonStyle.Primary" />
+</div>
+
+<!-- LAYOUT VARYANTI SEÇICI (Frues + default) -->
+<div style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 22px; margin-bottom:22px; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+        <RadzenIcon Icon="view_quilt" Style="color:#6b8e5a;" />
+        <h4 style="margin:0;font-weight:800;color:#1e293b;">Sayfa Düzeni Varyantları</h4>
+    </div>
+    <div style="color:#64748b; font-size:0.85rem; margin-bottom:14px;">Header, hero, ürün listesi ve footer için ayrı varyant seçebilirsiniz. <strong>Default</strong>'a dönüş için tag <code>theme/default-v1</code>.</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+        <div>
+            <RadzenLabel Text="Header Layout" Style="font-weight:700; display:block; margin-bottom:6px; font-size:0.85rem;" />
+            <RadzenDropDown TValue="LayoutVariant" Data="@_layoutOptions" TextProperty="Text" ValueProperty="Value"
+                            Value="@_layoutVariant" Change="@(v => OnVariantChanged("site_layout_variant", v?.ToString()))" Style="width:100%;" />
+        </div>
+        <div>
+            <RadzenLabel Text="Hero (Ana sayfa)" Style="font-weight:700; display:block; margin-bottom:6px; font-size:0.85rem;" />
+            <RadzenDropDown TValue="HeroVariant" Data="@_heroOptions" TextProperty="Text" ValueProperty="Value"
+                            Value="@_heroVariant" Change="@(v => OnVariantChanged("site_hero_variant", v?.ToString()))" Style="width:100%;" />
+        </div>
+        <div>
+            <RadzenLabel Text="Ürünler Sayfası" Style="font-weight:700; display:block; margin-bottom:6px; font-size:0.85rem;" />
+            <RadzenDropDown TValue="ProductsVariant" Data="@_productsOptions" TextProperty="Text" ValueProperty="Value"
+                            Value="@_productsVariant" Change="@(v => OnVariantChanged("site_products_variant", v?.ToString()))" Style="width:100%;" />
+        </div>
+        <div>
+            <RadzenLabel Text="Footer" Style="font-weight:700; display:block; margin-bottom:6px; font-size:0.85rem;" />
+            <RadzenDropDown TValue="FooterVariant" Data="@_footerOptions" TextProperty="Text" ValueProperty="Value"
+                            Value="@_footerVariant" Change="@(v => OnVariantChanged("site_footer_variant", v?.ToString()))" Style="width:100%;" />
+        </div>
+    </div>
+</div>
+
+@if (_themes.Count == 0)
+{
+    <div style="padding:40px; text-align:center; color:#94a3b8;">
+        <RadzenIcon Icon="palette" Style="font-size:64px; opacity:0.4;" />
+        <div style="margin-top:12px;">@L["NoThemes"]</div>
+    </div>
+}
+else
+{
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:20px;">
+        @foreach (var t in _themes)
+        {
+            var isNowActive = t.IsSeasonal && t.IsEnabled && ThemeService.IsInSeasonalRange(DateTime.Now, t);
+            var borderColor = isNowActive ? t.AccentColor : (t.IsActive ? t.AccentColor : "#e2e8f0");
+            var cardShadow = isNowActive
+                ? $"0 0 0 4px {t.AccentColor}33, 0 8px 24px rgba(0,0,0,0.12)"
+                : "0 4px 12px rgba(0,0,0,0.06)";
+            <div class="theme-card" style="background:white; border-radius:16px; overflow:hidden; box-shadow:@cardShadow; border:2px solid @borderColor; transition:all 0.2s; position:relative;">
+                @* Color preview banner — simulates header + content *@
+                <div style="height:140px; background:@t.HeaderBgColor; padding:18px; position:relative; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="width:46px; height:46px; border-radius:12px; background:@t.AccentColor; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold; font-size:1.4rem;">Aa</div>
+                        <div>
+                            <div style="font-weight:700; color:@t.HeadingColor; font-size:1rem; line-height:1.2;">@(t.IconEmoji) @t.Name</div>
+                            <div style="color:@t.TextColor; font-size:0.8rem; opacity:0.75;">@t.FontFamily.Split(',')[0].Trim('\'')</div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:@t.AccentColor; border:2px solid white; box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Accent"></span>
+                        <span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:@t.SecondaryColor; border:2px solid white; box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Secondary"></span>
+                        <span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:@t.TextColor; border:2px solid white; box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Text"></span>
+                        <span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:@t.HeadingColor; border:2px solid white; box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Heading"></span>
+                    </div>
+                </div>
+
+                @* Layout/Hero/Footer rozetleri — sadece varsayılan dışı varyantlarda göster *@
+                @if (t.LayoutVariant != LayoutVariant.Default || t.HeroVariant != HeroVariant.Default || t.FooterVariant != FooterVariant.Default || t.ProductsVariant != ProductsVariant.Default)
+                {
+                    <div style="padding:8px 16px 0; display:flex; flex-wrap:wrap; gap:4px;">
+                        @if (t.LayoutVariant   != LayoutVariant.Default)   { <span style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.65rem; font-weight:700; letter-spacing:0.3px;">⊞ @t.LayoutVariant</span> }
+                        @if (t.HeroVariant     != HeroVariant.Default)     { <span style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.65rem; font-weight:700; letter-spacing:0.3px;">★ @t.HeroVariant</span> }
+                        @if (t.ProductsVariant != ProductsVariant.Default) { <span style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.65rem; font-weight:700; letter-spacing:0.3px;">⊟ @t.ProductsVariant</span> }
+                        @if (t.FooterVariant   != FooterVariant.Default)   { <span style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.65rem; font-weight:700; letter-spacing:0.3px;">⌷ @t.FooterVariant</span> }
+                    </div>
+                }
+
+                @* Meta satırı — tüm status/tarih/müzik bilgileri banner dışında, kart gövdesinde *@
+                <div style="padding:10px 16px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:32px;">
+                    @if (isNowActive)
+                    {
+                        <span style="background:@t.AccentColor; color:white; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px; animation:pulse-glow 1.6s infinite;">
+                            🔥 @L["NowActive"]
+                        </span>
+                    }
+                    else if (t.IsActive && !t.IsSeasonal)
+                    {
+                        <span style="background:@t.AccentColor; color:white; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+                            <RadzenIcon Icon="check_circle" Style="font-size:14px;" /> @L["Active"]
+                        </span>
+                    }
+                    @if (t.IsSeasonal)
+                    {
+                        var hasDates = t.StartMonth > 0 && t.StartDay > 0 && t.EndMonth > 0 && t.EndDay > 0;
+                        <span style="background:#f1f5f9; color:#475569; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
+                            🗓️ @(hasDates ? $"{t.StartDay}/{t.StartMonth} — {t.EndDay}/{t.EndMonth}" : L["NoDateSet"])
+                        </span>
+                        @if (!t.IsEnabled)
+                        {
+                            <span style="background:#64748b; color:white; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+                                ⏸️ @L["Disabled"]
+                            </span>
+                        }
+                    }
+                    @if (t.IsMusicEnabled && !string.IsNullOrWhiteSpace(t.BackgroundMusicUrl))
+                    {
+                        <span style="background:#fef3c7; color:#92400e; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+                            🎵 @L["MusicOn"]
+                        </span>
+                    }
+                    @if (t.IsBuiltIn)
+                    {
+                        <span style="background:#f1f5f9; color:#64748b; padding:3px 8px; border-radius:6px; font-size:0.65rem; font-weight:600; margin-left:auto;">
+                            @L["BuiltIn"]
+                        </span>
+                    }
+                </div>
+
+                <div style="padding:12px 16px 16px;">
+                    <div style="display:flex; gap:8px;">
+                        @if (!t.IsActive)
+                        {
+                            <RadzenButton Text="@L["ApplyTheme"]" Icon="check" Click="@(() => OnApply(t))"
+                                          Style="@($"flex:1; background:{t.AccentColor}; border-color:{t.AccentColor}; color:white;")" />
+                        }
+                        else
+                        {
+                            <RadzenButton Text="@L["Applied"]" Icon="done" Disabled="true" Style="flex:1;" />
+                        }
+                        <RadzenButton Icon="visibility" Click="@(() => OnPreview(t))" ButtonStyle="ButtonStyle.Light"
+                                      title="Önizle (yeni sekmede)" />
+                        <RadzenButton Icon="edit" Click="@(() => OnEdit(t))" ButtonStyle="ButtonStyle.Light" />
+                        @if (!t.IsBuiltIn && !t.IsActive)
+                        {
+                            <RadzenButton Icon="delete" Click="@(() => OnDelete(t))" ButtonStyle="ButtonStyle.Danger" />
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@* -------- EDITOR DIALOG -------- *@
+@if (_showDialog && _edit != null)
+{
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;" @onclick="@(() => _showDialog = false)">
+        <div style="background:white;border-radius:16px;max-width:700px;width:100%;max-height:92vh;overflow-y:auto;" @onclick:stopPropagation="true">
+            <div style="padding:20px 24px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;">
+                <h4 style="margin:0;">@(_isNew ? L["CreateCustomTheme"] : L["EditTheme"])</h4>
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _showDialog = false)" />
+            </div>
+            <div style="padding:24px;">
+                <RadzenRow Gap="16px">
+                    <RadzenColumn Size="8">
+                        <div class="form-group"><RadzenLabel Text="@L["ThemeName"]" /><RadzenTextBox @bind-Value="_edit.Name" Style="width:100%;" /></div>
+                    </RadzenColumn>
+                    <RadzenColumn Size="4">
+                        <div class="form-group"><RadzenLabel Text="@L["IconEmoji"]" /><RadzenTextBox @bind-Value="_edit.IconEmoji" Style="width:100%;" Placeholder="🎨" /></div>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <div style="margin-top:16px;">
+                    <RadzenLabel Text="@L["Colors"]" Style="font-weight:600; display:block; margin-bottom:10px;" />
+                    <RadzenRow Gap="12px">
+                        <RadzenColumn Size="6">
+                            @ColorField(L["AccentColor"], () => _edit.AccentColor, v => _edit.AccentColor = v)
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            @ColorField(L["SecondaryColor"], () => _edit.SecondaryColor, v => _edit.SecondaryColor = v)
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            @ColorField(L["TextColor"], () => _edit.TextColor, v => _edit.TextColor = v)
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            @ColorField(L["HeadingColor"], () => _edit.HeadingColor, v => _edit.HeadingColor = v)
+                        </RadzenColumn>
+                        <RadzenColumn Size="12">
+                            @ColorField(L["HeaderBgColor"], () => _edit.HeaderBgColor, v => _edit.HeaderBgColor = v)
+                        </RadzenColumn>
+                    </RadzenRow>
+                </div>
+
+                <div style="margin-top:16px;">
+                    <RadzenLabel Text="@L["Typography"]" Style="font-weight:600; display:block; margin-bottom:10px;" />
+                    <RadzenRow Gap="12px">
+                        <RadzenColumn Size="8">
+                            <div class="form-group"><RadzenLabel Text="@L["FontFamily"]" /><RadzenDropDown @bind-Value="_edit.FontFamily" Data="@_fonts" TextProperty="Name" ValueProperty="Value" Style="width:100%;" /></div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="4">
+                            <div class="form-group"><RadzenLabel Text="@L["FontSize"]" /><RadzenNumeric @bind-Value="_edit.FontSize" Min="12" Max="22" Style="width:100%;" /></div>
+                        </RadzenColumn>
+                    </RadzenRow>
+                </div>
+
+                @* --- LAYOUT VARYANTLARI (custom tema için header/hero/products/footer paketle) --- *@
+                <div style="margin-top:20px; padding:16px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+                    <RadzenLabel Text="Sayfa Düzeni (Layout Varyantları)" Style="font-weight:600; display:block; margin-bottom:10px;" />
+                    <small style="color:#64748b; display:block; margin-bottom:12px;">Tema uygulandığında bu DOM kompozisyonları otomatik devreye girer. Default seçmek mevcut tasarımı korur.</small>
+                    <RadzenRow Gap="12px">
+                        <RadzenColumn Size="6">
+                            <div class="form-group">
+                                <RadzenLabel Text="Header" Style="font-size:0.85rem;" />
+                                <RadzenDropDown @bind-Value="_edit.LayoutVariant" Data="@_layoutOptions" TextProperty="Text" ValueProperty="Value" Style="width:100%;" />
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            <div class="form-group">
+                                <RadzenLabel Text="Hero (Ana sayfa)" Style="font-size:0.85rem;" />
+                                <RadzenDropDown @bind-Value="_edit.HeroVariant" Data="@_heroOptions" TextProperty="Text" ValueProperty="Value" Style="width:100%;" />
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            <div class="form-group">
+                                <RadzenLabel Text="Ürünler Sayfası" Style="font-size:0.85rem;" />
+                                <RadzenDropDown @bind-Value="_edit.ProductsVariant" Data="@_productsOptions" TextProperty="Text" ValueProperty="Value" Style="width:100%;" />
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="6">
+                            <div class="form-group">
+                                <RadzenLabel Text="Footer" Style="font-size:0.85rem;" />
+                                <RadzenDropDown @bind-Value="_edit.FooterVariant" Data="@_footerOptions" TextProperty="Text" ValueProperty="Value" Style="width:100%;" />
+                            </div>
+                        </RadzenColumn>
+                    </RadzenRow>
+                </div>
+
+                @* --- SEASONAL --- *@
+                <div style="margin-top:20px; padding:16px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+                        <RadzenSwitch @bind-Value="_edit.IsSeasonal" />
+                        <RadzenLabel Text="@L["SeasonalTheme"]" Style="font-weight:600; margin:0;" />
+                    </div>
+                    <small style="color:#64748b;">@L["SeasonalHelpText"]</small>
+
+                    @if (_edit.IsSeasonal)
+                    {
+                        <RadzenRow Gap="12px" Style="margin-top:14px;">
+                            <RadzenColumn Size="6">
+                                <RadzenLabel Text="@L["StartDate"]" Style="font-size:0.8rem; color:#64748b;" />
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    <RadzenNumeric @bind-Value="_edit.StartDay" Min="0" Max="31" Placeholder="@L["Day"]" Style="flex:1;" />
+                                    <span style="color:#94a3b8;">/</span>
+                                    <RadzenNumeric @bind-Value="_edit.StartMonth" Min="0" Max="12" Placeholder="@L["Month"]" Style="flex:1;" />
+                                </div>
+                            </RadzenColumn>
+                            <RadzenColumn Size="6">
+                                <RadzenLabel Text="@L["EndDate"]" Style="font-size:0.8rem; color:#64748b;" />
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    <RadzenNumeric @bind-Value="_edit.EndDay" Min="0" Max="31" Placeholder="@L["Day"]" Style="flex:1;" />
+                                    <span style="color:#94a3b8;">/</span>
+                                    <RadzenNumeric @bind-Value="_edit.EndMonth" Min="0" Max="12" Placeholder="@L["Month"]" Style="flex:1;" />
+                                </div>
+                            </RadzenColumn>
+                        </RadzenRow>
+                        @if (_edit.StartMonth > 0 && _edit.EndMonth > 0 && _edit.StartMonth > _edit.EndMonth)
+                        {
+                            <div style="margin-top:8px; font-size:0.75rem; color:#0891b2;">ℹ️ @L["YearWrapHint"]</div>
+                        }
+
+                        <div style="margin-top:14px; padding-top:14px; border-top:1px dashed #cbd5e1; display:flex; align-items:center; gap:10px;">
+                            <RadzenSwitch @bind-Value="_edit.IsEnabled" />
+                            <div>
+                                <div style="font-weight:600;">@(_edit.IsEnabled ? L["Enabled"] : L["Disabled"])</div>
+                                <small style="color:#64748b;">@L["SeasonalEnabledHelp"]</small>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @* --- BACKGROUND MUSIC --- *@
+                <div style="margin-top:16px; padding:16px; border:1px solid #e2e8f0; border-radius:12px; background:#fef3c7;">
+                    <RadzenLabel Text="@L["BackgroundMusic"]" Style="font-weight:600; display:block; margin-bottom:8px;" />
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <RadzenTextBox @bind-Value="_edit.BackgroundMusicUrl" Placeholder="/uploads/music/xxx.mp3" Style="flex:1;" />
+                        <InputFile OnChange="OnMusicUpload" accept=".mp3,.ogg,.m4a,audio/*"
+                                   style="display:none;" id="theme-music-upload" />
+                        <RadzenButton Icon="upload" Click="@(() => JS.InvokeVoidAsync("document.getElementById('theme-music-upload').click"))"
+                                      ButtonStyle="ButtonStyle.Light" IsBusy="_musicUploading" />
+                    </div>
+                    <small style="color:#78350f;">@L["MusicHelpText"]</small>
+
+                    <div style="margin-top:10px; display:flex; align-items:center; gap:10px;">
+                        <RadzenSwitch @bind-Value="_edit.IsMusicEnabled" />
+                        <RadzenLabel Text="@L["MusicEnabledToggle"]" Style="margin:0;" />
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_edit.BackgroundMusicUrl))
+                    {
+                        <audio controls src="@_edit.BackgroundMusicUrl" style="width:100%; margin-top:10px;"></audio>
+                    }
+                </div>
+
+                @* Live preview *@
+                <div style="margin-top:24px; padding:18px; border-radius:12px; background:@_edit.HeaderBgColor; border:1px dashed #cbd5e1;">
+                    <div style="font-size:0.7rem; color:#94a3b8; margin-bottom:6px; font-weight:600; letter-spacing:1px; text-transform:uppercase;">@L["LivePreview"]</div>
+                    <div style="font-family:@_edit.FontFamily; font-size:@(_edit.FontSize)px;">
+                        <h4 style="color:@_edit.HeadingColor; margin:0 0 6px 0;">@(_edit.IconEmoji) @(string.IsNullOrWhiteSpace(_edit.Name) ? L["ThemeName"] : _edit.Name)</h4>
+                        <p style="color:@_edit.TextColor; margin:0 0 8px 0;">@L["SampleText"]</p>
+                        <span style="color:@_edit.AccentColor; font-weight:600;">@L["AccentLink"]</span>
+                        <span style="color:@_edit.SecondaryColor; margin-left:10px;">@L["SecondaryText"]</span>
+                    </div>
+                </div>
+
+                <div style="margin-top:24px; display:flex; gap:8px; justify-content:flex-end;">
+                    <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showDialog = false)" />
+                    <RadzenButton Text="@L["Save"]" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    @@keyframes pulse-glow {
+        0%   { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+        70%  { box-shadow: 0 0 0 8px transparent; opacity: 0.85; }
+        100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+    }
+</style>
+
+@code {
+    private List<SiteTheme> _themes = new();
+    private SiteTheme? _edit;
+    private bool _showDialog;
+    private bool _isNew;
+    private bool _musicUploading;
+
+    private record FontChoice(string Name, string Value);
+    private readonly List<FontChoice> _fonts = new()
+    {
+        new("Inter", "'Inter', sans-serif"),
+        new("DM Sans", "'DM Sans', sans-serif"),
+        new("Poppins", "'Poppins', sans-serif"),
+        new("Plus Jakarta Sans", "'Plus Jakarta Sans', sans-serif"),
+        new("Manrope", "'Manrope', sans-serif"),
+        new("Nunito", "'Nunito', sans-serif"),
+        new("Playfair Display (Serif)", "'Playfair Display', serif"),
+        new("Roboto", "'Roboto', sans-serif"),
+        new("Montserrat", "'Montserrat', sans-serif")
+    };
+
+    // ---- Layout / Hero / Products / Footer varyant durumu ----
+    private LayoutVariant   _layoutVariant   = LayoutVariant.Default;
+    private HeroVariant     _heroVariant     = HeroVariant.Default;
+    private ProductsVariant _productsVariant = ProductsVariant.Default;
+    private FooterVariant   _footerVariant   = FooterVariant.Default;
+
+    private record VariantOption<T>(string Text, T Value);
+
+    private readonly List<VariantOption<LayoutVariant>> _layoutOptions = new()
+    {
+        new("Default (mevcut tasarım)",            LayoutVariant.Default),
+        new("Frues 1 — Logo sol / Nav center",     LayoutVariant.Frues1),
+        new("Frues 2 — Nav sol / Logo center",     LayoutVariant.Frues2),
+        new("Frues 3 — Klasik gevşek aralık",      LayoutVariant.Frues3),
+        new("Frues 4 — Hamburger sol / Logo center", LayoutVariant.Frues4),
+        new("Frues 5 — Showcase tarzı",            LayoutVariant.Frues5),
+    };
+    private readonly List<VariantOption<HeroVariant>> _heroOptions = new()
+    {
+        new("Default (full-screen slider)",        HeroVariant.Default),
+        new("Frues 1 — Sol metin / Sağ görsel + oklar", HeroVariant.Frues1Classic),
+        new("Frues 2 — DISCOUNT etiket + büyük başlık", HeroVariant.Frues2Discount),
+        new("Frues 3 — 2 kart grid",               HeroVariant.Frues3DualCard),
+        new("Frues 4 — Full-bleed dark + overlay", HeroVariant.Frues4FullBleed),
+        new("Frues 5 — 6'lık kategori grid",       HeroVariant.Frues5Grid),
+    };
+    private readonly List<VariantOption<ProductsVariant>> _productsOptions = new()
+    {
+        new("Default (sade başlık)",               ProductsVariant.Default),
+        new("Frues — Sage band + dairesel kategoriler", ProductsVariant.FruesSageCircles),
+    };
+    private readonly List<VariantOption<FooterVariant>> _footerOptions = new()
+    {
+        new("Default (mevcut footer)",             FooterVariant.Default),
+        new("Frues — Clean 4-col + newsletter",    FooterVariant.FruesClean4Col),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _layoutVariant   = await SS.GetLayoutVariantAsync();
+        _heroVariant     = await SS.GetHeroVariantAsync();
+        _productsVariant = await SS.GetProductsVariantAsync();
+        _footerVariant   = await SS.GetFooterVariantAsync();
+        await LoadAsync();
+    }
+
+    private async Task OnVariantChanged(string key, string? value)
+    {
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var existing = await db.SiteSettings.FirstOrDefaultAsync(s => s.Key == key);
+            if (existing == null) db.SiteSettings.Add(new SiteSetting { Key = key, Value = value ?? "Default" });
+            else existing.Value = value ?? "Default";
+            await db.SaveChangesAsync();
+            await SS.RefreshCacheAsync();
+            // Lokal durumu güncelle
+            _layoutVariant   = await SS.GetLayoutVariantAsync();
+            _heroVariant     = await SS.GetHeroVariantAsync();
+            _productsVariant = await SS.GetProductsVariantAsync();
+            _footerVariant   = await SS.GetFooterVariantAsync();
+            Notification.Notify(NotificationSeverity.Success, "Tema", $"{key} = {value} kaydedildi. Public site F5 ile güncellenir.", 4000);
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message, 8000);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _themes = await ThemeSvc.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Themes] Load failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private void OnNew()
+    {
+        _edit = new SiteTheme
+        {
+            Name = "",
+            IconEmoji = "🎨",
+            AccentColor = "#6366f1",
+            SecondaryColor = "#64748b",
+            TextColor = "#1e293b",
+            HeadingColor = "#0f172a",
+            HeaderBgColor = "#eef2ff",
+            FontFamily = "'Inter', sans-serif",
+            FontSize = 16
+        };
+        _isNew = true;
+        _showDialog = true;
+    }
+
+    private void OnEdit(SiteTheme t)
+    {
+        _edit = new SiteTheme
+        {
+            Id = t.Id,
+            Name = t.Name,
+            Slug = t.Slug,
+            IconEmoji = t.IconEmoji,
+            AccentColor = t.AccentColor,
+            SecondaryColor = t.SecondaryColor,
+            TextColor = t.TextColor,
+            HeadingColor = t.HeadingColor,
+            HeaderBgColor = t.HeaderBgColor,
+            FontFamily = t.FontFamily,
+            FontSize = t.FontSize,
+            IsActive = t.IsActive,
+            IsBuiltIn = t.IsBuiltIn,
+            IsSeasonal = t.IsSeasonal,
+            IsEnabled = t.IsEnabled,
+            StartMonth = t.StartMonth,
+            StartDay = t.StartDay,
+            EndMonth = t.EndMonth,
+            EndDay = t.EndDay,
+            BackgroundMusicUrl = t.BackgroundMusicUrl,
+            IsMusicEnabled = t.IsMusicEnabled,
+            LayoutVariant = t.LayoutVariant,
+            HeroVariant = t.HeroVariant,
+            ProductsVariant = t.ProductsVariant,
+            FooterVariant = t.FooterVariant
+        };
+        _isNew = false;
+        _showDialog = true;
+    }
+
+    private async Task OnMusicUpload(InputFileChangeEventArgs e)
+    {
+        if (_edit == null) return;
+        var file = e.File;
+        if (file == null) return;
+        _musicUploading = true;
+        try
+        {
+            var url = await ThemeSvc.UploadMusicAsync(file, Env.WebRootPath);
+            _edit.BackgroundMusicUrl = url;
+            Notification.Notify(NotificationSeverity.Success, L["BackgroundMusic"], file.Name);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Theme] OnMusicUpload failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["MusicUploadError"], ex.Message);
+        }
+        finally
+        {
+            _musicUploading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnSave()
+    {
+        if (_edit == null) return;
+        if (string.IsNullOrWhiteSpace(_edit.Name))
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["ThemeName"], L["ThemeNameRequired"]);
+            return;
+        }
+        try
+        {
+            await ThemeSvc.SaveAsync(_edit);
+            _showDialog = false;
+            await LoadAsync();
+            Notification.Notify(NotificationSeverity.Success, L["SavedSuccessfully"], _edit.Name);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Themes] Save failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private async Task OnPreview(SiteTheme t)
+    {
+        // Public siteyi yeni sekmede önizleme query'si ile aç — kullanıcı banner'dan Uygula veya Kapat seçer.
+        try
+        {
+            await JS.InvokeVoidAsync("open", $"/?_preview={t.Id}", "_blank");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private async Task OnApply(SiteTheme t)
+    {
+        var confirm = await Dialog.Confirm(
+            $"{L["ApplyThemeConfirm"]} \"{t.Name}\"?",
+            L["ApplyTheme"],
+            new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] });
+        if (confirm != true) return;
+
+        try
+        {
+            await ThemeSvc.ApplyAsync(t.Id);
+            await LoadAsync();
+            Notification.Notify(NotificationSeverity.Success, L["ThemeApplied"], t.Name);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Themes] Apply failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    private async Task OnDelete(SiteTheme t)
+    {
+        var confirm = await Dialog.Confirm(
+            $"{L["DeleteConfirm"]} \"{t.Name}\"?",
+            L["Delete"],
+            new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] });
+        if (confirm != true) return;
+
+        try
+        {
+            await ThemeSvc.DeleteAsync(t.Id);
+            await LoadAsync();
+            Notification.Notify(NotificationSeverity.Success, L["DeletedSuccessfully"]);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Themes] Delete failed: {ex}");
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+    }
+
+    // Tekrarlı renk alanı için küçük yardımcı
+    private RenderFragment ColorField(string label, Func<string> getter, Action<string> setter) => __builder =>
+    {
+        <div class="form-group">
+            <RadzenLabel Text="@label" />
+            <div style="display:flex; gap:8px; align-items:center;">
+                <RadzenColorPicker Value="@getter()" Change="@(arg => setter(arg))" />
+                <RadzenTextBox Value="@getter()" Change="@(arg => setter(arg ?? ""))" Style="flex:1;" />
+            </div>
+        </div>
+    };
+}

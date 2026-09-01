@@ -1,0 +1,951 @@
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@using GioNextB2C.Web.Components.Shared
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+<style>
+    .bp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .bp-stat { background: #fff; border-radius: 12px; padding: 16px 18px 16px 22px; border: 1px solid #ececec; box-shadow: 0 1px 3px rgba(0,0,0,.03); display: flex; align-items: center; gap: 12px; position: relative; overflow: hidden; }
+    .bp-stat::before { content:''; position:absolute; left:0; top:0; bottom:0; width:5px; }
+    .bp-stats > div:nth-child(1)::before { background: linear-gradient(180deg, #667eea, #764ba2); }
+    .bp-stats > div:nth-child(2)::before { background: linear-gradient(180deg, #43e97b, #38f9d7); }
+    .bp-stats > div:nth-child(3)::before { background: linear-gradient(180deg, #ffd54f, #ffa726); }
+    .bp-stats > div:nth-child(4)::before { background: linear-gradient(180deg, #4facfe, #00f2fe); }
+    .bp-stat-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .bp-stat-ico.total { background: linear-gradient(135deg, #667eea, #764ba2); }
+    .bp-stat-ico.pub { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .bp-stat-ico.draft { background: linear-gradient(135deg, #ffd54f, #ffa726); }
+    .bp-stat-ico.view { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .bp-stat-lbl { color: #6b7280; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .bp-stat-val { font-size: 1.4rem; font-weight: 800; color: #1a1d24; line-height: 1; margin-top: 4px; }
+
+    .bp-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .bp-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .bp-btn-add { padding: 9px 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: 600; font-size: .85rem; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #c0392b, #a93226); color: #fff; box-shadow: 0 4px 10px rgba(192,57,43,.25); }
+
+    .bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .bp-card { background: #fff; border-radius: 14px; border: 1px solid #f0f0f0; overflow: hidden; transition: all .2s; display: flex; flex-direction: column; }
+    .bp-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.08); }
+    .bp-card.draft { opacity: .75; }
+
+    .bp-card-cover { aspect-ratio: 16/9; background: linear-gradient(135deg, #fef3c7, #fde68a); overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+    .bp-card-cover img { width: 100%; height: 100%; object-fit: contain; padding: 10px; background: #fff; }
+    .bp-card-cover .placeholder { color: #cbd5e1; font-size: 3.5rem; }
+    .bp-card-cover-overlay { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; }
+    .bp-pill { padding: 4px 10px; border-radius: 999px; font-size: .68rem; font-weight: 700; backdrop-filter: blur(8px); display: inline-flex; align-items: center; gap: 4px; }
+    .bp-pill.published { background: rgba(40,167,69,.92); color: #fff; }
+    .bp-pill.draft { background: rgba(243,156,18,.92); color: #fff; }
+    .bp-pill.views { background: rgba(255,255,255,.85); color: #1a1d24; }
+
+    .bp-card-body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .bp-card-title { font-weight: 700; font-size: 1rem; color: #1a1d24; margin: 0; line-height: 1.4; }
+    .bp-card-slug { font-size: .76rem; color: #94a3b8; font-family: 'Menlo', monospace; }
+    .bp-card-meta { display: flex; justify-content: space-between; align-items: center; font-size: .76rem; color: #64748b; padding-top: 8px; border-top: 1px solid #f4f4f4; margin-top: auto; }
+
+    .bp-card-foot { padding: 10px 16px; background: #fafafa; border-top: 1px solid #f0f0f0; display: flex; gap: 6px; }
+    .bp-btn { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .8rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all .15s; }
+    .bp-btn .material-icons { font-size: 15px; }
+    .bp-btn.edit:hover { background: #3498db; color: #fff; border-color: #3498db; }
+    .bp-btn.toggle:hover { background: #6c757d; color: #fff; border-color: #6c757d; }
+    .bp-btn.del { color: #dc2626; border-color: #fecaca; flex: 0 0 auto; padding: 7px 12px; }
+    .bp-btn.del:hover { background: #dc2626; color: #fff; }
+
+    .bp-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; }
+</style>
+
+<div class="bp-stats">
+    <div class="bp-stat"><div class="bp-stat-ico total"><span class="material-icons">article</span></div><div><div class="bp-stat-lbl">Toplam Yazı</div><div class="bp-stat-val">@(items?.Count ?? 0)</div></div></div>
+    <div class="bp-stat"><div class="bp-stat-ico pub"><span class="material-icons">public</span></div><div><div class="bp-stat-lbl">Yayında</div><div class="bp-stat-val">@(items?.Count(i => i.IsPublished) ?? 0)</div></div></div>
+    <div class="bp-stat"><div class="bp-stat-ico draft"><span class="material-icons">edit_note</span></div><div><div class="bp-stat-lbl">Taslak</div><div class="bp-stat-val">@(items?.Count(i => !i.IsPublished) ?? 0)</div></div></div>
+    <div class="bp-stat"><div class="bp-stat-ico view"><span class="material-icons">visibility</span></div><div><div class="bp-stat-lbl">Toplam Görüntüleme</div><div class="bp-stat-val">@(items?.Sum(i => i.ViewCount) ?? 0)</div></div></div>
+</div>
+
+<div class="bp-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">article</span> Blog Yazıları</h3>
+    <button class="bp-btn-add" @onclick="AddNew"><span class="material-icons">add</span> Yeni Yazı</button>
+</div>
+
+@if (items != null && items.Any())
+{
+    <div class="bp-grid">
+        @foreach (var b in items)
+        {
+            var cardCls = b.IsPublished ? "bp-card" : "bp-card draft";
+            <RadzenCard class="@cardCls" Style="padding:0;">
+                <div class="bp-card-cover">
+                    @if (!string.IsNullOrEmpty(b.CoverImagePath))
+                    {
+                        <img src="@b.CoverImagePath" alt="@b.TitleTr" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="material-icons placeholder">article</span>
+                    }
+                    <div class="bp-card-cover-overlay">
+                        <span class="@($"bp-pill {(b.IsPublished ? "published" : "draft")}")">@(b.IsPublished ? "✓ Yayında" : "📝 Taslak")</span>
+                        <span class="bp-pill views"><span class="material-icons" style="font-size:13px;">visibility</span> @b.ViewCount</span>
+                    </div>
+                </div>
+                <div class="bp-card-body">
+                    <h4 class="bp-card-title" title="@b.TitleTr">@(string.IsNullOrEmpty(b.TitleTr) ? "(Başlıksız)" : b.TitleTr)</h4>
+                    @if (!string.IsNullOrEmpty(b.Slug))
+                    {
+                        <div class="bp-card-slug">/@b.Slug</div>
+                    }
+                    <div class="bp-card-meta">
+                        <span><span class="material-icons" style="font-size:13px;">event</span> @(b.PublishedDate?.ToString("dd.MM.yyyy") ?? b.CreatedAt.ToString("dd.MM.yyyy"))</span>
+                        <span>#@b.BlogPostId</span>
+                    </div>
+                </div>
+                <div class="bp-card-foot">
+                    <button class="bp-btn edit" @onclick="@(() => OpenEdit(b))"><span class="material-icons">edit</span> Düzenle</button>
+                    <button class="bp-btn toggle" @onclick="@(() => Toggle(b))"><span class="material-icons">@(b.IsPublished ? "unpublished" : "publish")</span> @(b.IsPublished ? "Kaldır" : "Yayınla")</button>
+                    <button class="bp-btn del" title="Sil" @onclick="@(() => Delete(b))"><span class="material-icons">delete</span></button>
+                </div>
+            </RadzenCard>
+        }
+    </div>
+}
+else
+{
+    <div class="bp-empty">
+        <span class="material-icons" style="font-size:4rem;color:#d0d0d0;">article</span>
+        <h4 style="color:#555;margin:10px 0 6px;">Henüz blog yazısı yok</h4>
+        <p style="color:#999;margin:0;">Yeni Yazı ile başla.</p>
+    </div>
+}
+
+@if (dialogOpen)
+{
+    <div class="gn-modal-bd" @onclick="CloseDialog">
+        <div class="gn-modal lg" @onclick:stopPropagation="true">
+            <div class="gn-modal-header">
+                <h5><span class="material-icons" style="color:#c0392b;">article</span> @(editing.BlogPostId == 0 ? "Yeni Blog Yazısı" : "Blog Yazısı Düzenle")</h5>
+                <button class="gn-modal-close" @onclick="CloseDialog" title="Kapat"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body">
+                <div class="lang-tabs">
+                    <button class="lang-tab @(activeLang == "Tr" ? "active" : "")" @onclick='@(() => activeLang = "Tr")'>🇹🇷 TR</button>
+                    <button class="lang-tab @(activeLang == "En" ? "active" : "")" @onclick='@(() => activeLang = "En")'>🇬🇧 EN</button>
+                    <button class="lang-tab @(activeLang == "Ar" ? "active" : "")" @onclick='@(() => activeLang = "Ar")'>🇸🇦 AR</button>
+                    <button class="lang-tab @(activeLang == "De" ? "active" : "")" @onclick='@(() => activeLang = "De")'>🇩🇪 DE</button>
+                    <button class="lang-tab @(activeLang == "Fr" ? "active" : "")" @onclick='@(() => activeLang = "Fr")'>🇫🇷 FR</button>
+                    <button class="lang-tab @(activeLang == "Ru" ? "active" : "")" @onclick='@(() => activeLang = "Ru")'>🇷🇺 RU</button>
+                    <button class="lang-tab @(activeLang == "Es" ? "active" : "")" @onclick='@(() => activeLang = "Es")'>🇪🇸 ES</button>
+                    <button class="lang-tab @(activeLang == "It" ? "active" : "")" @onclick='@(() => activeLang = "It")'>🇮🇹 IT</button>
+                </div>
+                <div>
+                    <label>Başlık</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <input @bind="editing.TitleTr" /> break;
+                        case "En": <input @bind="editing.TitleEn" /> break;
+                        case "Ar": <input @bind="editing.TitleAr" dir="rtl" /> break;
+                        case "De": <input @bind="editing.TitleDe" /> break;
+                        case "Fr": <input @bind="editing.TitleFr" /> break;
+                        case "Ru": <input @bind="editing.TitleRu" /> break;
+                        case "Es": <input @bind="editing.TitleEs" /> break;
+                        case "It": <input @bind="editing.TitleIt" /> break;
+                    }
+                </div>
+                <div>
+                    <label>Özet (Excerpt)</label>
+                    @switch (activeLang)
+                    {
+                        case "Tr": <textarea @bind="editing.ExcerptTr"></textarea> break;
+                        case "En": <textarea @bind="editing.ExcerptEn"></textarea> break;
+                        case "Ar": <textarea @bind="editing.ExcerptAr" dir="rtl"></textarea> break;
+                        case "De": <textarea @bind="editing.ExcerptDe"></textarea> break;
+                        case "Fr": <textarea @bind="editing.ExcerptFr"></textarea> break;
+                        case "Ru": <textarea @bind="editing.ExcerptRu"></textarea> break;
+                        case "Es": <textarea @bind="editing.ExcerptEs"></textarea> break;
+                        case "It": <textarea @bind="editing.ExcerptIt"></textarea> break;
+                    }
+                </div>
+                <div>
+                    <label>İçerik (Body — HTML)</label>
+                    <div class="blg-img-box">
+                        <p class="blg-img-help">Görsel ekle — seçilen veya panodan yapıştırılan görsel <strong>aktif dilin</strong> içeriğine eklenir:</p>
+                        <input type="file" id="blg-file-input" accept="image/*" style="display:none;" onchange="blgUploadFile(this.files[0]);" />
+                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                            <button type="button" class="blg-btn-blue" onclick="document.getElementById('blg-file-input').click();"><span class="material-icons" style="font-size:18px;vertical-align:-4px;">upload</span> DOSYA SEÇ</button>
+                            <button type="button" class="blg-btn-red" onclick="blgPasteClipboard();"><span class="material-icons" style="font-size:18px;vertical-align:-4px;">content_paste</span> PANODAN YAPIŞTIR</button>
+                            <span style="font-size:.82rem;color:#6b7280;">veya textarea'ya odaklanıp <strong>Ctrl+V</strong></span>
+                        </div>
+                        <p class="blg-img-foot" id="blg-upload-status">Hazır.</p>
+                    </div>
+                    <div class="blg-quick-bar">
+                        <span class="blg-quick-label">Hızlı Şablonlar:</span>
+                        <button type="button" class="blg-quick-black" @onclick="@(() => InsertBlogSnippet("<a href=\"#\" class=\"frues3-card-cta dark\">SİYAH BUTON</a>"))">+ Siyah Buton</button>
+                        <button type="button" class="blg-quick-white" @onclick="@(() => InsertBlogSnippet("<a href=\"#\" class=\"frues3-card-cta\">BEYAZ BUTON</a>"))">+ Beyaz Buton</button>
+                    </div>
+                    <div class="blg-mode-switch">
+                        <button type="button" class="blg-mode-btn active" id="blg-mode-visual" onclick="blgSetMode('visual')"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">visibility</span> Görsel</button>
+                        <button type="button" class="blg-mode-btn" id="blg-mode-html" onclick="blgSetMode('html')"><span class="material-icons" style="font-size:14px;vertical-align:-2px;">code</span> HTML Kodu</button>
+                    </div>
+                    <div class="blg-toolbar" id="blg-toolbar-visual">
+                        <button type="button" data-tip="Kalın" onclick="blgVisualCmd('bold')"><strong>B</strong></button>
+                        <button type="button" data-tip="İtalik" onclick="blgVisualCmd('em')"><em>I</em></button>
+                        <button type="button" data-tip="Altı çizili" onclick="blgVisualCmd('u')"><u>U</u></button>
+                        <button type="button" data-tip="Üstü çizili" onclick="blgVisualCmd('s')"><s>S</s></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Başlık 1" onclick="blgVisualCmd('h1')">H<sub>1</sub></button>
+                        <button type="button" data-tip="Başlık 2" onclick="blgVisualCmd('h2')">H<sub>2</sub></button>
+                        <button type="button" data-tip="Başlık 3" onclick="blgFormatBlock('h3')">H<sub>3</sub></button>
+                        <button type="button" data-tip="Başlık 4" onclick="blgFormatBlock('h4')">H<sub>4</sub></button>
+                        <select data-tip="Yazı Boyutu" onchange="blgRestoreCursor(); if(this.value) { document.execCommand('fontSize', false, this.value); this.value=''; blgSyncToHidden(); }" style="border:1px solid #e5e7eb;border-radius:6px;padding:4px 6px;background:#fff;font-size:.78rem;cursor:pointer;">
+                            <option value="">Boyut</option>
+                            <option value="1">Çok küçük</option>
+                            <option value="2">Küçük</option>
+                            <option value="3">Normal</option>
+                            <option value="4">Büyük</option>
+                            <option value="5">Daha büyük</option>
+                            <option value="6">Çok büyük</option>
+                            <option value="7">Devasa</option>
+                        </select>
+                        <button type="button" data-tip="Üst simge" onclick="blgRestoreCursor(); document.execCommand('superscript'); blgSyncToHidden();">X<sup>²</sup></button>
+                        <button type="button" data-tip="Alt simge" onclick="blgRestoreCursor(); document.execCommand('subscript'); blgSyncToHidden();">X<sub>₂</sub></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Girinti azalt" onclick="blgRestoreCursor(); document.execCommand('outdent'); blgSyncToHidden();"><span class="material-icons" style="font-size:18px;">format_indent_decrease</span></button>
+                        <button type="button" data-tip="Girinti arttır" onclick="blgRestoreCursor(); document.execCommand('indent'); blgSyncToHidden();"><span class="material-icons" style="font-size:18px;">format_indent_increase</span></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Geri al" onclick="blgRestoreCursor(); document.execCommand('undo'); blgSyncToHidden();"><span class="material-icons" style="font-size:18px;">undo</span></button>
+                        <button type="button" data-tip="İleri al" onclick="blgRestoreCursor(); document.execCommand('redo'); blgSyncToHidden();"><span class="material-icons" style="font-size:18px;">redo</span></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Numaralı liste" onclick="blgVisualCmd('ol')"><span class="material-icons" style="font-size:18px;">format_list_numbered</span></button>
+                        <button type="button" data-tip="Madde liste" onclick="blgVisualCmd('ul')"><span class="material-icons" style="font-size:18px;">format_list_bulleted</span></button>
+                        <span class="blg-sep"></span>
+                        <div class="blg-color-wrap">
+                            <button type="button" data-tip="Yazı Rengi" onclick="blgToggleColor(event,'fore')"><span class="material-icons" style="font-size:18px;">format_color_text</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                            <div class="blg-color-menu" id="blg-color-menu-fore">
+                                <div class="blg-color-grid">
+                                    <button type="button" style="background:#1a1a1a" onclick="blgApplyColor('fore','#1a1a1a')"></button>
+                                    <button type="button" style="background:#ef4444" onclick="blgApplyColor('fore','#ef4444')"></button>
+                                    <button type="button" style="background:#f97316" onclick="blgApplyColor('fore','#f97316')"></button>
+                                    <button type="button" style="background:#eab308" onclick="blgApplyColor('fore','#eab308')"></button>
+                                    <button type="button" style="background:#22c55e" onclick="blgApplyColor('fore','#22c55e')"></button>
+                                    <button type="button" style="background:#06b6d4" onclick="blgApplyColor('fore','#06b6d4')"></button>
+                                    <button type="button" style="background:#2563eb" onclick="blgApplyColor('fore','#2563eb')"></button>
+                                    <button type="button" style="background:#7c3aed" onclick="blgApplyColor('fore','#7c3aed')"></button>
+                                    <button type="button" style="background:#ec4899" onclick="blgApplyColor('fore','#ec4899')"></button>
+                                    <button type="button" style="background:#7d9344" onclick="blgApplyColor('fore','#7d9344')"></button>
+                                    <button type="button" style="background:#6b7280" onclick="blgApplyColor('fore','#6b7280')"></button>
+                                    <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="blgApplyColor('fore','#ffffff')"></button>
+                                </div>
+                                <input type="color" class="blg-color-input" onchange="blgApplyColor('fore', this.value)" />
+                            </div>
+                        </div>
+                        <div class="blg-color-wrap">
+                            <button type="button" data-tip="Vurgu (Arka plan)" onclick="blgToggleColor(event,'back')"><span class="material-icons" style="font-size:18px;">format_color_fill</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                            <div class="blg-color-menu" id="blg-color-menu-back">
+                                <div class="blg-color-grid">
+                                    <button type="button" style="background:#fef3c7" onclick="blgApplyColor('back','#fef3c7')"></button>
+                                    <button type="button" style="background:#fee2e2" onclick="blgApplyColor('back','#fee2e2')"></button>
+                                    <button type="button" style="background:#dcfce7" onclick="blgApplyColor('back','#dcfce7')"></button>
+                                    <button type="button" style="background:#dbeafe" onclick="blgApplyColor('back','#dbeafe')"></button>
+                                    <button type="button" style="background:#ede9fe" onclick="blgApplyColor('back','#ede9fe')"></button>
+                                    <button type="button" style="background:#fce7f3" onclick="blgApplyColor('back','#fce7f3')"></button>
+                                    <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="blgApplyColor('back','transparent')"></button>
+                                </div>
+                                <input type="color" class="blg-color-input" onchange="blgApplyColor('back', this.value)" />
+                            </div>
+                        </div>
+                        <span class="blg-sep"></span>
+                        <div class="blg-align-wrap">
+                            <button type="button" data-tip="Hizalama" onclick="blgToggleAlign(event)"><span class="material-icons" style="font-size:18px;">format_align_left</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                            <div class="blg-align-menu" id="blg-align-menu">
+                                <button type="button" data-tip="Sola" onclick="blgVisualCmd('justifyLeft'); blgHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_left</span></button>
+                                <button type="button" data-tip="Ortaya" onclick="blgVisualCmd('justifyCenter'); blgHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_center</span></button>
+                                <button type="button" data-tip="Sağa" onclick="blgVisualCmd('justifyRight'); blgHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_right</span></button>
+                                <button type="button" data-tip="İki yana" onclick="blgVisualCmd('justifyFull'); blgHideAlign();"><span class="material-icons" style="font-size:18px;">format_align_justify</span></button>
+                            </div>
+                        </div>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Link ekle" onclick="blgInsertLink()"><span class="material-icons" style="font-size:18px;">link</span></button>
+                        <button type="button" data-tip="Biçimi temizle" onclick="blgClear()"><span class="material-icons" style="font-size:18px;">format_clear</span></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Alıntı" onclick="blgFormatBlock('blockquote')"><span class="material-icons" style="font-size:18px;">format_quote</span></button>
+                        <button type="button" data-tip="Kod bloğu" onclick="blgWrapBlock('pre')"><span class="material-icons" style="font-size:18px;">code</span></button>
+                        <button type="button" data-tip="Yatay çizgi" onclick="blgRestoreCursor(); document.execCommand('insertHTML', false, '<hr/>'); blgSyncToHidden();"><span class="material-icons" style="font-size:18px;">horizontal_rule</span></button>
+                        <div class="blg-table-wrap">
+                            <button type="button" data-tip="Tablo ekle" onclick="blgToggleTablePicker(event)"><span class="material-icons" style="font-size:18px;">grid_on</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                            <div class="blg-table-picker" id="blg-table-picker">
+                                <div class="blg-table-picker-label" id="blg-table-picker-label">Boyut seçin</div>
+                                <div class="blg-table-grid" id="blg-table-grid"></div>
+                                <div class="blg-table-actions"><button type="button" onclick="blgInsertCustomTable()">Özel boyut...</button></div>
+                            </div>
+                        </div>
+                        <div class="blg-cell-color-wrap">
+                            <button type="button" data-tip="Hücre arka planı" onclick="blgToggleCellColor(event)"><span class="material-icons" style="font-size:18px;">border_color</span></button>
+                            <div class="blg-cell-color-menu" id="blg-cell-color-menu">
+                                <div class="blg-cell-color-label">Hücreyi boya:</div>
+                                <div class="blg-color-grid">
+                                    <button type="button" style="background:#fef3c7" onclick="blgColorCell('#fef3c7')"></button>
+                                    <button type="button" style="background:#fee2e2" onclick="blgColorCell('#fee2e2')"></button>
+                                    <button type="button" style="background:#fed7aa" onclick="blgColorCell('#fed7aa')"></button>
+                                    <button type="button" style="background:#dcfce7" onclick="blgColorCell('#dcfce7')"></button>
+                                    <button type="button" style="background:#dbeafe" onclick="blgColorCell('#dbeafe')"></button>
+                                    <button type="button" style="background:#ede9fe" onclick="blgColorCell('#ede9fe')"></button>
+                                    <button type="button" style="background:#fce7f3" onclick="blgColorCell('#fce7f3')"></button>
+                                    <button type="button" style="background:#f3f4f6" onclick="blgColorCell('#f3f4f6')"></button>
+                                    <button type="button" style="background:#1a1a1a" onclick="blgColorCell('#1a1a1a')"></button>
+                                    <button type="button" style="background:#ef4444" onclick="blgColorCell('#ef4444')"></button>
+                                    <button type="button" style="background:#22c55e" onclick="blgColorCell('#22c55e')"></button>
+                                    <button type="button" style="background:#fff;border:1px solid #d1d5db;" onclick="blgColorCell('transparent')"></button>
+                                </div>
+                                <input type="color" class="blg-color-input" onchange="blgColorCell(this.value)" />
+                                <div class="blg-cell-color-actions">
+                                    <button type="button" onclick="blgColorRow()">Satırı boya</button>
+                                    <button type="button" onclick="blgColorCol()">Sütunu boya</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="blg-info-wrap">
+                            <button type="button" data-tip="Bilgi kutusu" onclick="blgToggleInfoMenu(event)"><span class="material-icons" style="font-size:18px;">lightbulb</span><span class="material-icons" style="font-size:14px;margin-left:-2px;">arrow_drop_down</span></button>
+                            <div class="blg-info-menu" id="blg-info-menu">
+                                <button type="button" onclick="blgInsertInfo('info','💡 Bilgi'); blgHideInfoMenu();">💡 Bilgi</button>
+                                <button type="button" onclick="blgInsertInfo('warn','⚠ Uyarı'); blgHideInfoMenu();">⚠ Uyarı</button>
+                                <button type="button" onclick="blgInsertInfo('tip','✓ İpucu'); blgHideInfoMenu();">✓ İpucu</button>
+                                <button type="button" onclick="blgInsertInfo('error','✗ Hata'); blgHideInfoMenu();">✗ Hata</button>
+                            </div>
+                        </div>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="YouTube/Vimeo gömme" onclick="blgEmbedVideo()"><span class="material-icons" style="font-size:18px;">smart_display</span></button>
+                        <span class="blg-sep"></span>
+                        <button type="button" data-tip="Tam ekran" onclick="blgToggleFullscreen()"><span class="material-icons" style="font-size:18px;" id="blg-fs-icon">fullscreen</span></button>
+                        <span class="blg-sep"></span>
+                        <span id="blg-word-count" style="font-size:.72rem;color:#6b7280;padding:0 6px;">0 kelime</span>
+                    </div>
+                    @{
+                        var blgBodyVal = activeLang switch
+                        {
+                            "Tr" => editing.BodyTr, "En" => editing.BodyEn, "Ar" => editing.BodyAr, "De" => editing.BodyDe,
+                            "Fr" => editing.BodyFr, "Ru" => editing.BodyRu, "Es" => editing.BodyEs, "It" => editing.BodyIt,
+                            _ => editing.BodyTr
+                        };
+                    }
+                    @* Visual contentEditable — varsayılan görünür *@
+                    <div id="blg-rich-editor" class="blg-body blg-rich" contenteditable="true"
+                         oninput="document.getElementById('blg-html-mirror').value = this.innerHTML; document.getElementById('blg-html-mirror').dispatchEvent(new Event('input',{bubbles:true}));"
+                         onkeyup="window.blgSaveCursor && window.blgSaveCursor();"
+                         onmouseup="window.blgSaveCursor && window.blgSaveCursor();"
+                         onfocus="window.blgSaveCursor && window.blgSaveCursor();"
+                         data-placeholder="İçeriği buraya yazın..."
+                         dir="@(activeLang == "Ar" ? "rtl" : "ltr")"
+                         style="min-height:280px;"></div>
+                    @* HTML mode textarea — switch ile görünür *@
+                    <textarea id="blg-html-mirror" class="blg-body blg-html-view" style="display:none;min-height:280px;font-family:'Menlo','Monaco',monospace;font-size:.9rem;line-height:1.6;"
+                              oninput="document.getElementById('blg-content-hidden').value = this.value; document.getElementById('blg-content-hidden').dispatchEvent(new Event('input',{bubbles:true}));"></textarea>
+                    @* Aktif dilin gerçek bind'i — hidden *@
+                    @switch (activeLang)
+                    {
+                        case "Tr": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyTr" @bind:event="oninput"></textarea> break;
+                        case "En": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyEn" @bind:event="oninput"></textarea> break;
+                        case "Ar": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyAr" @bind:event="oninput"></textarea> break;
+                        case "De": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyDe" @bind:event="oninput"></textarea> break;
+                        case "Fr": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyFr" @bind:event="oninput"></textarea> break;
+                        case "Ru": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyRu" @bind:event="oninput"></textarea> break;
+                        case "Es": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyEs" @bind:event="oninput"></textarea> break;
+                        case "It": <textarea id="blg-content-hidden" style="display:none;" @bind="editing.BodyIt" @bind:event="oninput"></textarea> break;
+                    }
+                    <script>
+                        (function () {
+                            setTimeout(function () {
+                                var ed = document.getElementById('blg-rich-editor');
+                                var html = document.getElementById('blg-html-mirror');
+                                var hid = document.getElementById('blg-content-hidden');
+                                if (ed && hid) {
+                                    ed.innerHTML = hid.value || '';
+                                    if (html) html.value = hid.value || '';
+                                }
+                            }, 80);
+                        })();
+                    </script>
+                </div>
+                <style>
+                    .blg-img-box { background:#f9fafb;border:1px dashed #d1d5db;border-radius:10px;padding:14px;margin:8px 0; }
+                    .blg-img-help { margin:0 0 10px;font-size:.85rem;color:#6b7280; }
+                    .blg-img-foot { margin:10px 0 0;font-size:.78rem;color:#9ca3af; }
+                    .blg-btn-blue { background:#2563eb;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.82rem;letter-spacing:.5px; }
+                    .blg-btn-red { background:#dc2626;color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.82rem;letter-spacing:.5px; }
+                    .blg-quick-bar { display:flex;gap:8px;align-items:center;margin:8px 0 6px;padding:6px 0; }
+                    .blg-quick-label { font-size:.85rem;color:#374151;font-weight:600;margin-right:4px; }
+                    .blg-quick-black { background:#111;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:.78rem;font-weight:600;cursor:pointer; }
+                    .blg-quick-white { background:#fff;color:#111;border:1.5px solid #e5e7eb;padding:6px 14px;border-radius:6px;font-size:.78rem;font-weight:600;cursor:pointer; }
+                    .blg-mode-switch { display:flex;gap:0;margin-bottom:0; }
+                    .blg-table-wrap, .blg-cell-color-wrap { position:relative; }
+                    .blg-table-picker { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:14px;z-index:1000; }
+                    .blg-table-picker.show { display:block; }
+                    .blg-table-picker-label { font-size:.78rem;color:#6b7280;margin-bottom:8px;font-weight:600;text-align:center; }
+                    .blg-table-grid { display:grid;grid-template-columns:repeat(10, 22px);grid-template-rows:repeat(10, 22px);gap:2px;margin-bottom:8px; }
+                    .blg-table-pick-cell { width:22px;height:22px;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:3px;cursor:pointer; }
+                    .blg-table-pick-cell.hover { background:#2563eb;border-color:#1e40af; }
+                    .blg-table-actions { display:flex;justify-content:center;border-top:1px solid #e5e7eb;padding-top:8px; }
+                    .blg-table-actions button { background:none;border:none;color:#2563eb;font-size:.78rem;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:4px; }
+                    .blg-table-actions button:hover { background:#eff6ff; }
+                    .blg-cell-color-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:12px;z-index:1000;width:192px; }
+                    .blg-cell-color-menu.show { display:block; }
+                    .blg-cell-color-label { font-size:.78rem;color:#6b7280;margin-bottom:8px;font-weight:600; }
+                    .blg-cell-color-actions { display:flex;gap:4px;margin-top:8px;border-top:1px solid #e5e7eb;padding-top:8px; }
+                    .blg-cell-color-actions button { flex:1;background:#f3f4f6;border:none;color:#374151;font-size:.75rem;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:4px; }
+                    .blg-cell-color-actions button:hover { background:#e5e7eb; }
+                    .blg-info-wrap { position:relative; }
+                    .blg-info-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:1000;min-width:140px;flex-direction:column;gap:2px; }
+                    .blg-info-menu.show { display:flex; }
+                    .blg-info-menu button { width:100%;background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:8px;color:#374151;border-radius:6px;padding:8px 12px;text-align:left;font-size:.85rem;font-weight:500; }
+                    .blg-info-menu button:hover { background:#f3f4f6; }
+                    .gn-modal.blg-fullscreen { max-width:100% !important;width:100% !important;height:100vh !important;max-height:100vh !important;border-radius:0;margin:0; }
+                    .gn-modal.blg-fullscreen .blg-rich, .gn-modal.blg-fullscreen .blg-html-view { min-height:calc(100vh - 480px); max-height:none; }
+                    .blg-rich blockquote { border-left:4px solid #6b8e58;padding:8px 18px;margin:14px 0;background:#f6f8f1;font-style:italic;color:#374151; }
+                    .blg-rich pre { background:#f3f4f6;border:1px solid #e5e7eb;border-radius:6px;padding:14px;font-family:'Menlo','Monaco',monospace;font-size:.85rem;overflow-x:auto;margin:14px 0; }
+                    .blg-rich hr { border:none;border-top:2px solid #e5e7eb;margin:24px 0; }
+                    .blg-rich table { border-collapse:collapse;width:100%;margin:14px 0; }
+                    .blg-rich th, .blg-rich td { border:1px solid #d1d5db;padding:8px;text-align:left; }
+                    .blg-rich th { background:#f9fafb;font-weight:600; }
+                    .blg-color-wrap { position:relative; }
+                    .blg-color-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:10px;z-index:1000;width:172px; }
+                    .blg-color-menu.show { display:block; }
+                    .blg-color-grid { display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px; }
+                    .blg-color-grid button { width:22px;height:22px;border-radius:4px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;padding:0; }
+                    .blg-color-grid button:hover { transform:scale(1.15);border-color:#1f2937; }
+                    .blg-color-input { width:100%;height:32px;border:1px solid #e5e7eb;border-radius:6px;cursor:pointer;padding:2px; }
+                    .blg-align-wrap { position:relative; }
+                    .blg-align-menu { display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;gap:2px;z-index:1000;flex-direction:column; }
+                    .blg-align-menu.show { display:flex; }
+                    .blg-align-menu button { width:32px;height:32px;background:none;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#374151;border-radius:6px; }
+                    .blg-align-menu button:hover { background:#f3f4f6; }
+                    .blg-mode-btn { background:#f3f4f6;border:1px solid #e5e7eb;border-bottom:none;padding:8px 14px;font-size:.82rem;font-weight:600;cursor:pointer;color:#6b7280;display:inline-flex;align-items:center;gap:6px;border-radius:8px 8px 0 0;margin-right:4px;transition:all .15s; }
+                    .blg-mode-btn:hover { background:#e5e7eb;color:#1f2937; }
+                    .blg-mode-btn.active { background:#2563eb;color:#fff;border-color:#2563eb; }
+                    .blg-rich { padding:14px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;color:#1f2937;background:#fff;line-height:1.7;font-size:.95rem;outline:none;overflow-y:auto;max-height:500px; }
+                    .blg-rich img { max-width:100%;height:auto;display:block;margin:14px 0;border-radius:4px; }
+                    .blg-rich h1 { font-size:1.6rem;font-weight:700;margin:18px 0 12px; }
+                    .blg-rich h2 { font-size:1.3rem;font-weight:700;margin:14px 0 10px; }
+                    .blg-rich p { margin:0 0 12px; }
+                    .blg-rich a { color:#2563eb;text-decoration:underline; }
+                    .blg-rich ul, .blg-rich ol { padding-left:24px;margin:0 0 12px; }
+                    .blg-rich:empty:before { content:attr(data-placeholder);color:#9ca3af; }
+                    .blg-html-view { width:100%;padding:14px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;color:#1f2937;background:#fff;resize:vertical; }
+                    .blg-toolbar { display:flex;gap:4px;align-items:center;border:1px solid #e5e7eb;border-radius:0 8px 0 0;padding:6px 10px;background:#f9fafb;flex-wrap:wrap;row-gap:6px; }
+                    .blg-toolbar button { background:none;border:none;width:30px;height:30px;border-radius:6px;cursor:pointer;color:#374151;display:flex;align-items:center;justify-content:center;position:relative; }
+                    .blg-toolbar button:hover { background:#e5e7eb; }
+                    .blg-toolbar [data-tip]:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: .72rem; font-weight: 600; white-space: nowrap; z-index: 9999; pointer-events: none; }
+                    .blg-sep { width:1px;height:20px;background:#d1d5db;margin:0 4px; }
+                    .blg-body { width:100%;padding:14px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;color:#1f2937;background:#fff;resize:vertical; }
+                </style>
+                <script>
+                    (function () {
+                        if (window.blgVisualCmd) return;
+                        var savedRange = null;
+                        window.blgSaveCursor = function () {
+                            var sel = window.getSelection();
+                            if (sel && sel.rangeCount > 0) {
+                                var ed = document.getElementById('blg-rich-editor');
+                                if (ed && ed.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+                            }
+                        };
+                        window.blgRestoreCursor = function () {
+                            var ed = document.getElementById('blg-rich-editor');
+                            if (!ed) return;
+                            ed.focus();
+                            if (savedRange) {
+                                var sel = window.getSelection();
+                                sel.removeAllRanges();
+                                sel.addRange(savedRange);
+                            } else {
+                                var range = document.createRange();
+                                range.selectNodeContents(ed); range.collapse(false);
+                                var sel = window.getSelection();
+                                sel.removeAllRanges(); sel.addRange(range);
+                            }
+                        };
+                        window.blgVisualCmd = function (cmd, val) {
+                            window.blgRestoreCursor();
+                            // Wrap tag → execCommand mapping
+                            var map = { 'strong': 'bold', 'em': 'italic', 'u': 'underline', 's': 'strikeThrough',
+                                        'h1': function(){document.execCommand('formatBlock', false, 'h1');},
+                                        'h2': function(){document.execCommand('formatBlock', false, 'h2');},
+                                        'ol': function(){document.execCommand('insertOrderedList');},
+                                        'ul': function(){document.execCommand('insertUnorderedList');} };
+                            var action = map[cmd];
+                            if (typeof action === 'function') action();
+                            else if (action) document.execCommand(action);
+                            else document.execCommand(cmd, false, val);
+                            blgSyncToHidden();
+                        };
+                        window.blgInsertLink = function () {
+                            window.blgRestoreCursor();
+                            var url = prompt('URL:', 'https://'); if (!url) return;
+                            document.execCommand('createLink', false, url);
+                            blgSyncToHidden();
+                        };
+                        window.blgClear = function () {
+                            window.blgRestoreCursor();
+                            document.execCommand('removeFormat');
+                            blgSyncToHidden();
+                        };
+                        function blgSyncToHidden() {
+                            var ed = document.getElementById('blg-rich-editor');
+                            var hid = document.getElementById('blg-content-hidden');
+                            if (ed && hid) { hid.value = ed.innerHTML; hid.dispatchEvent(new Event('input', { bubbles: true })); }
+                        }
+                        // Yeni format helper'ları
+                        window.blgFormatBlock = function (tag) {
+                            blgRestoreCursor();
+                            document.execCommand('formatBlock', false, tag);
+                            blgSyncToHidden();
+                        };
+                        window.blgWrapBlock = function (tag) {
+                            blgRestoreCursor();
+                            var sel = window.getSelection().toString() || 'kod buraya';
+                            document.execCommand('insertHTML', false, '<' + tag + '>' + sel + '</' + tag + '>');
+                            blgSyncToHidden();
+                        };
+                        function blgBuildTableGrid() {
+                            var g = document.getElementById('blg-table-grid');
+                            if (!g || g.dataset.built) return;
+                            g.dataset.built = '1';
+                            for (var r = 1; r <= 10; r++) {
+                                for (var c = 1; c <= 10; c++) {
+                                    var cell = document.createElement('div');
+                                    cell.className = 'blg-table-pick-cell';
+                                    cell.dataset.r = r; cell.dataset.c = c;
+                                    cell.onmouseover = function () { blgHighlightPick(parseInt(this.dataset.r), parseInt(this.dataset.c)); };
+                                    cell.onclick = function () { blgInsertTablePick(parseInt(this.dataset.r), parseInt(this.dataset.c)); };
+                                    g.appendChild(cell);
+                                }
+                            }
+                        }
+                        function blgHighlightPick(rows, cols) {
+                            document.querySelectorAll('#blg-table-grid .blg-table-pick-cell').forEach(function (c) {
+                                var r = parseInt(c.dataset.r), col = parseInt(c.dataset.c);
+                                c.classList.toggle('hover', r <= rows && col <= cols);
+                            });
+                            var lbl = document.getElementById('blg-table-picker-label');
+                            if (lbl) lbl.textContent = rows + ' × ' + cols + ' tablo';
+                        }
+                        window.blgToggleTablePicker = function (ev) {
+                            ev && ev.stopPropagation();
+                            var p = document.getElementById('blg-table-picker');
+                            if (p) p.classList.toggle('show');
+                            blgBuildTableGrid();
+                        };
+                        window.blgInsertTablePick = function (rows, cols) {
+                            var p = document.getElementById('blg-table-picker'); if (p) p.classList.remove('show');
+                            blgInsertTableHtml(rows, cols);
+                        };
+                        window.blgInsertCustomTable = function () {
+                            var p = document.getElementById('blg-table-picker'); if (p) p.classList.remove('show');
+                            var rows = parseInt(prompt('Satır:', '3'), 10) || 3;
+                            var cols = parseInt(prompt('Sütun:', '3'), 10) || 3;
+                            blgInsertTableHtml(rows, cols);
+                        };
+                        function blgInsertTableHtml(rows, cols) {
+                            blgRestoreCursor();
+                            var html = '<table style="border-collapse:collapse;width:100%;margin:14px 0;">';
+                            for (var r = 0; r < rows; r++) {
+                                html += '<tr>';
+                                for (var c = 0; c < cols; c++) {
+                                    var tag = r === 0 ? 'th' : 'td';
+                                    html += '<' + tag + ' style="border:1px solid #d1d5db;padding:8px;">' + (r === 0 ? 'Başlık ' + (c + 1) : '&nbsp;') + '</' + tag + '>';
+                                }
+                                html += '</tr>';
+                            }
+                            html += '</table><p>&nbsp;</p>';
+                            document.execCommand('insertHTML', false, html);
+                            blgSyncToHidden();
+                        }
+                        window.blgInsertTable = function () { blgInsertCustomTable(); };
+
+                        // Hücre renklendirme
+                        function blgFindCurrentCell() {
+                            var sel = window.getSelection();
+                            if (!sel.anchorNode) return null;
+                            var node = sel.anchorNode;
+                            while (node && node !== document.body) {
+                                if (node.tagName && (node.tagName === 'TD' || node.tagName === 'TH')) return node;
+                                node = node.parentNode;
+                            }
+                            return null;
+                        }
+                        window.blgToggleCellColor = function (ev) {
+                            ev && ev.stopPropagation();
+                            var m = document.getElementById('blg-cell-color-menu');
+                            if (m) m.classList.toggle('show');
+                        };
+                        window.blgColorCell = function (color) {
+                            blgRestoreCursor();
+                            var cell = blgFindCurrentCell();
+                            if (!cell) { alert('Önce bir tablo hücresine tıklayın.'); return; }
+                            cell.style.backgroundColor = color;
+                            if (/^#[0-2]/.test(color) || color === '#1a1a1a') cell.style.color = '#fff';
+                            else cell.style.color = '';
+                            var m = document.getElementById('blg-cell-color-menu'); if (m) m.classList.remove('show');
+                            blgSyncToHidden();
+                        };
+                        window.blgColorRow = function () {
+                            blgRestoreCursor();
+                            var cell = blgFindCurrentCell(); if (!cell) { alert('Önce hücreye tıklayın.'); return; }
+                            var color = prompt('Renk (hex):', '#fef3c7'); if (!color) return;
+                            var row = cell.parentNode;
+                            if (row && row.tagName === 'TR') Array.from(row.children).forEach(function (td) { td.style.backgroundColor = color; });
+                            var m = document.getElementById('blg-cell-color-menu'); if (m) m.classList.remove('show');
+                            blgSyncToHidden();
+                        };
+                        window.blgColorCol = function () {
+                            blgRestoreCursor();
+                            var cell = blgFindCurrentCell(); if (!cell) { alert('Önce hücreye tıklayın.'); return; }
+                            var color = prompt('Renk (hex):', '#dbeafe'); if (!color) return;
+                            var row = cell.parentNode;
+                            if (!row || row.tagName !== 'TR') return;
+                            var idx = Array.from(row.children).indexOf(cell);
+                            var table = row.closest('table');
+                            if (!table) return;
+                            Array.from(table.rows).forEach(function (tr) { if (tr.cells[idx]) tr.cells[idx].style.backgroundColor = color; });
+                            var m = document.getElementById('blg-cell-color-menu'); if (m) m.classList.remove('show');
+                            blgSyncToHidden();
+                        };
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.closest('.blg-table-wrap')) { var p = document.getElementById('blg-table-picker'); if (p) p.classList.remove('show'); }
+                            if (!e.target.closest('.blg-cell-color-wrap')) { var m = document.getElementById('blg-cell-color-menu'); if (m) m.classList.remove('show'); }
+                        });
+                        window.blgInsertInfo = function (kind, label) {
+                            blgRestoreCursor();
+                            var colors = { info:'#2563eb;background:#dbeafe', warn:'#d97706;background:#fef3c7', tip:'#16a34a;background:#dcfce7', error:'#dc2626;background:#fee2e2' };
+                            var html = '<div style="border-left:4px solid ' + colors[kind] + ';padding:14px 18px;border-radius:0 8px 8px 0;margin:14px 0;color:#1f2937;"><strong>' + label + '</strong><br/>Buraya açıklama yazın...</div><p>&nbsp;</p>';
+                            document.execCommand('insertHTML', false, html);
+                            blgSyncToHidden();
+                        };
+                        window.blgToggleInfoMenu = function (ev) { ev && ev.stopPropagation(); var m = document.getElementById('blg-info-menu'); if (m) m.classList.toggle('show'); };
+                        window.blgHideInfoMenu = function () { var m = document.getElementById('blg-info-menu'); if (m) m.classList.remove('show'); };
+                        document.addEventListener('click', function (e) { if (!e.target.closest('.blg-info-wrap')) blgHideInfoMenu(); });
+
+                        window.blgEmbedVideo = function () {
+                            blgRestoreCursor();
+                            var url = prompt('YouTube veya Vimeo URL:', 'https://www.youtube.com/watch?v=...');
+                            if (!url) return;
+                            var embed = '';
+                            var yt = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+                            var vm = url.match(/vimeo\.com\/(\d+)/);
+                            if (yt) embed = '<div style="position:relative;padding-bottom:56.25%;height:0;margin:14px 0;"><iframe src="https://www.youtube.com/embed/' + yt[1] + '" style="position:absolute;top:0;left:0;width:100%;height:100%;" frameborder="0" allowfullscreen></iframe></div>';
+                            else if (vm) embed = '<div style="position:relative;padding-bottom:56.25%;height:0;margin:14px 0;"><iframe src="https://player.vimeo.com/video/' + vm[1] + '" style="position:absolute;top:0;left:0;width:100%;height:100%;" frameborder="0" allowfullscreen></iframe></div>';
+                            else { alert('URL\'den video ID alınamadı.'); return; }
+                            document.execCommand('insertHTML', false, embed);
+                            blgSyncToHidden();
+                        };
+
+                        window.blgToggleFullscreen = function () {
+                            var modal = document.querySelector('.gn-modal');
+                            var icon = document.getElementById('blg-fs-icon');
+                            if (!modal) return;
+                            if (modal.classList.toggle('blg-fullscreen')) {
+                                if (icon) icon.textContent = 'fullscreen_exit';
+                            } else {
+                                if (icon) icon.textContent = 'fullscreen';
+                            }
+                        };
+
+                        // Kelime sayacı
+                        function blgUpdateWordCount() {
+                            var ed = document.getElementById('blg-rich-editor');
+                            var cnt = document.getElementById('blg-word-count');
+                            if (!ed || !cnt) return;
+                            var text = (ed.innerText || '').trim();
+                            var words = text ? text.split(/\s+/).length : 0;
+                            cnt.textContent = words + ' kelime, ' + text.length + ' karakter';
+                        }
+                        setInterval(blgUpdateWordCount, 1500);
+
+                        // Renk seçici
+                        window.blgToggleColor = function (ev, kind) {
+                            ev && ev.stopPropagation();
+                            var f = document.getElementById('blg-color-menu-fore');
+                            var b = document.getElementById('blg-color-menu-back');
+                            if (f) f.classList.remove('show');
+                            if (b) b.classList.remove('show');
+                            var t = (kind === 'fore' ? f : b);
+                            if (t) t.classList.add('show');
+                        };
+                        window.blgApplyColor = function (kind, color) {
+                            window.blgRestoreCursor();
+                            if (kind === 'fore') document.execCommand('foreColor', false, color);
+                            else document.execCommand('hiliteColor', false, color === 'transparent' ? 'transparent' : color);
+                            var f = document.getElementById('blg-color-menu-fore'); if (f) f.classList.remove('show');
+                            var b = document.getElementById('blg-color-menu-back'); if (b) b.classList.remove('show');
+                            blgSyncToHidden();
+                        };
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.closest('.blg-color-wrap')) {
+                                var f = document.getElementById('blg-color-menu-fore'); if (f) f.classList.remove('show');
+                                var b = document.getElementById('blg-color-menu-back'); if (b) b.classList.remove('show');
+                            }
+                        });
+
+                        window.blgToggleAlign = function (ev) {
+                            ev && ev.stopPropagation();
+                            var m = document.getElementById('blg-align-menu');
+                            if (m) m.classList.toggle('show');
+                        };
+                        window.blgHideAlign = function () {
+                            var m = document.getElementById('blg-align-menu');
+                            if (m) m.classList.remove('show');
+                        };
+                        document.addEventListener('click', function (e) {
+                            var m = document.getElementById('blg-align-menu');
+                            var w = e.target.closest('.blg-align-wrap');
+                            if (m && !w) m.classList.remove('show');
+                        });
+
+                        window.blgSetMode = function (mode) {
+                            var ed = document.getElementById('blg-rich-editor');
+                            var html = document.getElementById('blg-html-mirror');
+                            var tb = document.getElementById('blg-toolbar-visual');
+                            var btnV = document.getElementById('blg-mode-visual');
+                            var btnH = document.getElementById('blg-mode-html');
+                            if (mode === 'html') {
+                                if (html && ed) html.value = ed.innerHTML;
+                                if (ed) ed.style.display = 'none';
+                                if (html) html.style.display = 'block';
+                                if (tb) { tb.style.opacity = '0.4'; tb.style.pointerEvents = 'none'; }
+                                btnV.classList.remove('active'); btnH.classList.add('active');
+                            } else {
+                                if (ed && html) ed.innerHTML = html.value;
+                                if (html) html.style.display = 'none';
+                                if (ed) ed.style.display = 'block';
+                                if (tb) { tb.style.opacity = '1'; tb.style.pointerEvents = 'auto'; }
+                                btnH.classList.remove('active'); btnV.classList.add('active');
+                            }
+                        };
+                        window.blgInsertImg = function (url) {
+                            window.blgRestoreCursor();
+                            document.execCommand('insertHTML', false, '<img src="' + url + '" alt="" style="max-width:100%;height:auto;display:block;margin:14px 0;" />');
+                            blgSyncToHidden();
+                        };
+                        window.blgUploadFile = async function (fileOrBlob, hintedName) {
+                            if (!fileOrBlob || fileOrBlob.size === 0) {
+                                var st0 = document.getElementById('blg-upload-status');
+                                if (st0) st0.textContent = 'Boş dosya yüklenemedi.';
+                                return;
+                            }
+                            var status = document.getElementById('blg-upload-status');
+                            var name = hintedName || fileOrBlob.name || ('paste-' + Date.now() + '.png');
+                            if (status) status.textContent = 'Yükleniyor: ' + name + ' (' + Math.round(fileOrBlob.size/1024) + ' KB)';
+                            var form = new FormData();
+                            form.append('file', fileOrBlob, name);
+                            form.append('folder', 'blog');
+                            try {
+                                var res = await fetch('/api/admin/image-upload', { method: 'POST', body: form, credentials: 'include' });
+                                var data = await res.json();
+                                if (!data.url) { if (status) status.textContent = 'Hata: ' + (data.error || 'yükleme başarısız (' + res.status + ')'); return; }
+                                window.blgInsertImg(data.url);
+                                if (status) status.textContent = '✓ Eklendi: ' + data.url;
+                            } catch (e) { if (status) status.textContent = 'Hata: ' + e.message; }
+                        };
+                        window.blgPasteClipboard = async function () {
+                            var status = document.getElementById('blg-upload-status');
+                            try {
+                                if (!navigator.clipboard || !navigator.clipboard.read) { if (status) status.textContent = 'Tarayıcı clipboard API\'sı yok.'; return; }
+                                var items = await navigator.clipboard.read();
+                                for (var item of items) {
+                                    for (var type of item.types) {
+                                        if (type.startsWith('image/')) {
+                                            var blob = await item.getType(type);
+                                            var ext = type.split('/')[1] || 'png';
+                                            await window.blgUploadFile(blob, 'paste-' + Date.now() + '.' + ext);
+                                            return;
+                                        }
+                                    }
+                                }
+                                if (status) status.textContent = 'Panoda görsel yok.';
+                            } catch (e) { if (status) status.textContent = 'Pano izni reddedildi: ' + e.message; }
+                        };
+                        // Ctrl+V — textarea içinde otomatik yakala
+                        document.addEventListener('paste', function (e) {
+                            var ta = document.activeElement;
+                            if (!ta || !ta.classList.contains('blg-body')) return;
+                            var items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                            for (var i = 0; i < items.length; i++) {
+                                if (items[i].type.indexOf('image') === 0) {
+                                    e.preventDefault();
+                                    var blob = items[i].getAsFile();
+                                    window.blgUploadFile(blob, 'paste-' + Date.now() + '.png');
+                                    return;
+                                }
+                            }
+                        });
+                    })();
+                </script>
+                <div><label>Slug (URL)</label><input @bind="editing.Slug" /></div>
+                <div><label>Kapak Görseli</label><ImagePicker @bind-Value="editing.CoverImagePath" Folder="blog" Aspect="16:9" /></div>
+                <label class="gn-switch" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" checked="@editing.IsPublished" @onchange="@((ChangeEventArgs e) => editing.IsPublished = (bool)e.Value)" style="background:@(editing.IsPublished ? "#16a34a" : "#cbd5e1");" /><span style="font-weight:600;color:@(editing.IsPublished ? "#16a34a" : "#6b7280");">@(editing.IsPublished ? "✓ Yayında" : "○ Taslak")</span></label>
+            </div>
+            <div class="gn-modal-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div>
+                    <AiTranslateAllButton EntityType="BlogPost" EntityId="@editing.BlogPostId" SourceLang="tr"
+                        FieldMap="@(new Dictionary<string, Func<string>>{
+                            ["Title"]   = () => editing.TitleTr,
+                            ["Excerpt"] = () => editing.ExcerptTr,
+                            ["Body"]    = () => editing.BodyTr
+                        })"
+                        Setters="@(new Dictionary<string, Action<string, string>>{
+                            ["Title"]   = (l, v) => SetTitleLang(l, v),
+                            ["Excerpt"] = (l, v) => SetExcerptLang(l, v),
+                            ["Body"]    = (l, v) => SetBodyLang(l, v)
+                        })"
+                        OnComplete="StateHasChanged" />
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
+                    <button class="gn-btn gn-btn-primary" @onclick="Save"><span class="material-icons">save</span> Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (deleteConfirmOpen && deleteTarget != null)
+{
+    <div class="gn-modal-bd" @onclick="@(() => deleteConfirmOpen = false)">
+        <div class="gn-modal sm" style="max-width:460px;" @onclick:stopPropagation="true">
+            <div class="gn-modal-header" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);">
+                <h5 style="display:flex;align-items:center;gap:10px;color:#991b1b;"><span class="material-icons" style="color:#dc2626;">warning</span> Blog Yazısı Silme Onayı</h5>
+                <button class="gn-modal-close" @onclick="@(() => deleteConfirmOpen = false)"><span class="material-icons">close</span></button>
+            </div>
+            <div class="gn-modal-body" style="padding:24px;">
+                <p style="margin:0 0 12px;font-size:.95rem;"><strong>@(deleteTarget.TitleTr ?? $"Blog #{deleteTarget.BlogPostId}")</strong> yazısını silmek üzeresiniz.</p>
+                <div style="background:#fef2f2;border-left:3px solid #dc2626;padding:10px 14px;border-radius:6px;color:#7f1d1d;font-size:.85rem;"><span class="material-icons" style="font-size:16px;vertical-align:-3px;">info</span> Bu işlem geri alınamaz.</div>
+            </div>
+            <div class="gn-modal-footer">
+                <button class="gn-btn gn-btn-light" @onclick="@(() => deleteConfirmOpen = false)">İptal</button>
+                <button class="gn-btn" style="background:#dc2626;color:#fff;" @onclick="ConfirmDelete"><span class="material-icons">delete_forever</span> Sil</button>
+            </div>
+        </div>
+    </div>
+}
+
+<RadzenNotification />
+
+@code {
+    private List<BlogPost> items;
+    private bool dialogOpen = false;
+    private BlogPost editing = new();
+    private string activeLang = "Tr";
+
+    protected override async Task OnInitializedAsync() => await Load();
+    private async Task Load() { items = await Task.Run(() => Db.BlogPost.OrderByDescending(b => b.CreatedAt).ToList()); StateHasChanged(); }
+
+    private void AddNew() { editing = new BlogPost { CreatedAt = DateTime.Now, IsPublished = false, Slug = "yeni-yazi-" + DateTime.Now.Ticks }; activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+
+    private void InsertBlogSnippet(string html)
+    {
+        switch (activeLang)
+        {
+            case "Tr": editing.BodyTr = (editing.BodyTr ?? "") + "\n" + html; break;
+            case "En": editing.BodyEn = (editing.BodyEn ?? "") + "\n" + html; break;
+            case "Ar": editing.BodyAr = (editing.BodyAr ?? "") + "\n" + html; break;
+            case "De": editing.BodyDe = (editing.BodyDe ?? "") + "\n" + html; break;
+            case "Fr": editing.BodyFr = (editing.BodyFr ?? "") + "\n" + html; break;
+            case "Ru": editing.BodyRu = (editing.BodyRu ?? "") + "\n" + html; break;
+            case "Es": editing.BodyEs = (editing.BodyEs ?? "") + "\n" + html; break;
+            case "It": editing.BodyIt = (editing.BodyIt ?? "") + "\n" + html; break;
+        }
+        StateHasChanged();
+    }
+    private void OpenEdit(BlogPost b) { editing = Db.BlogPost.AsNoTracking().FirstOrDefault(x => x.BlogPostId == b.BlogPostId) ?? new BlogPost(); activeLang = "Tr"; dialogOpen = true; StateHasChanged(); }
+    private void CloseDialog() => dialogOpen = false;
+
+    private async Task Save()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(editing.Slug)) editing.Slug = "yazi-" + DateTime.Now.Ticks;
+            if (editing.BlogPostId == 0) { Db.BlogPost.Add(editing); }
+            else
+            {
+                var entity = await Db.BlogPost.FindAsync(editing.BlogPostId);
+                if (entity != null)
+                {
+                    entity.Slug = editing.Slug; entity.CoverImagePath = editing.CoverImagePath; entity.IsPublished = editing.IsPublished; entity.UpdatedAt = DateTime.Now;
+                    if (editing.IsPublished && !entity.PublishedDate.HasValue) entity.PublishedDate = DateTime.Now;
+                    entity.TitleTr = editing.TitleTr; entity.TitleEn = editing.TitleEn; entity.TitleAr = editing.TitleAr; entity.TitleDe = editing.TitleDe; entity.TitleFr = editing.TitleFr; entity.TitleRu = editing.TitleRu; entity.TitleEs = editing.TitleEs; entity.TitleIt = editing.TitleIt;
+                    entity.ExcerptTr = editing.ExcerptTr; entity.ExcerptEn = editing.ExcerptEn; entity.ExcerptAr = editing.ExcerptAr; entity.ExcerptDe = editing.ExcerptDe; entity.ExcerptFr = editing.ExcerptFr; entity.ExcerptRu = editing.ExcerptRu; entity.ExcerptEs = editing.ExcerptEs; entity.ExcerptIt = editing.ExcerptIt;
+                    entity.BodyTr = editing.BodyTr; entity.BodyEn = editing.BodyEn; entity.BodyAr = editing.BodyAr; entity.BodyDe = editing.BodyDe; entity.BodyFr = editing.BodyFr; entity.BodyRu = editing.BodyRu; entity.BodyEs = editing.BodyEs; entity.BodyIt = editing.BodyIt;
+                }
+            }
+            await Db.SaveChangesAsync();
+            dialogOpen = false;
+            await Load();
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Duration = 2500 });
+        }
+        catch (Exception ex) { NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 }); }
+    }
+
+    private async Task Toggle(BlogPost b)
+    {
+        var entity = await Db.BlogPost.FindAsync(b.BlogPostId);
+        if (entity == null) return;
+        entity.IsPublished = !entity.IsPublished;
+        if (entity.IsPublished && !entity.PublishedDate.HasValue) entity.PublishedDate = DateTime.Now;
+        await Db.SaveChangesAsync(); await Load();
+    }
+    private BlogPost deleteTarget;
+    private bool deleteConfirmOpen = false;
+    private void Delete(BlogPost b) { deleteTarget = b; deleteConfirmOpen = true; }
+    private async Task ConfirmDelete()
+    {
+        var b = deleteTarget;
+        deleteConfirmOpen = false;
+        if (b == null) return;
+        try
+        {
+            var entity = await Db.BlogPost.FindAsync(b.BlogPostId);
+            if (entity == null) return;
+            Db.BlogPost.Remove(entity);
+            await Db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Warning, "Silindi", b.TitleTr);
+            await Load();
+        }
+        catch (Exception ex) { var inner = ex; while (inner.InnerException != null) inner = inner.InnerException; NotificationService.Notify(NotificationSeverity.Error, "Hata", inner.Message); }
+    }
+
+    private void SetTitleLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.TitleEn = val; break;
+            case "ar": editing.TitleAr = val; break;
+            case "de": editing.TitleDe = val; break;
+            case "fr": editing.TitleFr = val; break;
+            case "ru": editing.TitleRu = val; break;
+            case "es": editing.TitleEs = val; break;
+            case "it": editing.TitleIt = val; break;
+        }
+    }
+    private void SetExcerptLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.ExcerptEn = val; break;
+            case "ar": editing.ExcerptAr = val; break;
+            case "de": editing.ExcerptDe = val; break;
+            case "fr": editing.ExcerptFr = val; break;
+            case "ru": editing.ExcerptRu = val; break;
+            case "es": editing.ExcerptEs = val; break;
+            case "it": editing.ExcerptIt = val; break;
+        }
+    }
+    private void SetBodyLang(string lang, string val)
+    {
+        switch ((lang ?? "").ToLowerInvariant())
+        {
+            case "en": editing.BodyEn = val; break;
+            case "ar": editing.BodyAr = val; break;
+            case "de": editing.BodyDe = val; break;
+            case "fr": editing.BodyFr = val; break;
+            case "ru": editing.BodyRu = val; break;
+            case "es": editing.BodyEs = val; break;
+            case "it": editing.BodyIt = val; break;
+        }
+    }
+}

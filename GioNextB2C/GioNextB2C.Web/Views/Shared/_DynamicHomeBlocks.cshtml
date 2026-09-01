@@ -1,0 +1,14 @@
+@*
+    Faz 5 — Yeni temaların kullandığı dinamik blok zinciri.
+    @Html.Partial("_DynamicHomeBlocks", new { Theme = "modern-fashion" }) gibi çağrılır.
+*@
+@{ var themeName = ViewData["Theme"] as string ?? Context.Request.RouteValues["action"] as string; }
+
+<div class="dynamic-home-blocks" style="max-width: 1500px; margin: 0 auto; padding: 0 16px;">
+    @await Component.InvokeAsync("AnnouncementBar", new { displayLocation = 0 })
+    @await Component.InvokeAsync("HeroBlock", new { themeName = themeName })
+    @await Component.InvokeAsync("HeroSlider", new { themeName = themeName })
+    @await Component.InvokeAsync("FeaturedProducts", new { count = 8 })
+    @await Component.InvokeAsync("BlogPreview", new { count = 3 })
+    @await Component.InvokeAsync("NewsletterCta")
+</div>

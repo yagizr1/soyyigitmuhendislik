@@ -1,0 +1,42 @@
+@model List<GioNextB2C.Db.Entities.Concrete.BlogPost>
+
+@if (Model != null && Model.Any())
+{
+    <section class="frues-blog">
+        <div class="pub-container">
+            <div class="frues-products-head frues-products-head--centered">
+                <h2 class="frues-products-title">Blog & Haberler</h2>
+                <div class="frues-products-title-rule" aria-hidden="true"></div>
+                <p class="frues-products-subtitle">Yeni içerikler, ipuçları ve duyurular</p>
+            </div>
+            <div class="frues-blog-grid">
+                @foreach (var post in Model)
+                {
+                    var date = post.PublishedDate ?? post.CreatedAt;
+                    var img = post.CoverImagePath;
+                    if (!string.IsNullOrWhiteSpace(img) && !img.StartsWith("http") && !img.StartsWith("/")) img = "/" + img.TrimStart('/');
+                    <a class="frues-blog-card" href="/blog/@post.Slug">
+                        <div class="frues-blog-card-img">
+                            @if (!string.IsNullOrEmpty(img))
+                            { <img src="@img" alt="@post.TitleTr" /> }
+                            else
+                            {
+                                <div class="frues-blog-card-placeholder">
+                                    <svg viewBox="0 0 400 250" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+                                        <rect width="400" height="250" fill="var(--secondary)" />
+                                        <circle cx="320" cy="60" r="30" fill="var(--primary)" fill-opacity="0.2" />
+                                    </svg>
+                                </div>
+                            }
+                        </div>
+                        <div class="frues-blog-card-body">
+                            <div class="frues-blog-card-meta">@date.ToString("dd MMM yyyy")</div>
+                            <h3 class="frues-blog-card-title">@(post.TitleTr ?? post.TitleEn ?? "Blog Yazısı")</h3>
+                            <span class="frues-blog-card-cta">DEVAMINI OKU →</span>
+                        </div>
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+}
