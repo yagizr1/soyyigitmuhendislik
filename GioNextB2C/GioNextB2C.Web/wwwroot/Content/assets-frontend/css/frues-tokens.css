@@ -219,6 +219,16 @@
 /* Görsel taşıyan kart/hero alanları koyu modda çok parlak kalmasın */
 :root[data-color-scheme="dark"] .frues3-hero { background: var(--surface-2); }
 
+/* Kategori kartı görselleri contain ile gösteriliyor ve kaynak fotoğrafların
+   kendi zemini beyaz. Koyu modda kart zeminini koyu yaparsak fotoğraf beyaz bir
+   blok gibi durur — logoda olduğu gibi burada da yumuşak açık bir zemin veriyoruz. */
+:root[data-color-scheme="dark"] .frues-cat-card-media {
+    background: #f2f4f7;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-scheme]) .frues-cat-card-media { background: #f2f4f7; }
+}
+
 /* Arama çubuğu ve dil listesi gibi açık nötr paneller */
 :root[data-color-scheme="dark"] .frues-search-bar,
 :root[data-color-scheme="dark"] .frues-lang-item.active,
