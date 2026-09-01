@@ -8,7 +8,7 @@ using System.Text;
 
 namespace GioNextB2C.Db.Entities.Concrete
 {
-    public class Products : IEntity
+    public class Products : IEntity, GioAnaWeb.Core.Catalog.IChannelVisible
     {
         [NotMapped]
         public List<ProductImages> ProductImages { get; set; }

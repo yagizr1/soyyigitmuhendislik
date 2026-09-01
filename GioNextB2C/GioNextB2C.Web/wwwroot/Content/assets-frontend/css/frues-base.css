@@ -27,15 +27,45 @@ body.frues-site > .frues-footer { flex-shrink: 0; }
 .frues-header { position: sticky; top: 0; z-index: 1001; background: var(--header-bg); backdrop-filter: none; border-bottom: 1px solid var(--border-color); }
 .frues-header { position: relative; }
 .frues-header-row { display: flex !important; align-items: center; justify-content: space-between; height: 80px; gap: 24px; position: relative; }
-.frues-header-row > .frues-logo { z-index: 2; }
-.frues-header-row > .frues-icons { z-index: 2; }
-/* Nav'ı hero sol kartın ortasına denk getir: 2fr 1fr grid'de sol kart pub-container'ın %33'ünde merkezlenir */
-.frues-header-row > .frues-nav { position: absolute !important; left: 33% !important; top: 50% !important; transform: translate(-50%, -50%) !important; z-index: 1; }
+/* Menü akışın içinde durur.
+   Eskiden mutlak konumlandırılıp konteynerin sabit %33'üne çivilenmişti (hero'nun
+   sol kartıyla hizalamak için). Akış dışında olduğu için ne logonun genişliğini ne
+   de menü öğesi sayısını hesaba katıyordu: menü büyüdükçe iki yana da büyüyüp
+   logonun üstüne biniyordu. Menü içeriği admin'den yönetildiği için sabit yüzde
+   sürdürülebilir değil.
+   flex:0 1 auto + space-between → logo ile ikonlar arasında eşit boşlukla oturur;
+   gap ve yazı boyutu daralan ekranda akıcı küçülür. overflow KULLANILMIYOR:
+   bir eksen visible değilse diğeri de auto olur ve alt menüler kırpılırdı. */
+.frues-header-row > .frues-nav {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: clamp(10px, 1.3vw, 28px);
+}
+.frues-header-row > .frues-nav .frues-link {
+    white-space: nowrap;
+    font-size: clamp(13px, 1.05vw, 15px);
+}
+.frues-header-row > .frues-logo,
+.frues-header-row > .frues-icons { flex: 0 0 auto; }
+
+/* Dar masaüstünde ikon şeridini sıkıştır — menüye ~70px yer açar.
+   Admin ikonu ve dil kodu gizlenir; dil bayrağı kalır, admin panele
+   çekmeceden ve /admin adresinden erişilebilir. */
+@media (min-width: 1200px) and (max-width: 1365px) {
+    .frues-icons .frues-icon-admin,
+    .frues-icons .frues-icon-puan { display: none; }
+    .frues-lang-switch .frues-lang-code { display: none; }
+}
 .frues-hamburger { display: none; background: none; border: none; cursor: pointer; padding: 6px; color: var(--text-primary); }
 .frues-mobile-bottombar { display: none; }
 .frues-mobile-drawer { display: none; }
 
-@media (max-width: 991px) {
+/* Hamburger eşiği 991 değil 1199: ölçümle 8 öğelik menü 1200px'in altında
+   logo (141px) + ikonlar (~320px) ile birlikte sığmıyor. Mobil çekmece tüm menü
+   öğelerini ve alt menülerini zaten basıyor, bu bantta hiçbir bağlantı kaybolmaz. */
+@media (max-width: 1199px) {
     .frues-header { display: block !important; position: sticky !important; top: 0; background: var(--header-bg); z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .frues-header-row { display: flex !important; grid-template-columns: unset !important; align-items: center; justify-content: space-between; height: 64px !important; padding: 0 16px; gap: 12px; }
     .frues-hamburger { display: inline-flex !important; align-items: center; justify-content: center; order: 1; }

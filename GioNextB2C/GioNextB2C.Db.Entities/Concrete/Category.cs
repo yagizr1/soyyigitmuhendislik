@@ -7,7 +7,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace GioNextB2C.Db.Entities.Concrete
 {
-    public class Category : IEntity
+    public class Category : IEntity, GioAnaWeb.Core.Catalog.IChannelVisible
     {
         public int ID { get; set; }
         public string Pr_name { get; set; }

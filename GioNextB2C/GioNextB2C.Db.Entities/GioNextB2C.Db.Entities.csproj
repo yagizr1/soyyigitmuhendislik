@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GioNextB2C.Core\GioNextB2C.Core.csproj" />
+    <ProjectReference Include="..\..\GioAnaWeb.Core\GioAnaWeb.Core.csproj" />
   </ItemGroup>
 
 </Project>

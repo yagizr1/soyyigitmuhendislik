@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace GioWeb.Models;
 
 [Table("products")]
-public class Product
+public class Product : GioAnaWeb.Core.Catalog.IChannelVisible
 {
     [Key]
     public int Id { get; set; }

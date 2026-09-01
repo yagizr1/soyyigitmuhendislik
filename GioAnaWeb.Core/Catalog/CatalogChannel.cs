@@ -34,10 +34,33 @@ public static class CatalogChannel
 }
 
 /// <summary>
-/// Kanal bayrağı taşıyan varlıklar. İki uygulamanın entity'leri henüz ortak değil
-/// (B2C <c>Products</c>, GioWeb <c>Product</c>); bu arayüz ortak davranışı bugünden
-/// tek yerde tanımlar ve entity birleştirmesi yapıldığında sözleşme hazır olur.
+/// Kanal bayrağı taşıyan varlıklar. Dört entity uygular:
+/// B2C <c>Products</c> / <c>Category</c>, GioWeb <c>Product</c> / <c>Category</c>.
+/// Böylece dört sınıfın bayrak üzerinde anlaştığı derleme anında garanti edilir —
+/// biri kolonu yeniden adlandırırsa derleme kırılır, sessizce ayrışmaz.
 /// </summary>
+/// <remarks>
+/// <para><b>Neden entity'lerin tamamı birleştirilmedi:</b></para>
+/// <para>
+/// B2C <c>Products</c> (78 özellik) ile GioWeb <c>Product</c> (44 özellik) aynı
+/// fiziksel tabloya yazıyor ama <b>119 özellikten yalnızca 3'ünü paylaşıyorlar</b>:
+/// <c>Slug</c>, <c>IsFeatured</c>, <c>ShowOnWeb</c>. 75 özellik yalnızca B2C'de,
+/// 41 özellik yalnızca GioWeb'de.
+/// </para>
+/// <para>
+/// Yani bu ikisi aynı iş nesnesi değil: B2C'ninki NatraERP'den senkronlanan
+/// satılabilir stok (<c>stokKodu</c>, <c>StokBakiye</c>, <c>B2Ceklendi</c>),
+/// GioWeb'inki elle kürasyonlu vitrin içeriği (<c>NameTr</c>, <c>MetaTitle</c>,
+/// galeri, proje referansı). Aynı tabloyu paylaşmalarının sebebi tasarım değil,
+/// sunucudaki <c>lower_case_table_names=1</c> ayarı yüzünden oluşan isim çakışması.
+/// </para>
+/// <para>
+/// Tek sınıfta birleştirmek ~119 özellikli, her uygulamanın üçte ikisini yok saydığı
+/// bir sınıf üretirdi — bugünkü durumdan daha kötü. Bu yüzden paylaşılan yalnızca
+/// gerçekten ortak olan şey: kanal sözleşmesi. Tabloları ileride ayırmaya karar
+/// verilirse (GioWeb'inki <c>web_products</c> olur) bu arayüz yine geçerli kalır.
+/// </para>
+/// </remarks>
 public interface IChannelVisible
 {
     /// <summary>Kurumsal sitede görünür mü.</summary>
