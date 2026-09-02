@@ -639,7 +639,7 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-tricol-thumb img.bad { display: none; }
 .frues-tricol-body { flex: 1; min-width: 0; }
 .frues-tricol-name { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font); transition: color .2s ease; -webkit-font-smoothing: antialiased; }
-.frues-tricol-row:hover .frues-tricol-name { color: #7d9344; }
+.frues-tricol-row:hover .frues-tricol-name { color: var(--primary); }
 .frues-tricol-price-row { display: flex; gap: 8px; align-items: baseline; }
 .frues-tricol-price { font-size: 1.05rem; font-weight: 500; color: var(--text-primary); font-family: var(--font); }
 .frues-tricol-old-price { font-size: .76rem; font-weight: 400; color: #c0c0c0; text-decoration: line-through; font-family: var(--font); }
@@ -1046,10 +1046,14 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-product-card:hover .frues-card-discover-text::after { transform: scaleX(1); }
 
 .frues-card-info { padding: 16px 8px 8px; text-align: center; }
-.frues-card-name-link { display: -webkit-box; font-size: 0.8rem; font-weight: 500; color: var(--text-primary); text-decoration: none; line-height: 1.4; margin-bottom: 6px; min-height: 2.4em; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+/* Anasayfa/bileşen kartı. Listeleme sayfasıyla aynı ölçeği kullanır; iki yerde
+   aynı ürün iki farklı boyda görünmesin diye. Fiyat rengi sabit zeytin yeşili
+   (#7d9344) idi — temaya bağlı değildi ve koyu modda okunmuyordu. */
+.frues-card-name-link { display: -webkit-box; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); text-decoration: none; line-height: 1.45; margin-bottom: var(--sp-1); min-height: 2.6em; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; transition: color .15s ease; }
+.frues-card-name-link:hover { color: var(--primary); }
 .frues-card-price-row { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
-.frues-card-price { font-size: 0.78rem; font-weight: 500; color: #7d9344; font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
-.frues-card-old-price { font-size: 0.72rem; font-weight: 400; color: #c0c0c0; text-decoration: line-through; font-family: var(--font); -webkit-font-smoothing: antialiased; }
+.frues-card-price { font-size: 1rem; font-weight: 700; color: var(--price); font-family: var(--font); letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+.frues-card-old-price { font-size: var(--fs-meta); font-weight: 400; color: var(--text-muted); text-decoration: line-through; font-family: var(--font); -webkit-font-smoothing: antialiased; }
 
 @media (max-width: 991px) {
     .frues-products-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
@@ -1198,26 +1202,14 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 
 /* ===== Frues Category — toggle inline filter sidebar ===== */
 /* ── Ürün listeleme sayfası: tipografi ve boşluk ölçeği ───────────────────────
-   Ölçek bilerek YALNIZCA .frues-category altında tanımlı — anasayfa ve diğer
-   sayfalar bugünkü görünümünü koruyor, önce burada karşılaştırılabilsin.
+   Ölçeğin kendisi artık frues-tokens.css'te, :root üzerinde — anasayfa kartları da
+   aynı ölçeği kullanıyor. Buradaki kurallar yalnızca listeleme sayfasına özgü
+   yerleşimi tarif eder.
 
    Neden gerekiyordu: kart adı .8rem/500 ve fiyat .78rem/500 idi; ikisi de ekmek
    kırıntısından (.85rem) ve filtre listesinden (.88rem) küçüktü. Sayfanın asıl
    konusu olan ürün, tipografik olarak en sessiz öğeydi. Fiyat rengi de sabit bir
    zeytin yeşiliydi (#7d9344), temaya bağlı değildi ve koyu modda okunmuyordu. */
-.frues-category {
-    --fs-hero: clamp(1.9rem, 3.2vw, 2.4rem);
-    --fs-lead: .95rem;
-    --fs-body: .9rem;
-    --fs-meta: .8rem;
-    --fs-eyebrow: .74rem;
-
-    --sp-1: 6px;
-    --sp-2: 12px;
-    --sp-3: 20px;
-    --sp-4: 32px;
-    --sp-5: 48px;
-}
 
 .frues-category .frues-breadcrumb { font-size: var(--fs-meta); margin-bottom: var(--sp-3); }
 .frues-category .frues-category-title { font-size: var(--fs-hero); margin: var(--sp-3) 0 var(--sp-1); }
@@ -1241,7 +1233,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-category .frues-card-name a { color: var(--text-primary); text-decoration: none; transition: color .15s ease; }
 .frues-category .frues-card-name a:hover { color: var(--primary); }
 
-.frues-category .frues-card-price { font-size: 1rem; font-weight: 700; color: var(--primary); }
+.frues-category .frues-card-price { font-size: 1rem; font-weight: 700; color: var(--price); }
 .frues-category .frues-card-old-price { font-size: var(--fs-meta); color: var(--text-muted); }
 
 .frues-category .frues-pgrid { gap: var(--sp-3) var(--sp-3); row-gap: var(--sp-4); }

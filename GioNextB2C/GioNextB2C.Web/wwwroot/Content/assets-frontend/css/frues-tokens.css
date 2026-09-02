@@ -16,6 +16,27 @@
    ========================================================================== */
 
 :root {
+    /* Fiyat rengi. Düz var(--primary) beyaz zeminde 4.10 kontrast veriyordu —
+       WCAG AA'nın 4.5 eşiğinin altı. %88 karışım 5.11'e çıkarır, rengin kimliği
+       değişmez. Koyu zeminde düz primary 4.00 veriyor; orada tersine açılıyor (5.46). */
+    --price: color-mix(in srgb, var(--primary) 88%, #000);
+
+    /* ── Tipografi ve boşluk ölçeği ───────────────────────────────────────
+       Önce yalnız ürün listeleme sayfasında denenip onaylandı, şimdi vitrinin
+       tamamına açıldı. Ürün adı ve fiyatı, çevresindeki ikincil metinlerden
+       (ekmek kırıntısı, filtre listesi) daha küçük kalmasın diye. */
+    --fs-hero: clamp(1.9rem, 3.2vw, 2.4rem);
+    --fs-lead: .95rem;
+    --fs-body: .9rem;
+    --fs-meta: .8rem;
+    --fs-eyebrow: .74rem;
+
+    --sp-1: 6px;
+    --sp-2: 12px;
+    --sp-3: 20px;
+    --sp-4: 32px;
+    --sp-5: 48px;
+
     color-scheme: light;
 
     /* ---- ham palet (sunucu ThemeProfile'dan ezer) ---- */
@@ -91,6 +112,8 @@
    Nötr gri değil, markadan tonlanmış koyu: her tema kendi koyusunu alır.
    ========================================================================== */
 :root[data-color-scheme="dark"] {
+    --price: color-mix(in srgb, var(--primary) 80%, #fff);
+
     color-scheme: dark;
 
     --body-bg: color-mix(in srgb, var(--brand-primary) 6%, #0e1013);
@@ -136,6 +159,8 @@
    bu blok devreye girmez; yalnızca script çalışmadığında geçerli olur. */
 @media (prefers-color-scheme: dark) {
     :root:not([data-color-scheme]) {
+        --price: color-mix(in srgb, var(--primary) 80%, #fff);
+
         color-scheme: dark;
 
         --body-bg: color-mix(in srgb, var(--brand-primary) 6%, #0e1013);
