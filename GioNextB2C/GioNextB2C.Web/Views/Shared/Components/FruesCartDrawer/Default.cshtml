@@ -30,20 +30,25 @@
         @* FREE shipping progress — her iki state'te (boş + dolu) görünür *@
         @if (Model.FreeShippingThreshold > 0)
         {
-            <div class="frues-cart-shipping-bar">
+            var shipReached = Model.Remaining <= 0;
+            <div class="frues-cart-shipping-bar @(shipReached ? "is-reached" : "")">
                 <div class="frues-cart-shipping-msg">
-                    <i class="fa-solid fa-star frues-cart-shipping-star"></i>
-                    @if (Model.Remaining > 0)
+                    @if (shipReached)
                     {
-                        <span>Ücretsiz kargo için <strong>@Model.Remaining.ToString("C")</strong> daha alışveriş yapın</span>
+                        <i class="fa-solid fa-truck-fast frues-cart-shipping-icon"></i>
+                        <span>@L["FreeShipReached"]</span>
                     }
                     else
                     {
-                        <span>🎉 Tebrikler! Kargonuz ücretsiz</span>
+                        <i class="fa-solid fa-truck frues-cart-shipping-icon"></i>
+                        <span>@Html.Raw(string.Format(L["FreeShipRemaining"],
+                            $"<strong>{GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.Remaining)}</strong>"))</span>
                     }
                 </div>
-                <div class="frues-cart-progress">
-                    <div class="frues-cart-progress-bar" style="width:@(Model.ProgressPct)%;"></div>
+                @* Yıldız çubuğun dolum ucunda ilerliyor; bu yüzden ray overflow:hidden değil. *@
+                <div class="frues-cart-progress" role="progressbar" aria-valuenow="@Model.ProgressPct" aria-valuemin="0" aria-valuemax="100">
+                    <div class="frues-cart-progress-fill" style="width:@(Model.ProgressPct)%;"></div>
+                    <i class="fa-solid fa-star frues-cart-progress-star" style="left:@(Model.ProgressPct)%;"></i>
                 </div>
             </div>
         }
@@ -181,7 +186,7 @@
             <div class="frues-cart-tool-panel" data-tool-panel="shipping">
                 @if (Model.FreeShippingThreshold > 0)
                 {
-                    <p class="frues-cart-tool-hint"><i class="fa-solid fa-truck"></i> <strong>@Model.FreeShippingThreshold.ToString("C")</strong> üzeri alışverişlerde kargo <strong>ücretsiz</strong>.</p>
+                    <p class="frues-cart-tool-hint"><i class="fa-solid fa-truck"></i> @Html.Raw(string.Format(L["FreeShipHint"], $"<strong>{GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.FreeShippingThreshold)}</strong>"))</p>
                 }
                 else
                 {

@@ -46,12 +46,10 @@ namespace GioNextB2C.Web.ViewComponents
                     if (pi.Any()) line.ProductsBasket.ProductImages = pi;
                 }
             }
-            decimal threshold = settings?.UcretsizKargo ?? 0m;
             decimal total = basket?.Total ?? 0m;
-            decimal remaining = threshold > 0 ? System.Math.Max(0, threshold - total) : 0m;
-            int progressPct = (threshold > 0)
-                ? System.Math.Min(100, System.Math.Max(0, (int)System.Math.Round(total / threshold * 100m)))
-                : 0;
+            // Hesap sepet sayfasıyla ortak: iki yerde farklı yuvarlama olmasın.
+            var shipping = GioNextB2C.Web.Helpers.ShippingProgress.From(
+                settings?.UcretsizKargo ?? 0m, total);
             // Uygulanan kupon (varsa) Session'dan oku + indirimi hesapla
             string couponCode = null;
             decimal couponDiscount = 0m;
@@ -95,9 +93,9 @@ namespace GioNextB2C.Web.ViewComponents
             {
                 Basket = basket,
                 CrossSell = crossSell,
-                FreeShippingThreshold = threshold,
-                Remaining = remaining,
-                ProgressPct = progressPct,
+                FreeShippingThreshold = shipping.Threshold,
+                Remaining = shipping.Remaining,
+                ProgressPct = shipping.Percent,
                 AppliedCouponCode = couponCode,
                 CouponDiscount = couponDiscount,
                 FinalTotal = finalTotal

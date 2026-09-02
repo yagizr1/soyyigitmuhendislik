@@ -160,12 +160,42 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-cart-empty-cta:hover { background: var(--primary); transform: translateY(-1px); }
 
 /* FREE shipping progress bar */
-.frues-cart-shipping-bar { padding: 14px 24px 12px; border-bottom: 1px solid var(--border-color); }
+.frues-cart-shipping-bar { padding: 14px 24px 16px; border-bottom: 1px solid var(--border-color); }
 .frues-cart-shipping-msg { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 8px; }
 .frues-cart-shipping-msg strong { color: var(--primary); font-weight: 800; }
-.frues-cart-shipping-star { color: var(--primary); font-size: 0.95rem; flex-shrink: 0; }
-.frues-cart-progress { height: 4px; background: rgba(0,0,0,0.07); border-radius: 4px; overflow: hidden; }
-.frues-cart-progress-bar { height: 100%; background: var(--primary); transition: width 0.4s ease; border-radius: 4px; }
+.frues-cart-shipping-icon { color: var(--primary); font-size: 0.9rem; flex-shrink: 0; transition: color .3s ease; }
+/* Ray: overflow:hidden YOK — yıldız dolum ucunda çubuğun dışına taşıyor. */
+.frues-cart-progress { position: relative; height: 6px; background: color-mix(in srgb, var(--text-primary) 8%, transparent); border-radius: 99px; }
+.frues-cart-progress-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 65%, #fff), var(--primary));
+    transition: width .45s cubic-bezier(.4, 0, .2, 1), background .3s ease;
+}
+.frues-cart-progress-star {
+    position: absolute; top: 50%;
+    width: 20px; height: 20px; margin-left: -10px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--primary);
+    font-size: .62rem;
+    box-shadow: 0 1px 5px rgba(0,0,0,.16);
+    transform: translateY(-50%);
+    transition: left .45s cubic-bezier(.4, 0, .2, 1), color .3s ease;
+}
+/* Eşik aşıldığında çubuk ve yıldız başarı rengine döner, yıldız bir kez zıplar. */
+.frues-cart-shipping-bar.is-reached .frues-cart-progress-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--success) 62%, #fff), var(--success)); }
+.frues-cart-shipping-bar.is-reached .frues-cart-progress-star { color: var(--success); animation: fruesShipPop .5s cubic-bezier(.34, 1.56, .64, 1); }
+.frues-cart-shipping-bar.is-reached .frues-cart-shipping-icon { color: var(--success); }
+@keyframes fruesShipPop {
+    0% { transform: translateY(-50%) scale(1); }
+    45% { transform: translateY(-50%) scale(1.45); }
+    100% { transform: translateY(-50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .frues-cart-progress-fill, .frues-cart-progress-star { transition: none; }
+    .frues-cart-shipping-bar.is-reached .frues-cart-progress-star { animation: none; }
+}
 
 /* Tools — Order Note / Coupon / Shipping accordion */
 .frues-cart-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 24px 0; }
@@ -820,8 +850,26 @@ body.frues-cart-drawer-open { overflow: hidden; }
 
 /* Sale ribbon — sol üst kırmızı kurdele (Shopify Frues stil) */
 /* Demo birebir: kırmızı eğik banner-strip sağ-üst köşede, parent .frues-card-img-frame overflow:hidden ile kırpılır */
-.frues-card-sale-ribbon { position: absolute; top: 16px; right: -34px; width: 120px; height: 22px; background: linear-gradient(180deg, #c0392b 0%, #a93226 100%); color: #fff; transform: rotate(45deg); display: flex; align-items: center; justify-content: center; z-index: 5; pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
-.frues-card-sale-ribbon span { font-size: 0.62rem; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #fff; }
+.frues-card-sale-ribbon {
+    position: absolute; top: 16px; right: -34px;
+    width: 120px; height: 22px;
+    /* Tek kırmızı ailesi, token'dan türetiliyor: koyu modda ve 35 marka varyantında tutarlı. */
+    background: linear-gradient(180deg, var(--danger) 0%, color-mix(in srgb, var(--danger) 78%, #000) 100%);
+    color: #fff;
+    transform: rotate(45deg);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 5; pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,.18);
+}
+/* Kumaş hissi veren ince üst ışık — şerit düz bir dikdörtgen gibi durmasın. */
+.frues-card-sale-ribbon::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,.22), transparent 55%);
+    pointer-events: none;
+}
+/* Şerit 120px sabit ve kırpılıyor; "СКИДКА"/"ANGEBOT" gibi uzun karşılıklar taşmasın diye
+   punto ve harf aralığı kelime uzunluğuna göre esniyor. */
+.frues-card-sale-ribbon span { font-size: clamp(0.5rem, 0.58rem, 0.62rem); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; white-space: nowrap; max-width: 108px; overflow: hidden; text-overflow: clip; }
 
 .frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 0; background: var(--surface); }
 .frues-card-img-link { display: block; width: 100%; height: 100%; }
@@ -982,7 +1030,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-quickview-price-row { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border-color); }
 .frues-quickview-price { font-size: 1.6rem; font-weight: 900; color: var(--primary); }
 .frues-quickview-old-price { font-size: 1.1rem; color: var(--text-secondary); text-decoration: line-through; }
-.frues-quickview-save-badge { background: linear-gradient(135deg, #e74c3c, #c0392b); color: #fff; font-size: 0.74rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px; }
+.frues-quickview-save-badge { background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 88%, #fff), var(--danger)); color: #fff; font-size: 0.74rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px; }
 .frues-quickview-desc { font-size: 0.95rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 24px; max-height: 8em; overflow: hidden; }
 .frues-quickview-qty-row { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
 .frues-quickview-qty { display: inline-flex; align-items: center; border: 1.5px solid var(--border-color); border-radius: 999px; padding: 2px 6px; }
@@ -1114,9 +1162,35 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-toggle i { font-size: 0.92rem; }
 .frues-filter-badge { background: var(--primary); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; min-width: 22px; text-align: center; }
 .frues-category-toolbar-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.frues-sort-dropdown { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--surface); }
-.frues-sort-dropdown i { color: var(--text-secondary); font-size: 0.85rem; }
-.frues-sort-dropdown select { border: none; outline: none; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); background: transparent; cursor: pointer; padding-right: 4px; font-family: inherit; }
+/* Sıralama — yerli <select> yerine özel liste (referans temadaki gibi kenarlıksız panel). */
+.frues-sort { position: relative; }
+.frues-sort-btn { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--surface); color: var(--text-primary); font-family: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: border-color .15s ease; }
+.frues-sort-btn:hover, .frues-sort.open .frues-sort-btn { border-color: var(--border-strong); }
+.frues-sort-btn i { color: var(--text-secondary); font-size: 0.85rem; }
+.frues-sort-caret { transition: transform .18s ease; }
+.frues-sort.open .frues-sort-caret { transform: rotate(180deg); }
+
+.frues-sort-menu {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 1200;
+    min-width: 240px; padding: 10px 0;
+    background: var(--surface-raised, var(--surface));
+    border-radius: 12px;
+    box-shadow: var(--shadow-2);
+    opacity: 0; visibility: hidden; transform: translateY(-6px);
+    transition: opacity .16s ease, transform .16s ease, visibility .16s;
+}
+.frues-sort.open .frues-sort-menu { opacity: 1; visibility: visible; transform: translateY(0); }
+.frues-sort-opt {
+    display: block; width: 100%;
+    padding: 9px 22px;
+    border: none; background: transparent;
+    font-family: inherit; font-size: 0.92rem; font-weight: 500;
+    color: var(--text-muted);
+    text-align: left; white-space: nowrap; cursor: pointer;
+    transition: color .12s ease;
+}
+.frues-sort-opt:hover { color: var(--text-primary); }
+.frues-sort-opt.on { color: var(--text-primary); font-weight: 700; }
 
 /* Kenar çubuğu masaüstünde sabit bir sütun; referans tasarımda da hep açık.
    ≤991px'te aşağıdaki media query çekmeceye çeviriyor. */
@@ -1141,9 +1215,22 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 
 .frues-filter-cats { list-style: none; padding: 0; margin: 0; }
 .frues-filter-cat-item { margin-bottom: 2px; }
-.frues-filter-cat-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; color: var(--text-secondary); transition: background 0.12s, color 0.12s; }
-.frues-filter-cat-row:hover { background: var(--surface-2); color: var(--text-primary); }
-.frues-filter-cat-row.active { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 700; }
+/* Referans temada hover dolgusuz: solda küçük bir ok açılıyor, yazı koyulaşıyor.
+   Dolgulu blok yerine bu daha sakin duruyor ve seçili satır onay işaretiyle ayrışıyor. */
+.frues-filter-cat-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 2px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; color: var(--text-secondary); transition: color .15s ease, padding-left .18s ease; }
+.frues-filter-cat-row::before {
+    content: '\203A';                 /* › */
+    flex-shrink: 0;
+    width: 0; overflow: hidden;
+    opacity: 0;
+    color: var(--primary);
+    font-size: 1rem; line-height: 1;
+    transition: width .18s ease, opacity .18s ease;
+}
+.frues-filter-cat-row:hover { color: var(--text-primary); }
+.frues-filter-cat-row:hover::before,
+.frues-filter-cat-row.active::before { width: 12px; opacity: 1; }
+.frues-filter-cat-row.active { color: var(--primary); font-weight: 700; }
 .frues-filter-cat-name { flex: 1; min-width: 0; }
 /* Radyo düğmesi görünmüyor ama DOM'da duruyor: klavye ve ekran okuyucu için gerekli,
    seçim görsel olarak onay işaretiyle anlatılıyor. */
@@ -1201,6 +1288,9 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-cols-picker:hover .frues-cols-options,
 .frues-cols-picker:focus-within .frues-cols-options,
 .frues-cols-picker.open .frues-cols-options { opacity: 1; visibility: visible; }
+/* Görünmez köprü: ikondan sayılara imleçle kesintisiz geçilebilsin diye aradaki
+   boşluğu dolduruyor. Olmadan panel yolda kapanıyordu. */
+.frues-cols-options::after { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 12px; }
 .frues-cols-opt { width: 34px; height: 34px; border: none; border-radius: 50%; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: .85rem; cursor: pointer; transition: background .12s, color .12s; }
 .frues-cols-opt:hover { background: var(--surface-2); color: var(--text-primary); }
 .frues-cols-opt.on { background: var(--text-primary); color: var(--surface); }

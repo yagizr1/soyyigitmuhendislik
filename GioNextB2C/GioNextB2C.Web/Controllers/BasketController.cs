@@ -620,9 +620,11 @@ namespace GioNextB2C.Web.Controllers
                     ViewBag.KargoFiyat = Convert.ToDecimal(kargo.KargoFiyat);
                 }
 
-                int ucretsizkargo = Convert.ToInt32(ViewBag.UcretsizKargo);
+                // Eşik decimal; Convert.ToInt32 kuruşu kırpıyordu ve sepet sayfasının vaadiyle
+                // ödeme adımının hesabı ondalıklı eşiklerde çelişebiliyordu.
+                decimal ucretsizkargo = Convert.ToDecimal(ViewBag.UcretsizKargo);
                 double kargogoster = 0.00;
-                if (Convert.ToDecimal(ucretsizkargo) <= cartSummary.Basket.Total)
+                if (ucretsizkargo <= cartSummary.Basket.Total)
                 {
                     kargogoster = 0.00;
                 }

@@ -28,10 +28,10 @@
     string filterMode = (string)ViewBag.FilterMode ?? "Toggle";
     var sortOpts = ((string)ViewBag.FilterSortOptions ?? "featured,price_asc,price_desc,newest").Split(',').Select(s => s.Trim()).ToList();
     var sortLabels = new Dictionary<string, string> {
-        { "featured", "Öne Çıkanlar" },
-        { "price_asc", "Fiyat: Düşük → Yüksek" },
-        { "price_desc", "Fiyat: Yüksek → Düşük" },
-        { "newest", "En Yeni" }
+        { "featured", L["SortFeatured"] },
+        { "price_asc", L["SortPriceAsc"] },
+        { "price_desc", L["SortPriceDesc"] },
+        { "newest", L["SortNewest"] }
     };
     var trCulture = new System.Globalization.CultureInfo("tr-TR");
     string FormatTL(decimal v) => v.ToString("C0", trCulture);
@@ -78,25 +78,29 @@
                                 <button type="button" class="frues-cols-opt" data-cols="@c" aria-label="@c ürün">@c</button>
                             }
                         </div>
-                        <button type="button" class="frues-cols-btn" aria-label="Sıra başına ürün sayısı" title="Sıra başına ürün sayısı">
+                        <button type="button" class="frues-cols-btn" aria-label="Sıra başına ürün sayısı">
                             <i class="fa-solid fa-table-cells-large"></i>
                         </button>
                     </div>
-                    <div class="frues-sort-dropdown">
-                        <i class="fa-solid fa-bars-staggered"></i>
-                        <select name="sort" onchange="this.form.submit()">
+                    @* Yerli <select> işletim sisteminin görünümünü aldığı için özel liste.
+                       Seçim gizli alana yazılıp form gönderiliyor — sunucu tarafı sıralama ve
+                       diğer filtre parametreleri (subcat, aranan, fiyat) aynen korunuyor. *@
+                    <div class="frues-sort" id="fruesSortPicker">
+                        <input type="hidden" name="sort" id="fruesSortValue" value="@currentSort" />
+                        <button type="button" class="frues-sort-btn" id="fruesSortBtn"
+                                aria-haspopup="listbox" aria-expanded="false">
+                            <i class="fa-solid fa-bars-staggered"></i>
+                            <span>@(sortLabels.ContainsKey(currentSort) ? sortLabels[currentSort] : L["SortLabel"])</span>
+                            <i class="fa-solid fa-chevron-down frues-sort-caret"></i>
+                        </button>
+                        <div class="frues-sort-menu" role="listbox" aria-label="@L["SortLabel"]">
                             @foreach (var key in sortOpts.Where(k => sortLabels.ContainsKey(k)))
                             {
-                                if (key == currentSort)
-                                {
-                                    <option value="@key" selected>@sortLabels[key]</option>
-                                }
-                                else
-                                {
-                                    <option value="@key">@sortLabels[key]</option>
-                                }
+                                <button type="button" class="frues-sort-opt @(key == currentSort ? "on" : "")"
+                                        role="option" aria-selected="@(key == currentSort ? "true" : "false")"
+                                        data-sort="@key">@sortLabels[key]</button>
                             }
-                        </select>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -286,7 +290,9 @@
                                         <a href="@pUrl" class="frues-card-img-link">
                                             @if (hasDiscount)
                                             {
-                                                <span class="frues-card-sale-ribbon">%@discPct İndirim</span>
+                                                @* İç span şart: CSS tipografisi (.frues-card-sale-ribbon span)
+                                                   ona bağlı, yoksa yazı gövde fontuyla çizilip şeride sığmıyordu. *@
+                                                <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
                                             }
                                             @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
                                             <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
@@ -382,6 +388,33 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && wrap && wrap.classList.contains('filter-open')) closeFilter();
         });
+
+        // ── Sıralama listesi ───────────────────────────────────────────────
+        (function () {
+            var picker = document.getElementById('fruesSortPicker');
+            if (!picker) return;
+            var btn = document.getElementById('fruesSortBtn');
+            var hidden = document.getElementById('fruesSortValue');
+
+            function kapat() { picker.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var acik = picker.classList.toggle('open');
+                btn.setAttribute('aria-expanded', acik ? 'true' : 'false');
+            });
+
+            picker.querySelectorAll('.frues-sort-opt').forEach(function (o) {
+                o.addEventListener('click', function () {
+                    hidden.value = o.dataset.sort;
+                    kapat();
+                    o.closest('form').submit();
+                });
+            });
+
+            document.addEventListener('click', function (e) { if (!picker.contains(e.target)) kapat(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') kapat(); });
+        })();
 
         // ── Sıra başına ürün sayısı ────────────────────────────────────────
         // Seçim sayfa yenilenince kaybolmasın diye tarayıcıda saklanıyor; sunucuya

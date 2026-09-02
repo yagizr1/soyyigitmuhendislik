@@ -577,3 +577,6 @@
     .frues-quote-thumb { width: 100%; height: 150px; }
 }
 
+/* Ücretsiz kargo ilerlemesi — eşik aşılınca çubuk da başarı rengine döner. */
+.fx-ship-progress .fx-progress { margin-top: 10px; }
+.fx-ship-progress.is-reached .fx-progress__bar { background: var(--success); }

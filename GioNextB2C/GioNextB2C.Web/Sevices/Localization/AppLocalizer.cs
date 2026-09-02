@@ -117,6 +117,25 @@ namespace GioNextB2C.Web.Sevices.Localization
             // Frues hero mosaic
             ["DiscoverNow"]   = D("ŞİMDİ KEŞFET", "DISCOVER NOW", "اكتشف الآن", "JETZT ENTDECKEN", "DÉCOUVRIR", "ОТКРЫТЬ", "DESCUBRIR", "SCOPRI"),
 
+            // Frues ürün kartı — indirim şeridi ve rozetler
+            // Not: şerit 120px sabit genişlikte ve overflow:hidden bir çerçeve kırpıyor;
+            // karşılıklar kısa tutuldu, uzun olanlar için CSS'te font-size clamp'lendi.
+            ["CardSaleRibbon"] = D("İNDİRİM", "SALE", "تخفيض", "ANGEBOT", "SOLDES", "СКИДКА", "OFERTA", "SALDI"),
+            // Yüzde işaretinin yeri dile göre değişiyor; bu yüzden şablon.
+            ["SaveBadgeTpl"]   = D("%{0} İNDİRİM", "{0}% OFF", "خصم {0}%", "{0}% RABATT", "-{0}%", "СКИДКА {0}%", "{0}% DTO.", "-{0}%"),
+
+            // Frues sepet — ücretsiz kargo ilerlemesi
+            ["FreeShipRemaining"] = D("Ücretsiz kargo için {0} daha alışveriş yapın", "Buy {0} more to enjoy FREE shipping", "تسوق بقيمة {0} إضافية للشحن المجاني", "Noch {0} bis zum Gratisversand", "Encore {0} pour la livraison gratuite", "Ещё {0} до бесплатной доставки", "Compra {0} más para envío gratis", "Ancora {0} per la spedizione gratuita"),
+            ["FreeShipReached"]   = D("Tebrikler! Kargonuz ücretsiz", "Congratulations! You get FREE shipping", "تهانينا! الشحن مجاني", "Glückwunsch! Versand gratis", "Félicitations ! Livraison offerte", "Поздравляем! Доставка бесплатна", "¡Enhorabuena! Envío gratis", "Complimenti! Spedizione gratuita"),
+            ["FreeShipHint"]      = D("{0} üzeri alışverişlerde kargo ücretsiz.", "Free shipping on orders over {0}.", "شحن مجاني للطلبات فوق {0}.", "Gratisversand ab {0}.", "Livraison gratuite dès {0}.", "Бесплатная доставка от {0}.", "Envío gratis en pedidos superiores a {0}.", "Spedizione gratuita sopra {0}."),
+
+            // Frues sıralama
+            ["SortLabel"]      = D("Sırala", "Sort", "ترتيب", "Sortieren", "Trier", "Сортировка", "Ordenar", "Ordina"),
+            ["SortFeatured"]   = D("Öne Çıkanlar", "Featured", "المميزة", "Empfohlen", "En vedette", "Рекомендуемые", "Destacados", "In evidenza"),
+            ["SortPriceAsc"]   = D("Fiyat: Düşük → Yüksek", "Price: Low to High", "السعر: من الأقل للأعلى", "Preis: aufsteigend", "Prix : croissant", "Цена: по возрастанию", "Precio: de menor a mayor", "Prezzo: crescente"),
+            ["SortPriceDesc"]  = D("Fiyat: Yüksek → Düşük", "Price: High to Low", "السعر: من الأعلى للأقل", "Preis: absteigend", "Prix : décroissant", "Цена: по убыванию", "Precio: de mayor a menor", "Prezzo: decrescente"),
+            ["SortNewest"]     = D("En Yeni", "Newest", "الأحدث", "Neueste", "Plus récent", "Новинки", "Más nuevo", "Più recenti"),
+
             // Frues features
             ["FeatFreeShip"]      = D("Ücretsiz Kargo", "Free Shipping", "شحن مجاني", "Kostenloser Versand", "Livraison gratuite", "Бесплатная доставка", "Envío gratis", "Spedizione gratuita"),
             ["FeatFreeShipDesc"]  = D("Belirli tutarın üzeri", "Over a certain amount", "للطلبات الكبيرة", "Ab bestimmtem Betrag", "Au-delà d'un certain montant", "Свыше определённой суммы", "Sobre cierto monto", "Sopra un certo importo"),

@@ -75,7 +75,7 @@
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901b">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902i">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902m">
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902a">
     @if (_hasThemeCss)
     {
@@ -298,7 +298,8 @@
                 <div class="frues-quickview-price-row">
                     <span class="frues-quickview-price" id="fruesQvPrice"></span>
                     <span class="frues-quickview-old-price" id="fruesQvOldPrice" style="display:none;"></span>
-                    <span class="frues-quickview-save-badge" id="fruesQvSaveBadge" style="display:none;"></span>
+                            @* Metin JS'te üretiliyor; şablonu sunucudan geçiriyoruz ki dile göre değişsin. *@
+                        <span class="frues-quickview-save-badge" id="fruesQvSaveBadge" style="display:none;" data-tpl="@L["SaveBadgeTpl"]"></span>
                 </div>
                 <p class="frues-quickview-desc" id="fruesQvDesc"></p>
                 <div class="frues-quickview-qty-row">
@@ -348,7 +349,8 @@
                 if (d.hasDiscount) {
                     oldEl.textContent = (d.oldPrice || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
                     oldEl.style.display = '';
-                    saveEl.textContent = '%' + d.discountPct + ' İNDİRİM';
+                    var tpl = saveEl.getAttribute('data-tpl') || '%{0} İNDİRİM';
+                    saveEl.textContent = tpl.replace('{0}', d.discountPct);
                     saveEl.style.display = '';
                 } else { oldEl.style.display = 'none'; saveEl.style.display = 'none'; }
                 var desc = (d.description || '').replace(/<[^>]+>/g, '');

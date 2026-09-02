@@ -1,7 +1,16 @@
 @model GioNextB2C.Db.Entities.Concrete.Banner
 @{
     var title = Model?.BannerTitle ?? "20% İNDİRİM TÜM ÜRÜNLERDE";
-    var sub = Model?.ButtonText ?? "₺125 üzeri tüm siparişlerde ücretsiz kargo";
+    // Alt metin yazılmamışsa ücretsiz kargo vaadi ayarlardan üretilir; eşik tanımlı değilse
+    // (0) hiç vaat verilmez — daha önce koda gömülü "₺125" yazıyordu ve ayarlarla çelişiyordu.
+    var _pbThreshold = GioNextB2C.Web.Helpers.ThemeHelper.GetSettings()?.UcretsizKargo ?? 0m;
+    var sub = Model?.ButtonText;
+    if (string.IsNullOrWhiteSpace(sub))
+    {
+        sub = _pbThreshold > 0
+            ? string.Format(L["FreeShipHint"], GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(_pbThreshold))
+            : null;
+    }
     var url = string.IsNullOrEmpty(Model?.BannerUrl) ? "/kategoriler" : "/" + Model.BannerUrl;
     var imgRaw = Model?.BannerPath;
     string img = null;

@@ -73,7 +73,7 @@
                 <div class="frues-pd-main-img">
                     @if (hasDiscount)
                     {
-                        <div class="frues-pd-sale-ribbon">Sale</div>
+                        <div class="frues-pd-sale-ribbon">@L["CardSaleRibbon"]</div>
                     }
                     <img id="fruesPdMainImg" src="@firstImg" alt="@name" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
                 </div>
@@ -123,7 +123,7 @@
                     @if (hasDiscount)
                     {
                         <span class="frues-pd-old-price">@FormatTL(oldPrice)</span>
-                        <span class="frues-pd-save-badge">%@discountPct İNDİRİM</span>
+                        <span class="frues-pd-save-badge">@string.Format(L["SaveBadgeTpl"], discountPct)</span>
                     }
                 </div>
                 @if (stock > 0)
@@ -524,7 +524,7 @@
     .frues-pd-gallery { position: sticky; top: 100px; }
     .frues-pd-main-img { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--secondary); display: flex; align-items: center; justify-content: center; }
     .frues-pd-main-img img { max-width: 90%; max-height: 90%; object-fit: contain; }
-    .frues-pd-sale-ribbon { position: absolute; top: 0; left: 0; background: linear-gradient(135deg, #e74c3c, #c0392b); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 8px 18px 8px 12px; z-index: 5; box-shadow: 0 4px 12px rgba(192,57,43,0.3); clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%); padding-right: 22px; }
+    .frues-pd-sale-ribbon { position: absolute; top: 0; left: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 88%, #fff), var(--danger)); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 8px 18px 8px 12px; z-index: 5; box-shadow: 0 4px 12px rgba(192,57,43,0.3); clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%); padding-right: 22px; }
     .frues-pd-thumbs { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
     .frues-pd-thumb { width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--border-color); background: var(--secondary); cursor: pointer; padding: 4px; transition: border-color 0.18s; }
     .frues-pd-thumb:hover { border-color: var(--primary); }
@@ -538,7 +538,7 @@
     .frues-pd-price-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
     .frues-pd-price { font-size: 1.5rem; font-weight: 900; color: var(--primary); }
     .frues-pd-old-price { font-size: 0.95rem; color: var(--text-secondary); text-decoration: line-through; }
-    .frues-pd-save-badge { background: linear-gradient(135deg, #e74c3c, #c0392b); color: #fff; font-size: 0.7rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.4px; }
+    .frues-pd-save-badge { background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 88%, #fff), var(--danger)); color: #fff; font-size: 0.7rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.4px; }
     .frues-pd-stock { font-size: 0.85rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 6px; }
     .frues-pd-stock.in { color: var(--success); }
     .frues-pd-stock.out { color: var(--danger); }

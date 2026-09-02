@@ -156,6 +156,33 @@
                     </div>
                 }
 
+                @* Ücretsiz kargo ilerlemesi — hesap sepet çekmecesiyle ortak yardımcıdan geliyor,
+                   böylece müşteri iki yerde iki farklı rakam görmüyor. Eşik 0 ise hiç çizilmez. *@
+                @{
+                    var kargoIlerleme = GioNextB2C.Web.Helpers.ShippingProgress.From(ucretsizKargo, Model.Basket.Total);
+                }
+                @if (kargoIlerleme.Enabled && !sepetBos)
+                {
+                    <div class="fx-alert @(kargoIlerleme.Reached ? "fx-alert--success" : "fx-alert--info") fx-ship-progress @(kargoIlerleme.Reached ? "is-reached" : "")"
+                         style="flex-direction:column;align-items:stretch;">
+                        <div>
+                            @if (kargoIlerleme.Reached)
+                            {
+                                <i class="fa fa-truck-fast"></i> <span>@L["FreeShipReached"]</span>
+                            }
+                            else
+                            {
+                                <i class="fa fa-truck"></i>
+                                <span>@Html.Raw(string.Format(L["FreeShipRemaining"],
+                                    $"<strong>{GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(kargoIlerleme.Remaining)}</strong>"))</span>
+                            }
+                        </div>
+                        <div class="fx-progress" role="progressbar" aria-valuenow="@kargoIlerleme.Percent" aria-valuemin="0" aria-valuemax="100">
+                            <div class="fx-progress__bar" style="width:@(kargoIlerleme.Percent)%"></div>
+                        </div>
+                    </div>
+                }
+
                 @if (puanAktif && puanBakiye > 0 && !sepetBos)
                 {
                     <div class="fx-card" style="margin-bottom:16px;">
