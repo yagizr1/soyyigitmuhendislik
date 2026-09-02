@@ -260,21 +260,31 @@
                 <div class="frues-category-grid">
                     @if (Model.ProductsList == null || Model.ProductsList.Count == 0)
                     {
+                        @* Filtre yokken de bir çıkış yolu sunuluyor; önceden yalnız "filtreleri
+                           temizle" vardı ve filtresiz boş listede kullanıcı çıkmazda kalıyordu. *@
                         <div class="frues-category-empty">
-                            <i class="fa-solid fa-box-open"></i>
-                            <h3>Ürün bulunamadı</h3>
-                            <p>Seçtiğin filtrelere uygun ürün yok. Filtreleri temizlemeyi dene.</p>
+                            <div class="frues-category-empty-icon" aria-hidden="true"><i class="fa-solid fa-box-open"></i></div>
+                            <h3>@L["EmptyProductsTitle"]</h3>
+                            <p>@(activeFilterCount > 0 ? L["EmptyProductsFiltered"] : L["EmptyProductsPlain"])</p>
                             @if (activeFilterCount > 0)
                             {
-                                <a href="@baseUrl" class="frues-filter-clearall-btn">Filtreleri Temizle</a>
+                                <a href="@baseUrl" class="frues-filter-clearall-btn">@L["ClearFilters"]</a>
+                            }
+                            else
+                            {
+                                <a href="/kategoriler" class="frues-filter-clearall-btn">@L["BrowseCategories"]</a>
                             }
                         </div>
                     }
                     else
                     {
                         <div class="frues-pgrid">
+                            @{ var _cardIndex = 0; }
                             @foreach (var p in Model.ProductsList)
                             {
+                                // Galeride ikinci bir görsel varsa kart üzerine gelince ona geçilir.
+                                var _gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
+                                var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
                                 // Görsel zinciri (galeri → resim → GioWeb'in ImageUrl'i → placeholder)
                                 // ProductMedia'da; eski placeholder yolu (.../img/no-image.png) diskte yoktu.
                                 var img = GioNextB2C.Web.Helpers.ProductMedia.ImageOf(p);
@@ -285,7 +295,8 @@
                                 var pUrl = "/urun/" + Slug(name ?? "") + "/" + p.ID;
                                 bool hasDiscount = p.HasDiscount();
                                 int discPct = p.DiscountPercent();
-                                <article class="frues-product-card">
+                                @* --i: kartların sırayla belirmesi için gecikme çarpanı. *@
+                                <article class="frues-product-card" style="--i:@(_cardIndex++)">
                                     <div class="frues-card-img-frame">
                                         <a href="@pUrl" class="frues-card-img-link">
                                             @if (hasDiscount)
@@ -296,6 +307,10 @@
                                             }
                                             @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
                                             <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
+                                            @if (_altImg != null)
+                                            {
+                                                <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
+                                            }
                                         </a>
                                         <div class="frues-card-hover-actions">
                                             <button type="button" class="frues-card-action frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;"><i class="fa-regular fa-heart"></i></button>

@@ -52,6 +52,9 @@
                     var _pcName = !string.IsNullOrEmpty(_pcDesc) ? _pcDesc : p.GetLocalizedName(_pcCulture);
                     var name = !string.IsNullOrEmpty(_pcName) ? _pcName : (p.stokAciklamasi ?? "");
                     var img = GioNextB2C.Web.Helpers.ProductMedia.Find(p);
+                    // Galeride ikinci görsel varsa kart üzerine gelince ona geçilir.
+                    var _gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
+                    var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
                     var href = "/urun/" + ReplaceName(p.stokAciklamasi ?? name) + "/" + p.ID;
                     var hasDiscount = GioNextB2C.Web.Helpers.PriceDisplay.HasDiscount(p);
                     <div class="frues-product-card">
@@ -64,6 +67,10 @@
                                 @if (!string.IsNullOrEmpty(img))
                                 {
                                     <img src="@img" alt="@name" />
+                                    @if (_altImg != null)
+                                    {
+                                        <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
+                                    }
                                 }
                                 else
                                 {

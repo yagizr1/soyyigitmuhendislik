@@ -871,10 +871,31 @@ body.frues-cart-drawer-open { overflow: hidden; }
    punto ve harf aralığı kelime uzunluğuna göre esniyor. */
 .frues-card-sale-ribbon span { font-size: clamp(0.5rem, 0.58rem, 0.62rem); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; white-space: nowrap; max-width: 108px; overflow: hidden; text-overflow: clip; }
 
+/* Kartlar sırayla, aşağıdan yukarı belirir — ızgara tek blok hâlinde "yapışmasın".
+   Gecikme --i ile sınırlı tutuluyor: geç sıradaki kartlar dakikalarca beklemesin. */
+@keyframes fruesCardIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: none; }
+}
+.frues-pgrid > .frues-product-card {
+    animation: fruesCardIn .5s cubic-bezier(.2,.6,.2,1) both;
+    animation-delay: calc(min(var(--i, 0), 11) * 45ms);
+}
+@media (prefers-reduced-motion: reduce) {
+    .frues-pgrid > .frues-product-card { animation: none; }
+    .frues-card-img-frame img, .frues-card-img-alt { transition: none; }
+}
+
 .frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 0; background: var(--surface); }
 .frues-card-img-link { display: block; width: 100%; height: 100%; }
-.frues-card-img-frame img { width: 100%; height: 100%; object-fit: contain; padding: 16px; transition: transform 0.45s ease; }
-.frues-product-card:hover .frues-card-img-frame img { transform: scale(1.08); }
+.frues-card-img-frame img { width: 100%; height: 100%; object-fit: contain; padding: 16px; transition: transform 0.55s cubic-bezier(.2,.6,.2,1), opacity .45s ease; }
+
+/* Galeride ikinci görsel varsa kart üzerine gelince yumuşakça ona geçilir.
+   Yoksa markup'a hiç basılmıyor, dolayısıyla ek istek de olmuyor. */
+.frues-card-img-alt { position: absolute; inset: 0; opacity: 0; }
+.frues-product-card:hover .frues-card-img-alt { opacity: 1; }
+.frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt) { opacity: 0; }
+.frues-product-card:hover .frues-card-img-frame img { transform: scale(1.06); }
 
 /* Hover actions overlay (siyah daire iconlar) — Discover bar üstünde dururlar */
 /* Sol-üst favori kalp — hover'da görünür, demo birebir */
@@ -1308,10 +1329,19 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 @media (max-width: 991px) { .frues-pgrid, .frues-category-wrap.filter-open .frues-pgrid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 480px) { .frues-pgrid, .frues-category-wrap.filter-open .frues-pgrid { grid-template-columns: 1fr; } }
 
+/* Boş durum: sepet çekmecesindeki daire ile aynı aile, sabit gri yerine token. */
 .frues-category-empty { text-align: center; padding: 70px 20px; color: var(--text-secondary); }
-.frues-category-empty i { font-size: 3rem; color: #c5c8cf; margin-bottom: 14px; display: block; }
-.frues-category-empty h3 { font-size: 1.2rem; color: var(--text-primary); margin: 0 0 8px; }
-.frues-category-empty p { margin: 0 0 16px; }
+.frues-category-empty-icon {
+    width: 96px; height: 96px; margin: 0 auto 22px;
+    border-radius: 50%;
+    background: var(--secondary);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted);
+    animation: fruesCardIn .5s cubic-bezier(.2,.6,.2,1) both;
+}
+.frues-category-empty-icon i { font-size: 2.2rem; }
+.frues-category-empty h3 { font-size: 1.25rem; font-weight: 800; color: var(--heading-color); margin: 0 0 8px; }
+.frues-category-empty p { margin: 0 auto 20px; max-width: 380px; line-height: 1.55; }
 .frues-filter-clearall-btn { display: inline-block; padding: 10px 22px; background: var(--text-primary); color: #fff; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 0.85rem; }
 .frues-filter-clearall-btn:hover { background: var(--primary); }
 
