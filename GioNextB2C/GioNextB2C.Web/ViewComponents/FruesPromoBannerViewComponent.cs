@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
 using GioNextB2C.Db.Entities.Concrete;
@@ -21,7 +22,13 @@ namespace GioNextB2C.Web.ViewComponents
                 // Projection — NULL int kolon crash önlemi
                 promo = db.Banner
                     .AsNoTracking()
-                    .Where(b => b.BannerType == 2)
+                    .Where(b => b.BannerType == 2
+                        // Yönetim ekranındaki Aktif/Pasif anahtarı ve tarih aralığı vitrinde
+                        // hiç dikkate alınmıyordu: pasife alınan banner sitede görünmeye devam
+                        // ediyor, süresi biten kampanya kendiliğinden kalkmıyordu.
+                        && b.IsActive
+                        && (b.StartDate == null || b.StartDate <= DateTime.Now)
+                        && (b.EndDate == null || b.EndDate >= DateTime.Now))
                     .OrderByDescending(b => b.BannerID)
                     .Select(b => new Banner
                     {

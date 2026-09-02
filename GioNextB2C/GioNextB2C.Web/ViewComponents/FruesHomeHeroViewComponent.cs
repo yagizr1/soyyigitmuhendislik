@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
@@ -18,7 +19,13 @@ namespace GioNextB2C.Web.ViewComponents
             List<Banner> sliders;
             try
             {
-                sliders = Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AsNoTracking(db.Banner).Where(b => b.BannerType == 1).OrderByDescending(b => b.BannerID).Take(5)
+                sliders = Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AsNoTracking(db.Banner).Where(b => b.BannerType == 1
+                        // Yönetim ekranındaki Aktif/Pasif anahtarı ve tarih aralığı vitrinde
+                        // hiç dikkate alınmıyordu: pasife alınan banner sitede görünmeye devam
+                        // ediyor, süresi biten kampanya kendiliğinden kalkmıyordu.
+                        && b.IsActive
+                        && (b.StartDate == null || b.StartDate <= DateTime.Now)
+                        && (b.EndDate == null || b.EndDate >= DateTime.Now)).OrderByDescending(b => b.BannerID).Take(5)
                     .Select(b => new Banner {
                         BannerID = b.BannerID, BannerTitle = b.BannerTitle, BannerUrl = b.BannerUrl, BannerType = b.BannerType,
                         BannerPath = b.BannerPath, MobileImagePath = b.MobileImagePath, ButtonText = b.ButtonText, IsActive = b.IsActive,
