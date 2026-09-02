@@ -27,8 +27,12 @@ namespace GioNextB2C.Web.Helpers
         {
             if (p == null) return null;
 
+            // SeqNumber'a göre sıralanmalı: panelden "kapak yap" denince sıra numarası
+            // değişiyor, EF'in döndürdüğü ham sıra değil. Sıralanmazsa kapak seçimi
+            // vitrinde rastgele bir görsele düşer.
             var gallery = p.ProductImages?
                 .Where(i => i != null)
+                .OrderBy(i => i.SeqNumber).ThenBy(i => i.Id)
                 .Select(i => i.ImageUrl)
                 .ToArray() ?? new string[0];
 
@@ -58,6 +62,7 @@ namespace GioNextB2C.Web.Helpers
 
             foreach (var candidate in (p.ProductImages ?? new List<ProductImages>())
                          .Where(i => i != null)
+                         .OrderBy(i => i.SeqNumber).ThenBy(i => i.Id)
                          .Select(i => i.ImageUrl))
             {
                 var normalized = MediaPath.Normalize(candidate);

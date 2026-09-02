@@ -4,26 +4,91 @@
 @inject DialogService DialogService
 @inject NotificationService NotificationService
 @inject IProductImagesService ProductImagesService
+@inject IWebHostEnvironment Env
+@inject IConfiguration Config
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.Extensions.Configuration
 
 <div class="product-edit-form" style="padding: 20px;">
     <RadzenTemplateForm TItem="Products" Data="@Product" Submit="@OnSubmit">
         <div class="row" style="margin-bottom: 16px;">
-            <div class="col-md-4 d-flex align-items-center justify-content-center">
-                <div class="product-image-box" style="width:100%; max-width:280px; min-height:240px; background:#f8f9fa; border:1px solid #e9ecef; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+            <div class="col-md-4">
+                <style>
+                    .pg-cover { width:100%; max-width:280px; height:210px; background:#f8f9fa; border:1px solid #e9ecef; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; position:relative; }
+                    .pg-cover img { width:100%; height:100%; object-fit:contain; }
+                    .pg-cover .rozet { position:absolute; top:8px; left:8px; background:#111; color:#fff; font-size:.62rem; letter-spacing:.05em; padding:3px 8px; border-radius:999px; }
+                    .pg-strip { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; max-width:280px; }
+                    .pg-thumb { width:60px; height:60px; border-radius:9px; border:2px solid #e9ecef; overflow:hidden; position:relative; background:#fff; flex:0 0 auto; }
+                    .pg-thumb.kapak { border-color:#c0392b; }
+                    .pg-thumb img { width:100%; height:100%; object-fit:contain; }
+                    .pg-acts { position:absolute; inset:auto 0 0 0; display:flex; justify-content:center; gap:2px; background:rgba(17,17,17,.72); opacity:0; transition:opacity .15s; }
+                    .pg-thumb:hover .pg-acts { opacity:1; }
+                    .pg-acts button { background:none; border:none; color:#fff; cursor:pointer; padding:2px; line-height:1; }
+                    .pg-acts .material-icons { font-size:13px; }
+                    .pg-add { width:60px; height:60px; border-radius:9px; border:2px dashed #ced4da; display:flex; align-items:center; justify-content:center; color:#868e96; cursor:pointer; position:relative; flex:0 0 auto; }
+                    .pg-add:hover { border-color:#c0392b; color:#c0392b; }
+                    .pg-add input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+                    .pg-msg { font-size:.74rem; margin-top:8px; max-width:280px; line-height:1.35; }
+                </style>
+
+                <div class="pg-cover">
                     @if (!string.IsNullOrEmpty(ImageUrl))
                     {
-                        <img src="@ImageUrl" alt="@Product.StokAciklamaB2C"
-                             style="width:100%; height:240px; object-fit:contain;" />
+                        <img src="@ImageUrl" alt="@Product.StokAciklamaB2C" />
+                        <span class="rozet">KAPAK</span>
                     }
                     else
                     {
                         <div style="padding:24px; text-align:center; color:#6c757d;">
                             <span style="font-size:2.5rem;">&#128247;</span>
                             <div style="margin-top:8px; font-size:0.9rem; font-weight:500;">Ürün Görseli</div>
-                            <div style="font-size:0.8rem; color:#adb5bd;">Hazırlanıyor</div>
+                            <div style="font-size:0.8rem; color:#adb5bd;">Henüz eklenmedi</div>
                         </div>
                     }
                 </div>
+
+                @if (string.IsNullOrWhiteSpace(Product?.stokKodu))
+                {
+                    <div class="pg-msg" style="color:#868e96;">Görsel eklemek için önce stok kodunu girip ürünü kaydedin.</div>
+                }
+                else
+                {
+                    <div class="pg-strip">
+                        @foreach (var g in galeri)
+                        {
+                            var gg = g;
+                            var kapakMi = galeri.IndexOf(g) == 0;
+                            <div class="pg-thumb @(kapakMi ? "kapak" : "")" title="@(kapakMi ? "Kapak görseli" : "Galeri görseli")">
+                                <img src="@gg.ImageUrl" alt="" />
+                                <div class="pg-acts">
+                                    @if (!kapakMi)
+                                    {
+                                        <button type="button" title="Kapak yap" @onclick="@(() => KapakYap(gg))"><span class="material-icons">star</span></button>
+                                        <button type="button" title="Sola al" @onclick="@(() => Tasi(gg, -1))"><span class="material-icons">chevron_left</span></button>
+                                    }
+                                    @if (galeri.IndexOf(gg) < galeri.Count - 1)
+                                    {
+                                        <button type="button" title="Sağa al" @onclick="@(() => Tasi(gg, 1))"><span class="material-icons">chevron_right</span></button>
+                                    }
+                                    <button type="button" title="Kaldır" @onclick="@(() => Kaldir(gg))"><span class="material-icons">delete</span></button>
+                                </div>
+                            </div>
+                        }
+                        <label class="pg-add" title="Görsel ekle">
+                            <span class="material-icons">add_photo_alternate</span>
+                            <InputFile OnChange="@GorselYukle" multiple accept="image/*" />
+                        </label>
+                    </div>
+
+                    <div class="pg-msg" style="color:@(galeriHataMi ? "#c0392b" : "#2b8a3e");">@galeriMesaj</div>
+                    @if (galeri.Count < 2)
+                    {
+                        <div class="pg-msg" style="color:#868e96;">
+                            İkinci bir görsel eklerseniz, ayarlarda "İkinci görsel" hover efekti seçiliyken müşteri kartın üzerine gelince bu fotoğrafı görür.
+                        </div>
+                    }
+                }
             </div>
             <div class="col-md-8">
                 <div class="row" style="margin-bottom: 16px;">
@@ -196,7 +261,7 @@
 
     protected override void OnParametersSet()
     {
-        ImageUrl = GetProductImageUrl(Product?.stokKodu);
+        GaleriyiYukle();
 
         // KategoriAdi öncelikli: grid'de doğru kategori adı varsa, ona göre KategoriID'yi ayarla (YAKIT her zaman gelme sorunu için)
         if (!string.IsNullOrWhiteSpace(Product?.KategoriAdi) && categoryOptions.Any())
@@ -220,22 +285,165 @@
         }
     }
 
-    string GetProductImageUrl(string stockCode)
+    // ---- Galeri yönetimi -------------------------------------------------
+    // ProductImages'a bugüne dek yalnızca ERP içe aktarımı yazıyordu; panelden ikinci
+    // bir fotoğraf eklemenin yolu yoktu. Ürün detay karuseli ve kart hover efekti bu
+    // tabloya baktığı için galeri buradan yönetiliyor.
+
+    private List<ProductImages> galeri = new();
+    private string galeriMesaj = "";
+    private bool galeriHataMi = false;
+
+    void GaleriyiYukle()
     {
-        if (string.IsNullOrWhiteSpace(stockCode)) return null;
+        galeri = new List<ProductImages>();
+        var kod = Product?.stokKodu;
+        if (string.IsNullOrWhiteSpace(kod)) { ImageUrl = null; return; }
+
         try
         {
-            var images = ProductImagesService.GetByStockCode(stockCode);
-            var url = images?.FirstOrDefault()?.ImageUrl;
-            if (string.IsNullOrWhiteSpace(url)) return null;
-            // Kök yol ile başlamıyorsa / ekle (popup içinde doğru çözünsün)
-            if (!url.StartsWith("/", StringComparison.Ordinal) && !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                return "/" + url.TrimStart('/');
-            return url;
+            galeri = (ProductImagesService.GetByStockCode(kod) ?? new List<ProductImages>())
+                .Where(i => i != null && i.IsActive && !string.IsNullOrWhiteSpace(i.ImageUrl))
+                .OrderBy(i => i.SeqNumber).ThenBy(i => i.Id)
+                .ToList();
+
+            foreach (var g in galeri)
+                g.ImageUrl = GioAnaWeb.Core.Media.MediaPath.Normalize(g.ImageUrl) ?? g.ImageUrl;
         }
-        catch
+        catch (Exception ex)
         {
-            return null;
+            Mesaj(true, "Galeri okunamadı: " + ex.Message);
+        }
+
+        ImageUrl = galeri.FirstOrDefault()?.ImageUrl
+                   ?? GioAnaWeb.Core.Media.MediaPath.FirstUsable(Product?.resim, Product?.ImageUrl);
+    }
+
+    void Mesaj(bool hata, string metin) { galeriHataMi = hata; galeriMesaj = metin; }
+
+    /// <summary>Sıra numaralarını 1..n olarak yeniden yazar ve kapağı products.resim'e yansıtır.</summary>
+    void SirayiKaydet()
+    {
+        for (var i = 0; i < galeri.Count; i++)
+        {
+            var g = galeri[i];
+            var yeni = (short)(i + 1);
+            if (g.SeqNumber != yeni)
+            {
+                g.SeqNumber = yeni;
+                g.ModifyDate = DateTime.Now;
+                ProductImagesService.Update(g);
+            }
+        }
+
+        // Kart ve liste görünümleri galeriyi her zaman yüklemiyor; kapak resim alanına da
+        // yazılırsa ürün her yerde aynı fotoğrafla görünür.
+        var kapak = galeri.FirstOrDefault()?.ImageUrl;
+        if (!string.IsNullOrWhiteSpace(kapak) && Product != null && Product.resim != kapak)
+        {
+            Product.resim = kapak;
+            try
+            {
+                var e = Db.Products.FirstOrDefault(x => x.ID == Product.ID);
+                if (e != null) { e.resim = kapak; Db.SaveChanges(); }
+            }
+            catch { /* kaydetme sırasında da yazılacak; burada başarısızlık kritik değil */ }
+        }
+
+        ImageUrl = kapak ?? ImageUrl;
+    }
+
+    void KapakYap(ProductImages g)
+    {
+        if (!galeri.Remove(g)) return;
+        galeri.Insert(0, g);
+        SirayiKaydet();
+        Mesaj(false, "Kapak görseli değiştirildi.");
+    }
+
+    void Tasi(ProductImages g, int yon)
+    {
+        var i = galeri.IndexOf(g);
+        var j = i + yon;
+        if (i < 0 || j < 0 || j >= galeri.Count) return;
+        (galeri[i], galeri[j]) = (galeri[j], galeri[i]);
+        SirayiKaydet();
+    }
+
+    void Kaldir(ProductImages g)
+    {
+        try
+        {
+            ProductImagesService.Delete(g);
+            galeri.Remove(g);
+
+            // Dosyanın kendisi yalnızca GioWeb bağı kapalıyken silinir; açıkken aynı dosya
+            // kurumsal sitede de gösteriliyor olabilir.
+            var silindi = GioAnaWeb.Core.Media.LocalUploads.TryDelete(
+                Config, Env.WebRootPath, g.ImageUrl, out var neden);
+
+            SirayiKaydet();
+            Mesaj(false, silindi ? "Görsel kaldırıldı ve dosya silindi." : $"Görsel kaldırıldı ({neden}).");
+        }
+        catch (Exception ex)
+        {
+            Mesaj(true, "Kaldırılamadı: " + ex.Message);
+        }
+    }
+
+    async Task GorselYukle(InputFileChangeEventArgs e)
+    {
+        var kod = Product?.stokKodu;
+        if (string.IsNullOrWhiteSpace(kod)) { Mesaj(true, "Önce stok kodu girin."); return; }
+
+        var izinli = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
+        var eklenen = 0;
+
+        // Yeni dosyalar her zaman mağazanın KENDİ uploads klasörüne yazılır; GioWeb bağı
+        // açık olsa bile karşı sitenin klasörüne dokunulmaz.
+        var dir = System.IO.Path.Combine(Env.WebRootPath, "uploads", "products");
+
+        try
+        {
+            System.IO.Directory.CreateDirectory(dir);
+
+            foreach (var file in e.GetMultipleFiles(10))
+            {
+                if (file.Size > 8_000_000) { Mesaj(true, $"{file.Name}: 8 MB'tan büyük, atlandı."); continue; }
+
+                var ext = System.IO.Path.GetExtension(file.Name)?.ToLowerInvariant() ?? "";
+                if (!izinli.Contains(ext)) { Mesaj(true, $"{file.Name}: desteklenmeyen format, atlandı."); continue; }
+
+                var ad = $"{Guid.NewGuid():N}{ext}";
+                var tam = System.IO.Path.Combine(dir, ad);
+                await using (var fs = new System.IO.FileStream(tam, System.IO.FileMode.Create))
+                {
+                    await file.OpenReadStream(8_000_000).CopyToAsync(fs);
+                }
+
+                var kayit = new ProductImages
+                {
+                    StockCode = kod,
+                    ImageUrl = $"/uploads/products/{ad}",
+                    IsActive = true,
+                    SeqNumber = (short)(galeri.Count + eklenen + 1),
+                    CreateDate = DateTime.Now,
+                    ModifyDate = DateTime.Now
+                };
+                ProductImagesService.Add(kayit);
+                eklenen++;
+            }
+
+            if (eklenen > 0)
+            {
+                GaleriyiYukle();
+                SirayiKaydet();
+                Mesaj(false, $"{eklenen} görsel eklendi.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Mesaj(true, "Yükleme hatası: " + ex.Message);
         }
     }
 
