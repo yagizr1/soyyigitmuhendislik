@@ -29,7 +29,8 @@ namespace GioNextB2C.Web.ViewComponents
                         && b.IsActive
                         && (b.StartDate == null || b.StartDate <= DateTime.Now)
                         && (b.EndDate == null || b.EndDate >= DateTime.Now))
-                    .OrderByDescending(b => b.BannerID)
+                    // Yönetim ekranıyla aynı sıra: Position ASC, BannerID DESC.
+                    .OrderBy(b => b.Position).ThenByDescending(b => b.BannerID)
                     .Select(b => new Banner
                     {
                         BannerID = b.BannerID,

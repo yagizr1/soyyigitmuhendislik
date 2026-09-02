@@ -25,7 +25,11 @@ namespace GioNextB2C.Web.ViewComponents
                         // ediyor, süresi biten kampanya kendiliğinden kalkmıyordu.
                         && b.IsActive
                         && (b.StartDate == null || b.StartDate <= DateTime.Now)
-                        && (b.EndDate == null || b.EndDate >= DateTime.Now)).OrderByDescending(b => b.BannerID).Take(5)
+                        && (b.EndDate == null || b.EndDate >= DateTime.Now))
+                    // Sıralama yönetim ekranıyla BİREBİR aynı olmalı (BannerGrid: Position ASC, BannerID DESC).
+                    // Önceden yalnız BannerID DESC kullanılıyordu: panelde ilk sırada duran banner
+                    // sitede sona düşüyor, en son eklenen büyük kart oluyordu.
+                    .OrderBy(b => b.Position).ThenByDescending(b => b.BannerID).Take(5)
                     .Select(b => new Banner {
                         BannerID = b.BannerID, BannerTitle = b.BannerTitle, BannerUrl = b.BannerUrl, BannerType = b.BannerType,
                         BannerPath = b.BannerPath, MobileImagePath = b.MobileImagePath, ButtonText = b.ButtonText, IsActive = b.IsActive,
