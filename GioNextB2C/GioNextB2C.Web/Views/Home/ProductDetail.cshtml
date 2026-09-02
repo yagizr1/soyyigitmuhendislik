@@ -365,7 +365,13 @@
                         <a class="frues-pd-related-card" href="/urun/x/@r.ID">
                             <div class="frues-pd-related-img"><img src="@rImg" alt="@rName" /></div>
                             <div class="frues-pd-related-name">@rName</div>
-                            <div class="frues-pd-related-price@(r.IsPriceOnRequest() ? " frues-price-request" : "")">@r.Text()</div>
+                            @* Fiyatı olmayan üründe rozet basılmaz — kartın altında geniş renkli
+                               bir "Fiyat Alınız" bandı oluşuyordu. Kartın kendisi zaten ürüne
+                               götürüyor; teklif penceresi orada açılıyor. *@
+                            @if (!r.IsPriceOnRequest())
+                            {
+                                <div class="frues-pd-related-price">@r.Text()</div>
+                            }
                         </a>
                     }
                 </div>

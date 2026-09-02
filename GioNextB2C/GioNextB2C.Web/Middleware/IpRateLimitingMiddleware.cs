@@ -35,6 +35,10 @@ namespace GioNextB2C.Web.Middleware
 
             // Skip rate limiting for static files and some common resources
             if (path.StartsWith("/Content", StringComparison.OrdinalIgnoreCase) ||
+                // /uploads listede yoktu: ürün listeleme sayfası tek başına 30-60 görsel
+                // isteği üretiyor, birkaç sayfa gezen ziyaretçi 120'lik limiti kendi
+                // görselleriyle doldurup kendini boğuyordu.
+                path.StartsWith("/uploads", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("/css", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("/js", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("/images", StringComparison.OrdinalIgnoreCase) ||

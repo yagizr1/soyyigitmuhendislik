@@ -41,6 +41,35 @@ public static class GioWebIntegration
     }
 
     /// <summary>
+    /// Kurumsal sitenin genel adresi (ör. <c>https://www.proffice.com.tr</c>).
+    /// Dosya yerelde de paylaşılan klasörlerde de bulunamadığında istek buraya yönlendirilir.
+    ///
+    /// Boş/tanımsızsa <c>null</c> döner ve uzak yedek devre dışı kalır — yerelde çalışırken
+    /// dışarı istek gitmesin diye varsayılan KAPALI. <c>GioWeb:Enabled=false</c> ise zaten
+    /// tüm entegrasyon kapalıdır.
+    /// </summary>
+    /// <remarks>
+    /// Yalnız mutlak http/https adresi kabul edilir; başka bir şey yazılmışsa sessizce
+    /// yanlış davranmak yerine <c>null</c> döner (çağıran uyarı loglar).
+    /// </remarks>
+    public static string? RemoteBaseUrl(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var raw = configuration[$"{SectionKey}:RemoteBaseUrl"];
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (!IsEnabled(configuration)) return null;
+
+        var trimmed = raw.Trim().TrimEnd('/');
+        if (trimmed.Length == 0) return null;
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? trimmed
+            : null;
+    }
+
+    /// <summary>
     /// Kurumsal sitenin uploads klasörü için aday yollar. Yapılandırmada tek bir string ya da
     /// dizi olabilir; göreli yollar <paramref name="contentRoot"/>'a göre çözülür — sunucuda
     /// mutlak Windows yolu yazmak zorunda kalınmasın.
