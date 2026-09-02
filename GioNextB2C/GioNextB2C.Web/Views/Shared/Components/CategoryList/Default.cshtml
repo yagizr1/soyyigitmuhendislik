@@ -100,7 +100,10 @@
                         <div class="main-menu">
                             <ul class="main-menu__list" style="width:25%;float:left">
                                 @{ int menulimit = Convert.ToInt32(ViewBag.MenuLimit);}
-                                @{
+                                @* "Tüm Kategoriler" mega menüsü artık Ayarlar'daki anahtara bağlı.
+                                   Ayar boşsa açık kabul edilir; bugüne dek hep açıktı, davranış değişmesin. *@
+                                @if (GioNextB2C.Web.Helpers.MenuCategories.IsEnabled(itheme))
+                                {
                                     <li class="main-menu__item main-menu__item--submenu--megamenu main-menu__item--has-submenu" style="margin-right:auto">
                                         <a href="#" class="main-menu__link">
                                             Tüm Kategoriler
@@ -116,7 +119,7 @@
                                                     <div class="row">
                                                         @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == 0).Where(x => x.Sira > 0).Take(menulimit).OrderBy(o => o.Sira))
                                                         {
-                                                            var subCategories = Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira).ToList();
+                                                            var subCategories = Model.Categories.Where(x => x.Pr_parent == cat2.ID).OrderBy(o => o.Sira).ToList();
                                                             var hasSubCategories = subCategories.Any();
                                                             var categoryId = $"cat-{cat2.Pr_id}";
                                                             
@@ -251,14 +254,14 @@
                                                         <img src="~/Content/assets-frontend/jsdepartments/departments-2.jpg" alt="">
                                                     </div>
                                                     <div class="row">
-                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.Pr_id).OrderBy(o => o.Sira))
+                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.ID).OrderBy(o => o.Sira))
                                                         {
                                                             <div class="col-1of5">
                                                                 <ul class="megamenu__links megamenu-links megamenu-links--root">
                                                                     <li class="megamenu-links__item megamenu-links__item--has-submenu">
                                                                         <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
                                                                         <ul class="megamenu-links">
-                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira))
+                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.ID).OrderBy(o => o.Sira))
                                                                             {
                                                                                 <li class="megamenu-links__item">
                                                                                     <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat3.Pr_name)/@cat3.Pr_id">@cat3.Pr_name</a>
@@ -303,14 +306,14 @@
                                             <div class="main-menu__megamenu main-menu__megamenu--size--nl">
                                                 <div class="megamenu">
                                                     <div class="row">
-                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.Pr_id).OrderBy(o => o.Sira))
+                                                        @foreach (var cat2 in Model.Categories.Where(x => x.Pr_parent == cat.ID).OrderBy(o => o.Sira))
                                                         {
                                                             <div class="col-6">
                                                                 <ul class="megamenu__links megamenu-links megamenu-links--root">
                                                                     <li class="megamenu-links__item megamenu-links__item--has-submenu">
                                                                         <a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat2.Pr_name)/@cat2.Pr_id">@cat2.Pr_name</a>
                                                                         <ul class="megamenu-links">
-                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.Pr_id).OrderBy(o => o.Sira))
+                                                                            @foreach (var cat3 in Model.Categories.Where(x => x.Pr_parent == cat2.ID).OrderBy(o => o.Sira))
                                                                             {
                                                                                 <li class="megamenu-links__item sagyasla"><a class="megamenu-links__item-link" href="/kategori/@ReplaceName(@cat3.Pr_name)/@cat3.Pr_id">@cat3.Pr_name</a></li>
 

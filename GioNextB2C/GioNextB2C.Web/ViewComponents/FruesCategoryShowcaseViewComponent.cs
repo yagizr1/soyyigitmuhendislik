@@ -31,7 +31,10 @@ namespace GioNextB2C.Web.ViewComponents
                     .AsNoTracking()
                     .Where(c => c.Pr_parent == 0 || c.Pr_parent == null)
                     .OrderBy(c => c.Sira)
-                    .Select(c => new Category { ID = c.ID, Pr_name = c.Pr_name, BannerPath = c.BannerPath })
+                    // ImageUrl da alınmalı: ImagePath = FirstUsable(BannerPath, ImageUrl) ve
+                    // kategorilerin çoğunda görsel ImageUrl'de duruyor. Projeksiyondan
+                    // düştüğü için vitrinde görsel yerine baş harf çıkıyordu.
+                    .Select(c => new Category { ID = c.ID, Pr_name = c.Pr_name, BannerPath = c.BannerPath, ImageUrl = c.ImageUrl })
                     .Take(take)
                     .ToList();
             }

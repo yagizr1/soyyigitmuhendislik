@@ -341,6 +341,7 @@ namespace GioNextB2C.Web
                 EnsureColumn(cs, "Settings", "HeroAlign", "VARCHAR(10) NULL", logger);
                 EnsureColumn(cs, "Settings", "FeaturesVisible", "TINYINT(1) NULL", logger);
                 EnsureColumn(cs, "Settings", "CategoryShowcaseCount", "INT NULL", logger);
+                EnsureColumn(cs, "Settings", "CategoryMegaMenu", "VARCHAR(20) NULL", logger);
                 EnsureColumn(cs, "Order", "ProductVariantId", "INT NULL", logger);
                 EnsureColumn(cs, "Order", "VariantSummary", "VARCHAR(255) NULL", logger);
                 foreach (var l in new[] { "En", "Ar", "De", "Fr", "Ru", "Es", "It" })

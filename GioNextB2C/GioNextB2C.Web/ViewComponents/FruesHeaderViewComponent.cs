@@ -27,6 +27,12 @@ namespace GioNextB2C.Web.ViewComponents
             var settings = db.Settings.FirstOrDefault();
             var categories = db.Categories.Where(c => c.Pr_parent == 0 || c.Pr_parent == null).OrderBy(c => c.Sira).Take(8).ToList();
 
+            // Üst menüdeki kategori paneli — listeyi eski temalarla ortak kaynaktan alır.
+            var megaMenuOn = GioNextB2C.Web.Helpers.MenuCategories.IsEnabled(settings);
+            var megaMenu = megaMenuOn
+                ? GioNextB2C.Web.Helpers.MenuCategories.Get(db)
+                : new List<GioNextB2C.Web.Helpers.MenuCategories.Node>();
+
             // Dinamik nav menü — admin /admin/menu üzerinden yönetilir
             var navItems = new List<NavMenuItem>();
             try
@@ -73,6 +79,7 @@ namespace GioNextB2C.Web.ViewComponents
                 SearchLiveSuggest = settings?.SearchLiveSuggest ?? true,
                 CurrentCulture = (Thread.CurrentThread.CurrentUICulture?.TwoLetterISOLanguageName ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr").ToLowerInvariant(),
                 NavItems = navItems,
+                MegaMenu = megaMenu,
                 IsAdmin = isAdmin
             };
             return View(model);
@@ -93,6 +100,10 @@ namespace GioNextB2C.Web.ViewComponents
         public bool SearchLiveSuggest { get; set; } = true;
         public string CurrentCulture { get; set; } = "tr";
         public List<NavMenuItem> NavItems { get; set; } = new();
+
+        /// <summary>Üst menüdeki kategori paneli; boşsa panel hiç çizilmez.</summary>
+        public IReadOnlyList<GioNextB2C.Web.Helpers.MenuCategories.Node> MegaMenu { get; set; }
+            = new List<GioNextB2C.Web.Helpers.MenuCategories.Node>();
         public bool IsAdmin { get; set; }
     }
 }

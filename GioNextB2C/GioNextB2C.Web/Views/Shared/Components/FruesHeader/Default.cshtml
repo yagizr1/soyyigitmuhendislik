@@ -1,4 +1,5 @@
 @model GioNextB2C.Web.ViewComponents.FruesHeaderModel
+@inject GioNextB2C.Web.Sevices.Localization.AppLocalizer L
 @{
     var v = Model.Variant;
     var tops = Model.NavItems?.Where(n => n.ParentId == null).OrderBy(n => n.SortOrder).ToList() ?? new List<GioNextB2C.Db.Entities.Concrete.NavMenuItem>();
@@ -30,7 +31,56 @@
             @foreach (var top in tops)
             {
                 var subs = Model.NavItems.Where(n => n.ParentId == top.NavMenuItemId && n.IsVisible).OrderBy(n => n.SortOrder).ToList();
-                if (subs.Any())
+
+                // Kategori paneli yalnız ürün listeleme öğesine bağlanır. Eşleşme Label'a
+                // değil Url'e bakıyor: Label panelden düzenlenebiliyor, adres sabit.
+                var isProductsNav = string.Equals((top.Url ?? "").TrimEnd('/'), "/urunler", StringComparison.OrdinalIgnoreCase);
+                var showMega = isProductsNav && Model.MegaMenu != null && Model.MegaMenu.Count > 0;
+
+                if (showMega)
+                {
+                    <div class="frues-nav-item has-sub frues-has-mega">
+                        <a href="@top.Url" class="frues-link">
+                            @top.Label
+                            <span class="material-icons" style="font-size:14px;margin-left:2px;vertical-align:-3px;">keyboard_arrow_down</span>
+                        </a>
+                        <div class="frues-megamenu">
+                            <div class="pub-container frues-megamenu-inner">
+                                <div class="frues-megamenu-grid">
+                                    @foreach (var cat in Model.MegaMenu)
+                                    {
+                                        var hasImg = !string.IsNullOrWhiteSpace(cat.ImagePath);
+                                        var ad = (cat.Name ?? "").Trim();
+                                        var basHarf = ad.Length > 0 ? ad.Substring(0, 1).ToUpperInvariant() : "?";
+                                        <a href="@cat.Url" class="frues-megamenu-card">
+                                            <span class="frues-megamenu-media@(hasImg ? "" : " no-img")">
+                                                @if (hasImg)
+                                                {
+                                                    @* Görsel bulunamazsa baş harfe düşer — iki kategorinin dosyası eksik. *@
+                                                    <img src="@cat.ImagePath" alt="@ad" loading="lazy"
+                                                         onerror="this.parentNode.classList.add('no-img'); this.remove();" />
+                                                }
+                                                <span class="frues-megamenu-initial">@basHarf</span>
+                                            </span>
+                                            <span class="frues-megamenu-name">@ad</span>
+                                            @if (cat.Children.Count > 0)
+                                            {
+                                                <span class="frues-megamenu-subs">
+                                                    @foreach (var sub in cat.Children)
+                                                    {
+                                                        <span class="frues-megamenu-sub">@sub.Name</span>
+                                                    }
+                                                </span>
+                                            }
+                                        </a>
+                                    }
+                                </div>
+                                <a href="@top.Url" class="frues-megamenu-all">@L["AllProducts"]</a>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else if (subs.Any())
                 {
                     <div class="frues-nav-item has-sub">
                         <a href="@top.Url" class="frues-link">
@@ -287,6 +337,21 @@
                             @foreach (var sub in subs)
                             {
                                 <a href="@sub.Url" class="frues-mobile-nav-sublink">@sub.Label</a>
+                            }
+                        </div>
+                    </details>
+                }
+                else if (string.Equals((top.Url ?? "").TrimEnd('/'), "/urunler", StringComparison.OrdinalIgnoreCase)
+                         && Model.MegaMenu != null && Model.MegaMenu.Count > 0)
+                {
+                    @* Masaüstü paneli ≤1200px'te gizli; mobilde aynı kategoriler metin olarak. *@
+                    <details class="frues-mobile-nav-group">
+                        <summary>@top.Label <span class="material-icons" style="font-size:20px;">keyboard_arrow_down</span></summary>
+                        <div class="frues-mobile-nav-subs">
+                            <a href="@top.Url" class="frues-mobile-nav-sublink">@L["AllProducts"]</a>
+                            @foreach (var cat in Model.MegaMenu)
+                            {
+                                <a href="@cat.Url" class="frues-mobile-nav-sublink">@cat.Name</a>
                             }
                         </div>
                     </details>

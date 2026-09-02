@@ -297,6 +297,28 @@
                 </div>
             </div>
 
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">grid_view</span></div>
+                    <div><h4>Kategori Mega Menü</h4><p>Üst menüdeki "Ürünler" yazısının üzerine gelince altında kategori kartları açılsın mı? Kurumsal sitedeki panelin aynısı.</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="display:flex;align-items:center;gap:14px;padding:8px 0;">
+                        @{
+                            var megaOn = !string.Equals(settings.CategoryMegaMenu, "off", StringComparison.OrdinalIgnoreCase);
+                        }
+                        <button @onclick="@(() => settings.CategoryMegaMenu = megaOn ? "off" : "on")" style="@($"width:48px;height:26px;background:{(megaOn ? "#16a34a" : "#ced4da")};border-radius:999px;border:none;position:relative;cursor:pointer;transition:background .2s;")">
+                            <span style="@($"position:absolute;top:3px;left:{(megaOn ? 25 : 3)}px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;display:block;")"></span>
+                        </button>
+                        <span style="@($"font-size:.95rem;font-weight:600;color:{(megaOn ? "#16a34a" : "#6b7280")};")">@(megaOn ? "Açık" : "Kapalı")</span>
+                    </div>
+                    <p style="margin:6px 2px 0;font-size:.78rem;color:#6b7280;">
+                        <span class="material-icons" style="font-size:.95rem;vertical-align:-2px;">info</span>
+                        Panelde yalnız <b>B2C kanalında ürünü olan</b> kategoriler görünür; boş kategoriye tıklayan müşteri boş sayfayla karşılaşmasın diye. Uygun kategori yoksa panel hiç açılmaz.
+                    </p>
+                </div>
+            </div>
+
             <div class="fs-section orange">
                 <div class="fs-head">
                     <div class="fs-head-ico"><span class="material-icons">verified</span></div>

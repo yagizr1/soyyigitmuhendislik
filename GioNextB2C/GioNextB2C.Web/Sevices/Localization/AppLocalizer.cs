@@ -105,6 +105,7 @@ namespace GioNextB2C.Web.Sevices.Localization
             ["NavAbout"]      = D("Hakkımızda", "About Us", "من نحن", "Über uns", "À propos", "О нас", "Sobre nosotros", "Chi siamo"),
             ["NavProductsFE"] = D("Ürünler", "Products", "المنتجات", "Produkte", "Produits", "Товары", "Productos", "Prodotti"),
             ["NavCategoriesFE"] = D("Kategoriler", "Categories", "الفئات", "Kategorien", "Catégories", "Категории", "Categorías", "Categorie"),
+            ["AllProducts"]   = D("Tüm Ürünler", "All Products", "كل المنتجات", "Alle Produkte", "Tous les produits", "Все товары", "Todos los productos", "Tutti i prodotti"),
             ["IconCart"]      = D("Sepetim", "Cart", "السلة", "Warenkorb", "Panier", "Корзина", "Carrito", "Carrello"),
             ["IconWishlist"]  = D("Favorilerim", "Favorites", "المفضلة", "Favoriten", "Favoris", "Избранное", "Favoritos", "Preferiti"),
             ["IconAccount"]   = D("Hesabım", "Account", "حسابي", "Konto", "Compte", "Аккаунт", "Cuenta", "Account"),

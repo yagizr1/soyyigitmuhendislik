@@ -165,5 +165,12 @@ namespace GioNextB2C.Db.Entities.Concrete
 
         // Frues3 Kategori Showcase — anasayfada gösterilecek kategori sayısı (varsayılan 5)
         public int? CategoryShowcaseCount { get; set; }
+
+        /// <summary>
+        /// Üst menüdeki "Ürünler" öğesinin üzerine gelince kategori paneli açılsın mı:
+        /// on | off. Boşsa "on" kabul edilir — eski temalarda menü bugüne dek hep açıktı,
+        /// ayar girilmemiş kurulumlarda davranış değişmesin.
+        /// </summary>
+        public string CategoryMegaMenu { get; set; }
     }
 }

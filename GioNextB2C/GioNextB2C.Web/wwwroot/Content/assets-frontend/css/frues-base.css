@@ -128,6 +128,73 @@ body.frues-site > .frues-footer { flex-shrink: 0; }
 .frues-nav-item.has-sub:hover .frues-submenu { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
 .frues-submenu-link { display: block; padding: 10px 18px; font-size: 0.86rem; font-weight: 500; color: var(--text-primary); transition: background .15s, color .15s; white-space: nowrap; }
 .frues-submenu-link:hover { background: var(--secondary); color: var(--primary); }
+
+/* ============ Kategori Mega Menü (opsiyonel — Settings.CategoryMegaMenu) ============
+   "Ürünler" öğesinin üzerine gelince açılan tam genişlikte kategori paneli.
+   Saf CSS :hover — .frues-submenu ile aynı mantık, JS yok.
+   Panel .frues-header-row'a göre değil viewport'a göre yayılır; başlık sticky ve
+   z-index:1001, açılır menü 1100 olduğu için panel 1101 alır.
+   Yalnız bu dosyada duruyor; eski düzen (_view.cshtml) frues-base.css'i yüklemiyor,
+   dolayısıyla kurallar kendiliğinden Frues'e özel kalıyor. */
+.frues-megamenu {
+    position: absolute; left: 0; right: 0; top: 100%;
+    background: var(--surface);
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 24px 48px rgba(0,0,0,.14);
+    padding: 28px 0 24px;
+    opacity: 0; visibility: hidden; transform: translateY(8px);
+    transition: opacity .18s ease, visibility .18s ease, transform .18s ease;
+    z-index: 1101;
+}
+.frues-nav-item.frues-has-mega { position: static; }
+.frues-nav-item.frues-has-mega:hover .frues-megamenu { opacity: 1; visibility: visible; transform: translateY(0); }
+
+.frues-megamenu-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 18px 14px; }
+
+.frues-megamenu-card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 12px 10px; text-align: center; text-decoration: none;
+    background: var(--surface);
+    /* Çerçeve KALINLIĞI sabit, yalnız rengi değişiyor: GioWeb'de 1px→3px geçişi
+       kartı 2px zıplatıyor, burada tekrarlanmasın. */
+    border: 2px solid var(--border-color);
+    border-radius: 12px;
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.frues-megamenu-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px rgba(0,0,0,.10);
+}
+
+.frues-megamenu-media {
+    width: 100%; height: 64px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border-radius: 8px;
+}
+.frues-megamenu-media img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .25s ease; }
+.frues-megamenu-card:hover .frues-megamenu-media img { transform: scale(1.07); }
+
+/* Görseli olmayan (ya da yüklenemeyen) kategori: baş harf. Kategori kartlarındaki
+   mevcut çözümün aynısı — iki kategorinin dosyası bugün eksik. */
+.frues-megamenu-initial { display: none; font-size: 1.6rem; font-weight: 800; color: var(--text-muted); }
+.frues-megamenu-media.no-img { background: var(--surface-2); }
+.frues-megamenu-media.no-img .frues-megamenu-initial { display: block; }
+
+.frues-megamenu-name { font-size: .74rem; font-weight: 700; line-height: 1.25; color: var(--text-primary); letter-spacing: .01em; }
+.frues-megamenu-card:hover .frues-megamenu-name { color: var(--primary); }
+
+.frues-megamenu-subs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.frues-megamenu-sub { font-size: .66rem; color: var(--text-muted); background: var(--surface-2); border-radius: 999px; padding: 2px 7px; }
+
+.frues-megamenu-all {
+    display: inline-block; margin-top: 18px; font-size: .8rem; font-weight: 700;
+    color: var(--primary); text-decoration: none;
+}
+.frues-megamenu-all:hover { text-decoration: underline; }
+
+@media (max-width: 1400px) { .frues-megamenu-grid { grid-template-columns: repeat(6, 1fr); } }
+@media (max-width: 1200px) { .frues-megamenu { display: none; } }
+
 .frues-icons { display: flex; gap: 4px; align-items: center; }
 .frues-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: var(--text-primary); transition: background 0.18s; }
 .frues-icon-btn:hover { background: rgba(0,0,0,0.05); }
