@@ -365,45 +365,69 @@ else
                         return;
                     }
                 }
-                // Raw SQL INSERT — EF Core entity tracker'ı bypass et (NULL int kolon güvencesi)
-                await Db.Database.ExecuteSqlRawAsync(
-                    @"INSERT INTO `Banner` (`BannerTitle`,`BannerUrl`,`BannerType`,`BannerPath`,`MobileImagePath`,`ButtonText`,`IsActive`,`StartDate`,`EndDate`,`ThemeName`,`Position`)
-                      VALUES ({0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10});",
-                    (object)editing.BannerTitle ?? DBNull.Value,
-                    (object)editing.BannerUrl ?? DBNull.Value,
-                    editing.BannerType ?? 1,
-                    (object)editing.BannerPath ?? DBNull.Value,
-                    (object)editing.MobileImagePath ?? DBNull.Value,
-                    (object)editing.ButtonText ?? DBNull.Value,
-                    editing.IsActive,
-                    (object)editing.StartDate ?? DBNull.Value,
-                    (object)editing.EndDate ?? DBNull.Value,
-                    (object)editing.ThemeName ?? DBNull.Value,
-                    editing.Position);
+                // ExecuteSqlRawAsync'e DBNull.Value geçilemiyor ("no store type mapping
+                // for properties of type 'DBNull'") — bu yüzden ADO.NET komutu ve açık
+                // parametrelerle yazılıyor; yukarıdaki tekrar kontrolü de böyle çalışıyor.
+                //
+                // BannerID de burada dolduruluyor: kolon AUTO_INCREMENT değil ve eski kod
+                // hiç değer yazmıyordu, dolayısıyla her kayıt BannerID=NULL ile oluşuyor,
+                // sonrasında düzenleme/silme/aktiflik anahtarı (hepsi WHERE BannerID=...)
+                // hiçbir satırı bulamıyordu.
+                await BannerYaz(
+                    @"INSERT INTO `Banner`
+                        (`BannerID`,`BannerTitle`,`BannerUrl`,`BannerType`,`BannerPath`,`MobileImagePath`,`ButtonText`,`IsActive`,`StartDate`,`EndDate`,`ThemeName`,`Position`)
+                      SELECT COALESCE(MAX(`BannerID`),0)+1, @title, @url, @type, @path, @mobile, @btn, @active, @start, @end, @theme, @pos
+                      FROM `Banner`;");
             }
             else
             {
-                // Raw SQL UPDATE — yine EF Core bypass
-                await Db.Database.ExecuteSqlRawAsync(
-                    @"UPDATE `Banner` SET `BannerTitle`={0},`BannerUrl`={1},`BannerType`={2},`BannerPath`={3},`MobileImagePath`={4},`ButtonText`={5},`IsActive`={6},`StartDate`={7},`EndDate`={8},`ThemeName`={9},`Position`={10} WHERE `BannerID`={11};",
-                    (object)editing.BannerTitle ?? DBNull.Value,
-                    (object)editing.BannerUrl ?? DBNull.Value,
-                    editing.BannerType ?? 1,
-                    (object)editing.BannerPath ?? DBNull.Value,
-                    (object)editing.MobileImagePath ?? DBNull.Value,
-                    (object)editing.ButtonText ?? DBNull.Value,
-                    editing.IsActive,
-                    (object)editing.StartDate ?? DBNull.Value,
-                    (object)editing.EndDate ?? DBNull.Value,
-                    (object)editing.ThemeName ?? DBNull.Value,
-                    editing.Position,
-                    editing.BannerID);
+                await BannerYaz(
+                    @"UPDATE `Banner` SET
+                        `BannerTitle`=@title, `BannerUrl`=@url, `BannerType`=@type, `BannerPath`=@path,
+                        `MobileImagePath`=@mobile, `ButtonText`=@btn, `IsActive`=@active,
+                        `StartDate`=@start, `EndDate`=@end, `ThemeName`=@theme, `Position`=@pos
+                      WHERE `BannerID`=@id;", editing.BannerID);
             }
             dialogOpen = false;
             LoadBanners();
             NotificationService.Notify(NotificationSeverity.Success, "Kaydedildi", "Banner kaydedildi.");
         }
         catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    /// <summary>
+    /// Banner INSERT/UPDATE'ini ADO.NET parametreleriyle çalıştırır. NULL değerler
+    /// DBNull.Value olarak geçilir; EF'in ExecuteSqlRaw'ı bunu yapamıyor.
+    /// </summary>
+    async Task BannerYaz(string sql, int? id = null)
+    {
+        var conn = Db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+
+        void P(string ad, object deger)
+        {
+            var p = cmd.CreateParameter();
+            p.ParameterName = ad;
+            p.Value = deger ?? DBNull.Value;
+            cmd.Parameters.Add(p);
+        }
+
+        P("@title",  editing.BannerTitle);
+        P("@url",    editing.BannerUrl);
+        P("@type",   editing.BannerType ?? 1);
+        P("@path",   editing.BannerPath);
+        P("@mobile", editing.MobileImagePath);
+        P("@btn",    editing.ButtonText);
+        P("@active", editing.IsActive);
+        P("@start",  editing.StartDate);
+        P("@end",    editing.EndDate);
+        P("@theme",  editing.ThemeName);
+        P("@pos",    editing.Position);
+        if (id.HasValue) P("@id", id.Value);
+
+        await cmd.ExecuteNonQueryAsync();
     }
 
     async Task ToggleBanner(Banner b)
