@@ -21,20 +21,41 @@ namespace GioNextB2C.Web.Services.Ai
         private readonly IConfiguration _cfg;
         private readonly IHttpClientFactory _httpFactory;
         private readonly ILogger<ReplicateImageProvider> _log;
+        private readonly GioAnaWeb.Core.Ai.IAiSettingsSource _settings;
+        private readonly GioAnaWeb.Core.Ai.AiQuota _quota;
 
         public string Name => "Replicate";
-        public bool IsConfigured => !string.IsNullOrEmpty(_cfg["Ai:Replicate:ApiKey"]);
+        public bool IsConfigured => !string.IsNullOrEmpty(ResolveApiKey());
+
+        /// <summary>
+        /// Panel (ai.json) → appsettings → ortam değişkeni.
+        /// Önceden yalnızca appsettings okunuyordu; panelin "Replicate" kartına girilen anahtar
+        /// kaydediliyor ama hiç kullanılmıyordu.
+        /// </summary>
+        private string ResolveApiKey()
+        {
+            var panel = _settings?.Get("replicate");
+            if (panel != null && panel.Active && !string.IsNullOrWhiteSpace(panel.ApiKey)) return panel.ApiKey;
+            var cfg = _cfg["Ai:Replicate:ApiKey"];
+            if (!string.IsNullOrWhiteSpace(cfg)) return cfg;
+            return Environment.GetEnvironmentVariable("REPLICATE_API_KEY") ?? "";
+        }
 
         // Varsayılan model versiyonları (config ile override edilebilir)
         private string TryOnModel => _cfg["Ai:Replicate:TryOnModel"] ?? "cuuupid/idm-vton:c871bb9b046607b680449ecbae55fd8c6d945e0a1948644bf2361b3d021d3ff4";
         private string RoomPlacementModel => _cfg["Ai:Replicate:RoomPlacementModel"] ?? "stability-ai/stable-diffusion-inpainting:95b7223104132402a9ae91cc677285bc5eb997834bd2349fa486f53910fd68b3";
         private string RecolorModel => _cfg["Ai:Replicate:RecolorModel"] ?? "stability-ai/stable-diffusion-inpainting:95b7223104132402a9ae91cc677285bc5eb997834bd2349fa486f53910fd68b3";
 
-        public ReplicateImageProvider(IConfiguration cfg, IHttpClientFactory httpFactory, ILogger<ReplicateImageProvider> log)
+        public ReplicateImageProvider(IConfiguration cfg, IHttpClientFactory httpFactory,
+                                      ILogger<ReplicateImageProvider> log,
+                                      GioAnaWeb.Core.Ai.IAiSettingsSource settings,
+                                      GioAnaWeb.Core.Ai.AiQuota quota)
         {
             _cfg = cfg;
             _httpFactory = httpFactory;
             _log = log;
+            _settings = settings;
+            _quota = quota;
         }
 
         public async Task<ImageAiResult> TryOnAsync(string humanImageUrl, string garmentImageUrl, string description = null, CancellationToken ct = default)
@@ -84,13 +105,22 @@ namespace GioNextB2C.Web.Services.Ai
             if (!IsConfigured)
             {
                 result.Success = false;
-                result.Error = "Replicate API key yapılandırılmamış (appsettings.json:Ai:Replicate:ApiKey).";
+                result.Error = "Replicate API anahtarı yapılandırılmamış (panel ya da Ai:Replicate:ApiKey).";
+                return result;
+            }
+
+            // Günlük görsel kotası: Ai:Replicate:DailyImageQuota yapılandırmada duruyordu ama
+            // hiçbir kod okumuyordu. Halka açık uçlar üzerinden gelen istekler faturayı şişirmesin.
+            if (!_quota.CanSpendImage())
+            {
+                result.Success = false;
+                result.Error = _quota.ImageLimitMessage;
                 return result;
             }
 
             try
             {
-                var apiKey = _cfg["Ai:Replicate:ApiKey"];
+                var apiKey = ResolveApiKey();
                 var versionId = modelVersion.Contains(":") ? modelVersion.Split(':')[1] : modelVersion;
                 var http = _httpFactory.CreateClient();
                 http.Timeout = TimeSpan.FromSeconds(120);
@@ -135,6 +165,7 @@ namespace GioNextB2C.Web.Services.Ai
                             else if (outEl.ValueKind == JsonValueKind.Array && outEl.GetArrayLength() > 0) outUrl = outEl[0].GetString();
                             result.Success = true;
                             result.OutputUrl = outUrl;
+                            _quota.AddImage();
                             return result;
                         }
                     }

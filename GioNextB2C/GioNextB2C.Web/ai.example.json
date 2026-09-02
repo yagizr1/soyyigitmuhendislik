@@ -1,0 +1,13 @@
+{
+  "DefaultProvider": "groq",
+  "Providers": {
+    "groq":       { "Active": true,  "ApiKey": "", "Model": "llama-3.3-70b-versatile", "AutoFallback": true },
+    "openai":     { "Active": false, "ApiKey": "", "Model": "gpt-4o-mini",             "AutoFallback": true },
+    "anthropic":  { "Active": false, "ApiKey": "", "Model": "claude-sonnet-5",         "AutoFallback": true },
+    "gemini":     { "Active": false, "ApiKey": "", "Model": "gemini-2.0-flash",        "AutoFallback": true },
+    "openrouter": { "Active": false, "ApiKey": "", "Model": "",                        "AutoFallback": true },
+    "deepseek":   { "Active": false, "ApiKey": "", "Model": "",                        "AutoFallback": true },
+    "ollama":     { "Active": false, "ApiKey": "", "Model": "llama3.1",                "AutoFallback": true },
+    "replicate":  { "Active": false, "ApiKey": "", "Model": "",                        "AutoFallback": false }
+  }
+}

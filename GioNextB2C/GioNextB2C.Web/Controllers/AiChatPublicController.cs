@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using GioNextB2C.Web.Services;
 using GioNextB2C.Web.Services.Ai;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,13 +13,23 @@ namespace GioNextB2C.Web.Controllers
     public class AiChatPublicController : Controller
     {
         private readonly IAiRouter _ai;
-        public AiChatPublicController(IAiRouter ai) { _ai = ai; }
+        private readonly RateLimiter _limiter;
+
+        public AiChatPublicController(IAiRouter ai, RateLimiter limiter) { _ai = ai; _limiter = limiter; }
 
         [HttpPost]
         [Route("api/chat/public")]
         public async Task<IActionResult> Chat(string message)
         {
             if (string.IsNullOrWhiteSpace(message)) return Json(new { success = false });
+
+            // Bu uç kasten kimlik doğrulamasız (misafir de sorabilsin) — bu yüzden hız sınırı şart:
+            // aksi halde bir betik siteyi döngüye alıp AI kotasını tüketebilir.
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "anon";
+            if (!_limiter.Allow("chat", ip, limit: 15, window: System.TimeSpan.FromMinutes(5)))
+                return Json(new { success = false, answer = "Çok fazla istek gönderdiniz. Lütfen birkaç dakika sonra tekrar deneyin." });
+
+            if (message.Length > 1000) message = message.Substring(0, 1000);
 
             var system =
                 "Sen GioNextB2C e-ticaret sitesinin müşteri asistanısın. Türkçe ve kısa yanıtla. " +

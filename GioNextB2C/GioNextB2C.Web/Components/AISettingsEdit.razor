@@ -3,6 +3,7 @@
 @inject AISettingsService AISettingsService
 @inject NotificationService NotificationService
 @inject IHttpClientFactory HttpFactory
+@inject GioAnaWeb.Core.Ai.IAiRouter AiRouter
 
 <style>
     .ai-settings-container { padding: 0; }
@@ -118,11 +119,14 @@
                     <select class="groq-select" @bind="groq.Model">
                         <option value="llama-3.1-8b-instant">Llama 3.1 8B Instant — hızlı, yüksek limit (önerilen)</option>
                         <option value="llama-3.3-70b-versatile">Llama 3.3 70B Versatile — kaliteli, düşük limit</option>
-                        <option value="llama-3.1-70b-versatile">Llama 3.1 70B Versatile</option>
-                        <option value="mixtral-8x7b-32768">Mixtral 8×7B (32K context)</option>
+                        <option value="llama-3.1-70b-versatile">Llama 3.1 70B Versatile (kullanımdan kalkmış olabilir)</option>
+                        <option value="mixtral-8x7b-32768">Mixtral 8×7B (kullanımdan kalkmış olabilir)</option>
                         <option value="gemma2-9b-it">Gemma 2 9B IT</option>
                     </select>
                     <div class="groq-help">
+                        Seçtiğin model artık <strong>gerçekten kullanılıyor</strong>; daha önce bu kutu
+                        kaydediliyor ama yok sayılıyordu. <strong>404</strong> alıyorsan model adı
+                        Groq tarafında kaldırılmış demektir, listeden başka birini seç.
                         <strong>429</strong> (limit) hatası alırsan daha yüksek günlük limitli <strong>8B Instant</strong>'ı seç.
                         Güncel limitler: <a href="https://console.groq.com" target="_blank" style="color:#7c3aed;font-weight:700;">console.groq.com → Limits</a>.
                     </div>
@@ -132,7 +136,7 @@
             <div class="groq-bottom-row">
                 <label class="groq-fallback">
                     <input type="checkbox" id="groqAutoFb" checked="@groq.AutoFallback" @onchange="@((ChangeEventArgs e) => groq.AutoFallback = (bool)e.Value)" />
-                    <label for="groqAutoFb">Limit dolunca otomatik diğer modele geç (arka planda)</label>
+                    <label for="groqAutoFb">Bu sağlayıcı hata verirse sıradakine geç</label>
                 </label>
                 <button type="button" class="groq-test-btn" @onclick="TestGroq" disabled="@testingGroq">
                     @if (testingGroq)
@@ -176,9 +180,41 @@
                 {
                     <small class="ai-provider-info">@info</small>
                 }
+                @if (!Implemented.Contains(key))
+                {
+                    <small class="ai-provider-info" style="color:#b45309;font-weight:700;">
+                        Bu sağlayıcı henüz uygulanmadı — anahtar kaydedilir ama çağrılmaz.
+                    </small>
+                }
             </div>
         </div>
     }
+
+    @* Kaydedilmiş ayarlarla gerçek zinciri dener: hangi sağlayıcı yanıtladı, hangi model
+       kullanıldı. Üstteki Groq testi yalnızca kutuya yazılan anahtarı doğruluyor; bu ise
+       sıralama + model seçimi + yedekleme dahil fiili davranışı gösteriyor. *@
+    <div class="ai-provider-card" style="align-items:center;">
+        <div class="left">
+            <div class="ai-provider-name">Aktif zincir</div>
+            <small class="ai-provider-info">Kaydedilmiş ayarlarla canlı bir istek gönderir.</small>
+        </div>
+        <div>
+            <button type="button" class="groq-test-btn" @onclick="TestChain" disabled="@testingChain">
+                @if (testingChain)
+                {
+                    <span class="material-icons" style="animation:spin 1s linear infinite;">sync</span> <text>Deneniyor...</text>
+                }
+                else
+                {
+                    <span class="material-icons">link</span> <text>Zinciri Test Et</text>
+                }
+            </button>
+            @if (!string.IsNullOrEmpty(chainTestMsg))
+            {
+                <div class="@($"groq-test-result {(chainTestOk ? "ok" : "err")}")" style="margin-top:10px;">@chainTestMsg</div>
+            }
+        </div>
+    </div>
 
     <div class="ai-save-bar">
         <button type="button" @onclick="OnSubmit" style="padding:11px 22px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:.9rem;display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#c0392b,#a93226);color:#fff;box-shadow:0 4px 12px rgba(192,57,43,.25);">
@@ -206,15 +242,24 @@
     }
 
     private record OptionVm(string text, string value);
+
+    /// <summary>
+    /// Kodda gerçekten bir istemcisi olan sohbet sağlayıcıları. Panelde bunların dışında da
+    /// kartlar vardı (cloudflare, huggingface, aihorde, leonardo) ama C# karşılıkları yok —
+    /// seçilseler de çalışmıyorlardı. Artık ayrımı ekranda gösteriyoruz.
+    /// </summary>
+    static readonly string[] Implemented =
+        { "groq", "openai", "anthropic", "gemini", "openrouter", "deepseek", "ollama", "replicate" };
+
     List<OptionVm> ProviderOptions => new()
     {
         new OptionVm("Groq", "groq"),
         new OptionVm("OpenAI", "openai"),
-        new OptionVm("Cloudflare Workers AI", "cloudflare"),
-        new OptionVm("Hugging Face", "huggingface"),
-        new OptionVm("AI Horde", "aihorde"),
-        new OptionVm("Leonardo AI", "leonardo"),
-        new OptionVm("Replicate (Görsel AI)", "replicate")
+        new OptionVm("Anthropic (Claude)", "anthropic"),
+        new OptionVm("Google Gemini", "gemini"),
+        new OptionVm("OpenRouter", "openrouter"),
+        new OptionVm("DeepSeek", "deepseek"),
+        new OptionVm("Ollama (yerel)", "ollama")
     };
 
     protected override void OnInitialized() => Load();
@@ -227,7 +272,8 @@
 
     void EnsureProviders()
     {
-        var defaults = new[] { "groq", "openai", "cloudflare", "huggingface", "aihorde", "leonardo", "replicate" };
+        var defaults = new[] { "groq", "openai", "anthropic", "gemini", "openrouter", "deepseek", "ollama",
+                               "replicate", "cloudflare", "huggingface", "aihorde", "leonardo" };
         foreach (var k in defaults)
         {
             if (!Model.Providers.ContainsKey(k))
@@ -241,6 +287,11 @@
     {
         "groq" => "Groq (Llama)",
         "openai" => "OpenAI (gpt-4o-mini + Embedding)",
+        "anthropic" => "Anthropic (Claude)",
+        "gemini" => "Google Gemini",
+        "openrouter" => "OpenRouter",
+        "deepseek" => "DeepSeek",
+        "ollama" => "Ollama (yerel sunucu)",
         "cloudflare" => "Cloudflare Workers AI",
         "huggingface" => "Hugging Face",
         "aihorde" => "AI Horde",
@@ -253,6 +304,11 @@
     {
         "groq" => "Ücretsiz tier var, hızlı LLM için ideal (chat)",
         "openai" => "Embedding (semantic search) + güçlü chat. Ücretli.",
+        "anthropic" => "Claude — uzun metin ve içerik üretiminde güçlü. Ücretli.",
+        "gemini" => "Google Gemini — chat + embedding. Ücretsiz kotası var.",
+        "openrouter" => "Tek anahtarla onlarca model; iyi bir yedek.",
+        "deepseek" => "OpenAI uyumlu, düşük maliyetli.",
+        "ollama" => "Sunucuda yerel model. Anahtar istemez; appsettings'te Ai:ollama:BaseUrl tanımlı olmalı.",
         "cloudflare" => "Ücretsiz: günde ~10.000 neurons (~10-20 SDXL görseli)",
         "leonardo" => "Günde 150 görsel (https://app.leonardo.ai/)",
         "huggingface" => "Rate limit var, geliştirme için ideal",
@@ -310,6 +366,54 @@
         finally
         {
             testingGroq = false;
+            StateHasChanged();
+        }
+    }
+
+    private bool testingChain = false;
+    private string chainTestMsg = "";
+    private bool chainTestOk = false;
+
+    /// <summary>
+    /// Yönlendiriciyi gerçekten çağırır: yanıtı hangi sağlayıcının ve hangi modelin ürettiğini
+    /// gösterir. Panelde seçilen model/sağlayıcı gerçekten etkili mi, ancak böyle görülür.
+    /// </summary>
+    async Task TestChain()
+    {
+        testingChain = true;
+        chainTestMsg = "";
+        StateHasChanged();
+        try
+        {
+            var st = AiRouter.Status();
+            var hazir = string.Join(", ", st.Providers.Where(p => p.Configured)
+                                                      .OrderBy(p => p.Order == 0 ? int.MaxValue : p.Order)
+                                                      .Select(p => p.Name));
+            if (string.IsNullOrEmpty(hazir))
+            {
+                chainTestOk = false;
+                chainTestMsg = "⚠️ Hiçbir sağlayıcı yapılandırılmamış. Anahtar girip kaydedin.";
+                return;
+            }
+
+            var reply = await AiRouter.ChatAsync(new List<GioAnaWeb.Core.Ai.AiChatMessage>
+            {
+                new() { Role = "user", Content = "Yalnızca 'tamam' yaz." }
+            }, temperature: 0);
+
+            chainTestOk = reply.Success;
+            chainTestMsg = reply.Success
+                ? $"✓ Yanıt geldi — sağlayıcı: {reply.Provider}, model: {reply.Model}. Sıra: {hazir}"
+                : $"❌ {reply.Error}  ·  Hazır sağlayıcılar: {hazir}";
+        }
+        catch (Exception ex)
+        {
+            chainTestOk = false;
+            chainTestMsg = $"❌ Hata: {ex.Message}";
+        }
+        finally
+        {
+            testingChain = false;
             StateHasChanged();
         }
     }

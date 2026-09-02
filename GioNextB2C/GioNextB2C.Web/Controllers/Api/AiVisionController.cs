@@ -16,11 +16,25 @@ namespace GioNextB2C.Web.Controllers.Api
     {
         private readonly IImageAiProvider _provider;
         private readonly IWebHostEnvironment _env;
+        private readonly GioNextB2C.Web.Services.RateLimiter _limiter;
 
-        public AiVisionController(IImageAiProvider provider, IWebHostEnvironment env)
+        public AiVisionController(IImageAiProvider provider, IWebHostEnvironment env,
+                                  GioNextB2C.Web.Services.RateLimiter limiter)
         {
             _provider = provider;
             _env = env;
+            _limiter = limiter;
+        }
+
+        /// <summary>
+        /// Görsel üretimi para harcayan bir iş ve bu uçlar kimlik doğrulamasız; hız sınırı olmadan
+        /// bir betik Replicate faturasını tüketebilir. Sınıra takılanlar 429 alır.
+        /// </summary>
+        private IActionResult RateLimited()
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "anon";
+            if (_limiter.Allow("vision", ip, limit: 8, window: System.TimeSpan.FromHours(1))) return null;
+            return StatusCode(429, new { error = "Çok fazla görsel isteği gönderdiniz. Lütfen bir süre sonra tekrar deneyin." });
         }
 
         public class TryOnRequest
@@ -33,6 +47,7 @@ namespace GioNextB2C.Web.Controllers.Api
         [HttpPost("try-on")]
         public async Task<IActionResult> TryOn([FromBody] TryOnRequest req)
         {
+            var limited = RateLimited(); if (limited != null) return limited;
             if (req == null || string.IsNullOrEmpty(req.GarmentImageUrl))
                 return BadRequest(new { error = "garmentImageUrl zorunlu." });
             var humanUrl = await ResolveAbsoluteUrlAsync(req.HumanImageUrl);
@@ -51,6 +66,7 @@ namespace GioNextB2C.Web.Controllers.Api
         [HttpPost("room-placement")]
         public async Task<IActionResult> RoomPlacement([FromBody] RoomPlacementRequest req)
         {
+            var limited = RateLimited(); if (limited != null) return limited;
             if (req == null || string.IsNullOrEmpty(req.RoomImageUrl) || string.IsNullOrEmpty(req.ProductImageUrl))
                 return BadRequest(new { error = "roomImageUrl ve productImageUrl zorunlu." });
             var roomUrl = await ResolveAbsoluteUrlAsync(req.RoomImageUrl);
@@ -69,6 +85,7 @@ namespace GioNextB2C.Web.Controllers.Api
         [HttpPost("recolor")]
         public async Task<IActionResult> Recolor([FromBody] RecolorRequest req)
         {
+            var limited = RateLimited(); if (limited != null) return limited;
             if (req == null || string.IsNullOrEmpty(req.ImageUrl) || string.IsNullOrEmpty(req.HexColor))
                 return BadRequest(new { error = "imageUrl ve hexColor zorunlu." });
             var url = await ResolveAbsoluteUrlAsync(req.ImageUrl);
@@ -81,6 +98,7 @@ namespace GioNextB2C.Web.Controllers.Api
         [HttpPost("upload-photo")]
         public async Task<IActionResult> UploadPhoto([FromForm] IFormFile file)
         {
+            var limited = RateLimited(); if (limited != null) return limited;
             if (file == null || file.Length == 0) return BadRequest(new { error = "Dosya yok." });
             if (file.Length > 8 * 1024 * 1024) return BadRequest(new { error = "Dosya 8MB'tan büyük." });
             var ext = Path.GetExtension(file.FileName)?.ToLowerInvariant();

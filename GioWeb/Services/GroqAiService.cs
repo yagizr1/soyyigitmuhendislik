@@ -1,42 +1,29 @@
-using System.Text;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using GioWeb.Data;
+using GioAnaWeb.Core.Ai;
 
 namespace GioWeb.Services;
 
+/// <summary>
+/// Kurumsal sitenin AI yüzü.
+///
+/// Eskiden burada doğrudan Groq'a HTTP atan 267 satır vardı: tek sağlayıcı, sabit model,
+/// Groq'un kotası dolduğunda sitenin tüm AI özellikleri ölüyordu. Gövde artık ortak katmana
+/// (<see cref="IAiRouter"/>) devrediliyor — Groq, OpenAI, Anthropic, Gemini, OpenRouter,
+/// DeepSeek ve Ollama aynı zincirde, 429 için artan bekleme ve günlük kota da orada.
+///
+/// Sınıfın dışa açık imzaları bilerek korundu: 13 çağıran dosyanın (ProductEdit, Categories,
+/// BlogEdit, PageEdit, Sliders, Collections, AnnouncementEditDialog, AboutEdit, ProjectSectors,
+/// Settings, PublicLayout, Public/ProductDetail, Admin/AiChat) tek satırı değişmedi.
+/// </summary>
 public class GroqAiService
 {
-    private readonly string _configApiKey;
+    private readonly IAiRouter _router;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IDbContextFactory<GioWebDbContext> _dbFactory;
 
-    private const string ApiUrl = "https://api.groq.com/openai/v1/chat/completions";
-    private const string DefaultModel = "llama-3.3-70b-versatile";
-
-    public GroqAiService(IConfiguration config, IHttpClientFactory httpClientFactory, IDbContextFactory<GioWebDbContext> dbFactory)
+    public GroqAiService(IAiRouter router, IHttpClientFactory httpClientFactory)
     {
-        _configApiKey = config["GroqApiKey"] ?? "";
+        _router = router;
         _httpClientFactory = httpClientFactory;
-        _dbFactory = dbFactory;
-    }
-
-    private async Task<string> GetApiKeyAsync()
-    {
-        try
-        {
-            using var db = await _dbFactory.CreateDbContextAsync();
-            var dbKey = await db.SiteSettings
-                .Where(x => x.Key == "groq_api_key")
-                .Select(x => x.Value)
-                .FirstOrDefaultAsync();
-
-            if (!string.IsNullOrWhiteSpace(dbKey))
-                return dbKey;
-        }
-        catch { /* fallback to config */ }
-
-        return _configApiKey;
     }
 
     /// <summary>Metni hedef dile çevirir.</summary>
@@ -85,116 +72,106 @@ public class GroqAiService
         return await ChatAsync(systemPrompt, $"Content: {pageContent}");
     }
 
-    /// <summary>Metni birden fazla dile tek seferde çevirir (Rate limit optimizasyonu için).</summary>
+    /// <summary>Metni birden fazla dile tek seferde çevirir (hız sınırından kaçınmak için).</summary>
     public async Task<Dictionary<string, string>> TranslateBulkAsync(string text, string[] targetLanguages)
     {
-        var results = new Dictionary<string, string>();
+        var results = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(text) || targetLanguages == null || targetLanguages.Length == 0) return results;
 
         var langList = string.Join(", ", targetLanguages);
         var systemPrompt = "You are a professional translator. Translate the given Turkish text to ALL of the following languages: " + langList + ". " +
                           "You MUST provide a translation for EVERY language listed. Do NOT skip any language. " +
-                          "Respond ONLY with a valid JSON object where keys are the exact language names and values are the translations. " +
+                          "Respond ONLY with a valid JSON object where keys are the exact language names given above and values are the translations. " +
                           "Do NOT add any explanation, markdown formatting, or extra text. " +
                           "Example for 3 languages: {\"English\": \"Hello\", \"German\": \"Hallo\", \"French\": \"Bonjour\"}";
 
         var userPrompt = $"Translate this Turkish text to ALL {targetLanguages.Length} languages ({langList}):\n\n{text}";
-        
+
         var jsonResponse = await ChatAsync(systemPrompt, userPrompt);
+
         try
         {
-            // Clean markdown wrapping if AI returned it
-            var cleanJson = jsonResponse.Trim();
-            if (cleanJson.StartsWith("```json")) cleanJson = cleanJson.Substring(7);
-            if (cleanJson.StartsWith("```")) cleanJson = cleanJson.Substring(3);
-            if (cleanJson.EndsWith("```")) cleanJson = cleanJson.Substring(0, cleanJson.Length - 3);
-            cleanJson = cleanJson.Trim();
-            
-            // Extract JSON object if there's leading/trailing text
-            var startIdx = cleanJson.IndexOf('{');
-            var endIdx = cleanJson.LastIndexOf('}');
-            if (startIdx >= 0 && endIdx > startIdx)
+            var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(ExtractJsonObject(jsonResponse));
+            if (parsed == null) return results;
+
+            foreach (var kv in parsed) results[kv.Key] = kv.Value;
+
+            // Çağıran taraf sözlüğü kendi dil adıyla arıyor ("Deutsch", "Español"…) ama model
+            // İngilizce karşılığını döndürebiliyor ("German", "Spanish") — bu durumda çeviri
+            // sessizce kayboluyordu. İstenen adı bulamayanlar için eş ad köprüsü kuruyoruz.
+            foreach (var requested in targetLanguages)
             {
-                cleanJson = cleanJson.Substring(startIdx, endIdx - startIdx + 1);
+                if (results.ContainsKey(requested)) continue;
+                var alias = AliasesFor(requested).FirstOrDefault(a => results.ContainsKey(a));
+                if (alias != null) results[requested] = results[alias];
             }
-            
-            var dictionary = JsonSerializer.Deserialize<Dictionary<string, string>>(cleanJson);
-            if (dictionary != null) return dictionary;
+
+            return results;
         }
-        catch { /* Fallback or logging */ }
-
-        return results;
+        catch
+        {
+            return results;
+        }
     }
 
-    /// <summary>Genel AI sohbet (Alias for ChatAsync).</summary>
-    public virtual async Task<string> GetChatResponseAsync(string userMessage)
+    /// <summary>Bir dil adının bilinen diğer yazımları (yerel ad ↔ İngilizce ad).</summary>
+    private static IEnumerable<string> AliasesFor(string language)
     {
-        return await ChatAsync("You are a helpful assistant.", userMessage);
+        var pairs = new[]
+        {
+            new[] { "English", "İngilizce", "Ingilizce" },
+            new[] { "German", "Deutsch", "Almanca" },
+            new[] { "French", "Français", "Francais", "Fransızca" },
+            new[] { "Spanish", "Español", "Espanol", "İspanyolca" },
+            new[] { "Italian", "Italiano", "İtalyanca" },
+            new[] { "Portuguese", "Português", "Portugues", "Portekizce" },
+            new[] { "Arabic", "العربية", "Arapça" },
+            new[] { "Russian", "Русский", "Rusça" },
+            new[] { "Turkish", "Türkçe", "Turkce" },
+        };
+
+        foreach (var group in pairs)
+            if (group.Any(g => string.Equals(g, language, StringComparison.OrdinalIgnoreCase)))
+                return group.Where(g => !string.Equals(g, language, StringComparison.OrdinalIgnoreCase));
+
+        return Array.Empty<string>();
     }
 
-    /// <summary>Genel AI sohbet.</summary>
+    /// <summary>Model yanıtından JSON gövdesini ayıklar (```json sarmalı ve önek/sonek metni eler).</summary>
+    private static string ExtractJsonObject(string raw)
+    {
+        var s = (raw ?? "").Trim();
+        if (s.StartsWith("```json")) s = s.Substring(7);
+        else if (s.StartsWith("```")) s = s.Substring(3);
+        if (s.EndsWith("```")) s = s.Substring(0, s.Length - 3);
+        s = s.Trim();
+
+        var start = s.IndexOf('{');
+        var end = s.LastIndexOf('}');
+        return start >= 0 && end > start ? s.Substring(start, end - start + 1) : s;
+    }
+
+    /// <summary>Genel AI sohbet (ChatAsync için kısayol).</summary>
+    public virtual async Task<string> GetChatResponseAsync(string userMessage)
+        => await ChatAsync("You are a helpful assistant.", userMessage);
+
+    /// <summary>
+    /// Genel AI sohbet. Hata durumunda köşeli parantezli kısa bir metin döner —
+    /// çağıranların hepsi doğrudan ekrana bastığı için bu biçim korundu.
+    /// </summary>
     public async Task<string> ChatAsync(string systemPrompt, string userMessage)
     {
-        var apiKey = await GetApiKeyAsync();
-        if (string.IsNullOrWhiteSpace(apiKey)) return "[API anahtarı tanımlı değil]";
-
-        int retryCount = 0;
-        const int maxRetries = 3;
-
-        while (retryCount < maxRetries)
+        var messages = new List<AiChatMessage>
         {
-            try
-            {
-                var client = _httpClientFactory.CreateClient();
-                client.DefaultRequestHeaders.Clear();
-                client.DefaultRequestHeaders.Add("Authorization", $"Bearer {apiKey}");
+            new() { Role = "system", Content = systemPrompt },
+            new() { Role = "user", Content = userMessage }
+        };
 
-                var requestBody = new
-                {
-                    model = DefaultModel,
-                    messages = new[]
-                    {
-                        new { role = "system", content = systemPrompt },
-                        new { role = "user", content = userMessage }
-                    },
-                    temperature = 0.3,
-                    max_tokens = 4096
-                };
+        // 0.3: içerik üretiminde tutarlılık, yaratıcılıktan önce gelir (eski davranış).
+        var result = await _router.ChatAsync(messages, temperature: 0.3);
 
-                var response = await client.PostAsync(ApiUrl,
-                    new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json"));
-
-                if (response.IsSuccessStatusCode)
-                {
-                    var json = await response.Content.ReadAsStringAsync();
-                    using var doc = JsonDocument.Parse(json);
-                    return doc.RootElement
-                        .GetProperty("choices")[0]
-                        .GetProperty("message")
-                        .GetProperty("content")
-                        .GetString()?.Trim() ?? "[Yanıt alınamadı]";
-                }
-                
-                if ((int)response.StatusCode == 429) // Too Many Requests
-                {
-                    retryCount++;
-                    if (retryCount < maxRetries)
-                    {
-                        await Task.Delay(1500 * retryCount); // Giderek artan bekleme süresi
-                        continue;
-                    }
-                }
-
-                return $"[Hata: {response.StatusCode}]";
-            }
-            catch (Exception ex)
-            {
-                if (retryCount >= maxRetries - 1) return $"[Hata: {ex.Message}]";
-                retryCount++;
-                await Task.Delay(1000);
-            }
-        }
-        return "[Hata: Maksimum deneme sayısına ulaşıldı]";
+        if (!result.Success) return $"[Hata: {result.Error}]";
+        return (result.Content ?? "").Trim() is { Length: > 0 } text ? text : "[Yanıt alınamadı]";
     }
 
     /// <summary>Admin asistan sohbeti.</summary>
@@ -208,35 +185,36 @@ public class GroqAiService
         return await ChatAsync(systemPrompt, userMessage);
     }
 
-    /// <summary>Web sitesinden metin içeriği çeker.</summary>
+    /// <summary>Web sitesinden metin içeriği çeker. (GioWeb'e özgü — içe aktarma akışı kullanıyor.)</summary>
     public async Task<string> ScrapeWebsiteAsync(string url)
     {
         if (string.IsNullOrWhiteSpace(url)) return "";
         try
         {
             var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.Clear();
             client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
             client.DefaultRequestHeaders.Add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8");
             client.DefaultRequestHeaders.Add("Accept-Language", "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7");
-            
+
             var html = await client.GetStringAsync(url);
-            
-            // Gereksiz bölümleri temizle
-            var text = System.Text.RegularExpressions.Regex.Replace(html, "<script.*?</script>", "", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            text = System.Text.RegularExpressions.Regex.Replace(text, "<style.*?</style>", "", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            text = System.Text.RegularExpressions.Regex.Replace(text, "<nav.*?</nav>", "", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            text = System.Text.RegularExpressions.Regex.Replace(text, "<footer.*?</footer>", "", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            
-            // HTML etiketlerini temizle ama blok etiketleri arasına boşluk koy
+
+            var opts = System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+            var text = System.Text.RegularExpressions.Regex.Replace(html, "<script.*?</script>", "", opts);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "<style.*?</style>", "", opts);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "<nav.*?</nav>", "", opts);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "<footer.*?</footer>", "", opts);
+
+            // Blok etiketleri arasına satır sonu koy, kalan etiketleri boşlukla değiştir.
             text = System.Text.RegularExpressions.Regex.Replace(text, "<(div|p|br|tr|td|li|h1|h2|h3|h4|h5|h6).*?>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             text = System.Text.RegularExpressions.Regex.Replace(text, "<.*?>", " ");
-            
+
             text = System.Net.WebUtility.HtmlDecode(text);
-            text = System.Text.RegularExpressions.Regex.Replace(text, @"\n\s*\n", "\n").Trim(); // Boş satırları düzenle
-            text = System.Text.RegularExpressions.Regex.Replace(text, @" +", " "); // Fazla boşlukları temizle
-            
-            // 15000 karakter içeriğin %80-90'ını kapsayacaktır (modern LLM'ler için uygun)
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\n\s*\n", "\n").Trim();
+            text = System.Text.RegularExpressions.Regex.Replace(text, @" +", " ");
+
+            // 15000 karakter içeriğin büyük kısmını kapsar ve istem sınırını aşmaz.
             return text.Length > 15000 ? text.Substring(0, 15000) : text;
         }
         catch (Exception ex)

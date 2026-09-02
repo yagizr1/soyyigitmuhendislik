@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using QuestPDF;
 using QuestPDF.Infrastructure;
 using Microsoft.AspNetCore.Builder;
+using GioAnaWeb.Core.Ai;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -182,12 +183,15 @@ namespace GioNextB2C.Web
             services.AddScoped<GioNextB2C.Web.Services.Ai.IImageAiProvider, GioNextB2C.Web.Services.Ai.ReplicateImageProvider>();
             services.AddSingleton<GioNextB2C.Web.Services.ILocalizationService, GioNextB2C.Web.Services.LocalizationService>();
 
-            // Faz 7 — AI sağlayıcı abstraction
-            services.AddHttpClient("ai-groq");
-            services.AddHttpClient("ai-openai");
-            services.AddSingleton<GioNextB2C.Web.Services.Ai.GroqAiProvider>();
-            services.AddSingleton<GioNextB2C.Web.Services.Ai.OpenAiProvider>();
-            services.AddSingleton<GioNextB2C.Web.Services.Ai.IAiRouter, GioNextB2C.Web.Services.Ai.AiRouter>();
+            // AI sağlayıcı katmanı artık GioAnaWeb.Core/Ai'de — Groq, OpenAI, Anthropic, Gemini,
+            // OpenRouter, DeepSeek ve Ollama tek zincirde; sıra, yedekleme, 429 beklemesi ve
+            // günlük kota orada. Panel ayarları (ai.json) aşağıdaki adaptörle okunuyor.
+            services.AddSingleton<GioNextB2C.Web.Services.AISettingsService>();
+            services.AddSingleton<GioAnaWeb.Core.Ai.IAiSettingsSource,
+                                  GioNextB2C.Web.Services.Ai.AiSettingsSourceAdapter>();
+            services.AddGioAi(Configuration);
+            // Halka açık AI uçlarında kötüye kullanımı yavaşlatan hız sınırı.
+            services.AddSingleton<GioNextB2C.Web.Services.RateLimiter>();
             services.AddScoped<GioNextB2C.Web.Services.Ai.IAiAssistantService, GioNextB2C.Web.Services.Ai.AiAssistantService>();
             services.AddScoped<GioNextB2C.Web.Services.Ai.IAiContentService, GioNextB2C.Web.Services.Ai.AiContentService>();
             services.AddScoped<GioNextB2C.Web.Services.Ai.ISemanticSearchService, GioNextB2C.Web.Services.Ai.SemanticSearchService>();
@@ -244,7 +248,6 @@ namespace GioNextB2C.Web
             services.AddServerSideBlazor();
             services.AddRadzenComponents();
             services.AddDbContext<NatraDbContext>();
-            services.AddSingleton<GioNextB2C.Web.Services.AISettingsService>();
 
             // Faz 8 — SignalR canlı destek
             services.AddSignalR();

@@ -7,6 +7,7 @@ using GioWeb.Models;
 using GioWeb.Services;
 using GioWeb.Services.Scraping;
 using GioWeb.Services.Scraping.Brands;
+using GioAnaWeb.Core.Ai;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -53,6 +54,11 @@ if (!string.IsNullOrEmpty(connectionString))
 
 // Services
 builder.Services.AddScoped<AuthService>();
+// Ortak AI katmanı: Groq + OpenAI + Anthropic + Gemini + OpenRouter + DeepSeek + Ollama,
+// sıra/yedekleme/429 beklemesi ve günlük kota GioAnaWeb.Core/Ai'de. GroqAiService artık
+// bunun ince bir sarmalayıcısı — 13 çağıran sayfa değişmedi.
+builder.Services.AddSingleton<GioAnaWeb.Core.Ai.IAiSettingsSource, GioWeb.Services.SiteAiSettingsSource>();
+builder.Services.AddGioAi(builder.Configuration);
 builder.Services.AddScoped<GroqAiService>();
 builder.Services.AddScoped<LocalizationService>();
 builder.Services.AddScoped<AnalyticsService>();

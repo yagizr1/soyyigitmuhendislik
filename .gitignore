@@ -52,3 +52,7 @@ __MACOSX/
 
 # Yerel SQLite dosyaları
 *.db
+
+# AI sağlayıcı anahtarları — panelden yazılır, depoya girmemeli.
+# (Bu dosya daha önce takip ediliyordu; git geçmişinde duran anahtarı iptal edip yenileyin.)
+**/ai.json

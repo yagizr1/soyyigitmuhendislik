@@ -1,0 +1,120 @@
+@inject NotificationService NotificationService
+@inject GioNextB2C.Web.Services.Ai.IAiContentService AiContent
+
+@*
+    "AI ile Açıklama Üret".
+
+    /admin/ai/describe-product ucu ve IAiContentService.GenerateProductDescriptionsAsync
+    yazılmıştı ama hiçbir arayüzden çağrılmıyordu — panelde yalnızca çeviri düğmesi vardı.
+    Servis üç varyant üretiyor (kısa / uzun / SEO); hangisinin nereye yazılacağına
+    yönetici karar versin diye üçünü de gösterip tek tıkla uygulatıyoruz.
+*@
+
+<button type="button" @onclick="Generate" disabled="@(_loading || ProductId <= 0)"
+        title="@(ProductId <= 0 ? "Önce ürünü kaydedin" : "Ürün bilgilerinden açıklama üret")"
+        style="background:linear-gradient(135deg,#0ea5e9,#0369a1);color:#fff;border:none;padding:9px 18px;border-radius:10px;font-weight:700;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 3px 10px rgba(14,165,233,.32);@((_loading || ProductId <= 0) ? "opacity:.55;cursor:not-allowed;" : "")">
+    @if (_loading)
+    {
+        <span class="material-icons" style="font-size:16px;animation:adpspin 1s linear infinite;">sync</span>
+        <span>Üretiliyor…</span>
+    }
+    else
+    {
+        <span class="material-icons" style="font-size:16px;">auto_awesome</span>
+        <span>AI ile Açıklama Üret</span>
+    }
+</button>
+
+@if (_results.Count > 0)
+{
+    <div style="margin-top:12px;border:1px solid var(--gw-border,#e5e7eb);border-radius:12px;padding:12px;background:#f8fafc;max-height:320px;overflow:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:.85rem;">AI önerileri</strong>
+            <button type="button" @onclick="() => _results.Clear()"
+                    style="background:transparent;border:none;cursor:pointer;font-size:1rem;line-height:1;">×</button>
+        </div>
+        @for (var i = 0; i < _results.Count; i++)
+        {
+            var index = i;
+            var label = index switch { 0 => "Kısa", 1 => "Uzun", 2 => "SEO", _ => $"Öneri {index + 1}" };
+            <div style="margin-bottom:10px;padding:10px;background:#fff;border-radius:8px;border:1px solid #e5e7eb;">
+                <div style="font-size:.72rem;font-weight:700;color:#0369a1;margin-bottom:4px;">@label</div>
+                <div style="font-size:.82rem;white-space:pre-wrap;">@_results[index]</div>
+                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                    @if (OnApplyShort.HasDelegate)
+                    {
+                        <button type="button" @onclick="() => Apply(OnApplyShort, _results[index])" style="@_applyStyle">Kısa açıklamaya yaz</button>
+                    }
+                    @if (OnApplyLong.HasDelegate)
+                    {
+                        <button type="button" @onclick="() => Apply(OnApplyLong, _results[index])" style="@_applyStyle">Uzun açıklamaya yaz</button>
+                    }
+                    @if (OnApplySeo.HasDelegate)
+                    {
+                        <button type="button" @onclick="() => Apply(OnApplySeo, _results[index])" style="@_applyStyle">Meta açıklamaya yaz</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<style>@@keyframes adpspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+
+@code {
+    [Parameter] public int ProductId { get; set; }
+    /// <summary>Modelin yönlendirilmesi için virgülle ayrılmış anahtar kelimeler (isteğe bağlı).</summary>
+    [Parameter] public string Keywords { get; set; } = "";
+    [Parameter] public EventCallback<string> OnApplyShort { get; set; }
+    [Parameter] public EventCallback<string> OnApplyLong { get; set; }
+    [Parameter] public EventCallback<string> OnApplySeo { get; set; }
+
+    private bool _loading;
+    private List<string> _results = new();
+
+    private const string _applyStyle =
+        "background:#0369a1;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:.72rem;font-weight:600;cursor:pointer;";
+
+    private async Task Generate()
+    {
+        if (ProductId <= 0)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Önce kaydedin",
+                "Açıklama üretebilmek için ürünün kayıtlı olması gerekiyor.");
+            return;
+        }
+
+        _loading = true;
+        _results.Clear();
+        StateHasChanged();
+
+        try
+        {
+            var list = await AiContent.GenerateProductDescriptionsAsync(ProductId, Keywords ?? "");
+            _results = list ?? new List<string>();
+
+            // Servis hata metnini de liste olarak döndürüyor; kullanıcıya öneri gibi göstermeyelim.
+            if (_results.Count == 1 && (_results[0].StartsWith("AI hatası") || _results[0] == "Ürün bulunamadı"))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Üretilemedi", _results[0]);
+                _results.Clear();
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Apply(EventCallback<string> target, string text)
+    {
+        await target.InvokeAsync(text);
+        NotificationService.Notify(NotificationSeverity.Success, "Uygulandı",
+            "Metin alana yazıldı — kaydetmeyi unutmayın.", 2500);
+    }
+}
