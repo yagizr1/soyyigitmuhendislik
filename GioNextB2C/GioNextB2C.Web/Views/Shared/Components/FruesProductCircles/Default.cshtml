@@ -96,7 +96,7 @@
                         <div class="frues-card-info">
                             <a href="@href" class="frues-card-name-link">@name</a>
                             <div class="frues-card-price-row">
-                                @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData))
+                                @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "hideRequestBadge", true } })
                             </div>
                         </div>
                     </div>

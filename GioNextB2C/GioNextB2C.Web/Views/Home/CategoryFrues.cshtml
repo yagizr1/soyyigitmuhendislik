@@ -297,7 +297,7 @@
                                     <div class="frues-card-body">
                                         <h3 class="frues-card-name"><a href="@pUrl">@name</a></h3>
                                         <div class="frues-card-price-row">
-                                            @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "kurussuz", true } })
+                                            @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "kurussuz", true }, { "hideRequestBadge", true } })
                                         </div>
                                     </div>
                                 </article>

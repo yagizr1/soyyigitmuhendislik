@@ -8,14 +8,22 @@
       priceCss  fiyatın sınıfı           (varsayılan: frues-card-price)
       oldCss    üstü çizili eski fiyat   (varsayılan: frues-card-old-price)
       kurussuz  kuruşsuz biçim (kartlar) (varsayılan: false)
+      hideRequestBadge  fiyatı yoksa hiçbir şey yazma (varsayılan: false)
+
+    hideRequestBadge kartlarda kullanılıyor: kartın üzerine gelince zaten "Fiyat Alınız"
+    ipucu çıkıyor, aynı metni bir de adın altında yazmak tekrar oluyordu.
 *@
 @{
     var _porPriceCss = ViewData["priceCss"] as string ?? "frues-card-price";
     var _porOldCss = ViewData["oldCss"] as string ?? "frues-card-old-price";
     var _porKurussuz = (ViewData["kurussuz"] as bool?) ?? false;
     var _porOnRequest = Model.IsPriceOnRequest();
+    var _porHide = (ViewData["hideRequestBadge"] as bool?) ?? false;
 }
-<span class="@_porPriceCss@(_porOnRequest ? " frues-price-request" : "")">@Model.Text(_porKurussuz)</span>
+@if (!(_porOnRequest && _porHide))
+{
+    <span class="@_porPriceCss@(_porOnRequest ? " frues-price-request" : "")">@Model.Text(_porKurussuz)</span>
+}
 @if (Model.HasDiscount())
 {
     <span class="@_porOldCss">@PriceDisplay.Format(Model.satisFiyati1, _porKurussuz)</span>
