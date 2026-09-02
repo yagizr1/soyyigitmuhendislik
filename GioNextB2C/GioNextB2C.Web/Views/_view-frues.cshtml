@@ -75,8 +75,8 @@
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901b">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902o">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902a">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902q">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902b">
     @if (_hasThemeCss)
     {
         <link rel="stylesheet" href="~/Content/assets-frontend/css/@(theme).css">
@@ -142,6 +142,9 @@
         };
         // AJAX ile drawer içeriğini yenile (popup kapanmaz, sayfa reload edilmez)
         window.fruesRefreshCartDrawer = function () {
+            // Yenilenirken içerik bayat kalıyordu; kısa bir meşgul durumu gösteriyoruz.
+            var busy = document.getElementById('fruesCartDrawer');
+            if (busy) busy.classList.add('is-busy');
             return fetch('/frues-cart-drawer-html', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function (r) { return r.text(); })
                 .then(function (html) {
@@ -323,8 +326,15 @@
         var currentId = null;
         window.fruesQuickView = function (id) {
             currentId = id;
+
+            // Pencere önce açılıp iskelet gösteriyor: eskiden yanıt gelene kadar
+            // tıklamanın hiçbir karşılığı yoktu, kullanıcı iki kez tıklıyordu.
+            modal.classList.add('open', 'is-loading');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+
             fetch('/quickview/' + id).then(function (r) { return r.json(); }).then(function (d) {
-                if (!d.success) return;
+                if (!d.success) { window.fruesQuickViewClose(); return; }
                 document.getElementById('fruesQvImg').src = d.image || '/Content/assets-frontend/images/image-not-available.png';
                 document.getElementById('fruesQvImg').alt = d.name;
                 document.getElementById('fruesQvTitle').textContent = d.name;
@@ -376,13 +386,11 @@
                     starsEl.innerHTML = '<i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i>';
                     rTextEl.textContent = 'Henüz yorum yok';
                 }
-                modal.classList.add('open');
-                modal.setAttribute('aria-hidden', 'false');
-                document.body.style.overflow = 'hidden';
-            });
+                modal.classList.remove('is-loading');
+            }).catch(function () { window.fruesQuickViewClose(); });
         };
         window.fruesQuickViewClose = function () {
-            modal.classList.remove('open');
+            modal.classList.remove('open', 'is-loading');
             modal.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = '';
         };

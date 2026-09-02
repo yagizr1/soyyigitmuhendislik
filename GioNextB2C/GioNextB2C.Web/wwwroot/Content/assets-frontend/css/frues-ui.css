@@ -580,3 +580,42 @@
 /* Ücretsiz kargo ilerlemesi — eşik aşılınca çubuk da başarı rengine döner. */
 .fx-ship-progress .fx-progress { margin-top: 10px; }
 .fx-ship-progress.is-reached .fx-progress__bar { background: var(--success); }
+
+/* ── İskelet yükleme ──────────────────────────────────────────────────────────
+   Yalnızca AJAX ile gelen iki yerde: hızlı bakış ve sepet çekmecesi. Sayfalar
+   sunucuda render edildiği için listelerde iskelet göstermek yapay bekleme olurdu. */
+@keyframes fruesShimmer { from { background-position: -220px 0; } to { background-position: 220px 0; } }
+
+.frues-skeleton,
+.frues-quickview-modal.is-loading .frues-quickview-title,
+.frues-quickview-modal.is-loading .frues-quickview-desc,
+.frues-quickview-modal.is-loading .frues-quickview-rating-row,
+.frues-quickview-modal.is-loading .frues-quickview-price-row {
+    color: transparent !important;
+    border-radius: 6px;
+    background-color: var(--surface-2);
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent);
+    background-repeat: no-repeat;
+    background-size: 220px 100%;
+    animation: fruesShimmer 1.1s linear infinite;
+}
+.frues-quickview-modal.is-loading .frues-quickview-title { min-height: 1.6em; }
+.frues-quickview-modal.is-loading .frues-quickview-desc { min-height: 4em; }
+/* Yüklenirken görsel ve aksiyonlar boş bir kutu gibi durmasın. */
+.frues-quickview-modal.is-loading .frues-quickview-img img { opacity: 0; }
+.frues-quickview-modal.is-loading .frues-quickview-img { background: var(--surface-2); animation: fruesShimmer 1.1s linear infinite; background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-primary) 6%, transparent), transparent); background-repeat: no-repeat; background-size: 220px 100%; }
+.frues-quickview-modal.is-loading .frues-quickview-qty-row,
+.frues-quickview-modal.is-loading .frues-quickview-buy { opacity: .35; pointer-events: none; }
+
+/* Sepet çekmecesi yenilenirken kısa bir meşgul durumu. */
+.frues-cart-drawer.is-busy .frues-cart-drawer-list,
+.frues-cart-drawer.is-busy .frues-cart-drawer-foot { opacity: .5; transition: opacity .15s ease; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .frues-skeleton,
+    .frues-quickview-modal.is-loading .frues-quickview-title,
+    .frues-quickview-modal.is-loading .frues-quickview-desc,
+    .frues-quickview-modal.is-loading .frues-quickview-rating-row,
+    .frues-quickview-modal.is-loading .frues-quickview-price-row,
+    .frues-quickview-modal.is-loading .frues-quickview-img { animation: none; }
+}
