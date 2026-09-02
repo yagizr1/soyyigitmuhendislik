@@ -342,6 +342,16 @@ namespace GioNextB2C.Web
                 EnsureColumn(cs, "Settings", "FeaturesVisible", "TINYINT(1) NULL", logger);
                 EnsureColumn(cs, "Settings", "CategoryShowcaseCount", "INT NULL", logger);
                 EnsureColumn(cs, "Settings", "CategoryMegaMenu", "VARCHAR(20) NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonDiscountOn", "TINYINT(1) NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonDiscountColor", "VARCHAR(20) NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonSaleOn", "TINYINT(1) NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonSaleColor", "VARCHAR(20) NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonRequestOn", "TINYINT(1) NULL", logger);
+                // TEXT, VARCHAR değil: Settings 141 kolona ulaştı ve MySQL'in 65535 baytlık
+                // satır sınırına dayandı ("Row size too large"). TEXT satırda yalnız işaretçi
+                // tutar, sınıra neredeyse hiç yüklenmez — AboutText de aynı sebeple TEXT.
+                EnsureColumn(cs, "Settings", "RibbonRequestText", "TEXT NULL", logger);
+                EnsureColumn(cs, "Settings", "RibbonRequestColor", "VARCHAR(20) NULL", logger);
                 EnsureColumn(cs, "Order", "ProductVariantId", "INT NULL", logger);
                 EnsureColumn(cs, "Order", "VariantSummary", "VARCHAR(255) NULL", logger);
                 foreach (var l in new[] { "En", "Ar", "De", "Fr", "Ru", "Es", "It" })

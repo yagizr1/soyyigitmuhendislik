@@ -921,7 +921,7 @@ body.frues-cart-drawer-open { overflow: hidden; }
     position: absolute; top: 16px; right: -34px;
     width: 120px; height: 22px;
     /* Tek kırmızı ailesi, token'dan türetiliyor: koyu modda ve 35 marka varyantında tutarlı. */
-    background: linear-gradient(180deg, var(--danger) 0%, color-mix(in srgb, var(--danger) 78%, #000) 100%);
+    background: linear-gradient(180deg, var(--ribbon-c) 0%, color-mix(in srgb, var(--ribbon-c) 78%, #000) 100%);
     color: #fff;
     transform: rotate(45deg);
     display: flex; align-items: center; justify-content: center;
@@ -936,6 +936,20 @@ body.frues-cart-drawer-open { overflow: hidden; }
 }
 /* Şerit 120px sabit ve kırpılıyor; "СКИДКА"/"ANGEBOT" gibi uzun karşılıklar taşmasın diye
    punto ve harf aralığı kelime uzunluğuna göre esniyor. */
+/* Rozet türü rengi belirler; --ribbon-* panelden gelir, yoksa tema token'ına düşer.
+   Gradyan/eğim/gölge aynı kalıyor, yalnız renk kaynağı değişti. */
+.frues-card-sale-ribbon { --ribbon-c: var(--danger); }
+.frues-card-sale-ribbon.is-discount { --ribbon-c: var(--ribbon-discount, var(--danger)); }
+.frues-card-sale-ribbon.is-sale     { --ribbon-c: var(--ribbon-sale, var(--success)); }
+.frues-card-sale-ribbon.is-request  { --ribbon-c: var(--ribbon-request, #4b5563); }
+
+/* İndirim rozeti kapatıldığında kartın dışındaki iki yer de kapansın; yalnız kartta
+   işleseydi "kapattım ama ürün detayında hâlâ çıkıyor" durumu olurdu. */
+body[data-ribbon-discount="off"] .frues-card-sale-ribbon.is-discount,
+body[data-ribbon-discount="off"] .frues-pd-sale-ribbon,
+body[data-ribbon-discount="off"] .frues-pd-save-badge,
+body[data-ribbon-discount="off"] .frues-quickview-save-badge { display: none !important; }
+
 .frues-card-sale-ribbon span { font-size: clamp(0.5rem, 0.58rem, 0.62rem); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; white-space: nowrap; max-width: 108px; overflow: hidden; text-overflow: clip; }
 
 /* Kartlar sırayla, aşağıdan yukarı belirir — ızgara tek blok hâlinde "yapışmasın".
@@ -986,8 +1000,15 @@ body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-frame img
 .frues-card-fav-left.active svg { fill: currentColor; }
 .frues-card-fav-left[data-tip]:hover::before { content: attr(data-tip); position: absolute; top: 50%; left: calc(100% + 8px); transform: translateY(-50%); background: var(--btn-dark-bg); color: var(--btn-dark-color); font-size: .68rem; font-weight: 600; padding: 5px 10px; border-radius: 3px; white-space: nowrap; pointer-events: none; z-index: 100; }
 
-.frues-card-hover-actions { position: absolute; left: 50%; bottom: 28%; transform: translate(-50%, 0); display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, bottom 0.3s cubic-bezier(.4,0,.2,1); z-index: 10; }
-.frues-product-card:hover .frues-card-hover-actions { opacity: 1; pointer-events: auto; bottom: 38%; }
+/* İkonlar görselin ALTINA yakın duruyor (referans temadaki gibi); önceden bottom:28%/38%
+   ile ortaya yakın çıkıp ürünün gövdesini kapatıyordu. Yüzde yerine piksel: kart boyutu
+   değişince şeritle çakışma öngörülemez oluyordu. */
+.frues-card-hover-actions { position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 0); display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, bottom 0.3s cubic-bezier(.4,0,.2,1); z-index: 10; }
+.frues-product-card:hover .frues-card-hover-actions { opacity: 1; pointer-events: auto; bottom: 18px; }
+/* "ŞİMDİ KEŞFET" katmanı çerçevenin alt 64px'ini kaplıyor ve o da hover'da beliriyor;
+   ikonlar onun üstüne alınmazsa yazının üzerine biniyorlar. */
+.frues-product-card.has-discover .frues-card-hover-actions { bottom: 68px; }
+.frues-product-card.has-discover:hover .frues-card-hover-actions { bottom: 76px; }
 .frues-card-action { width: 38px; height: 38px; border-radius: 50%; background: var(--surface); color: var(--text-primary); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease; position: relative; z-index: 11; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .frues-card-action:hover { background: var(--btn-dark-bg); color: var(--btn-dark-color); transform: translateY(-2px); }
 

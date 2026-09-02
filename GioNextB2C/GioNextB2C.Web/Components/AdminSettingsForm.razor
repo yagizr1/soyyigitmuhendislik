@@ -427,6 +427,83 @@
                 </div>
             </div>
 
+            <div class="fs-section orange">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">sell</span></div>
+                    <div><h4>Ürün Kartı Rozetleri</h4><p>Kartın köşesindeki şerit. Bir üründe en fazla biri görünür: indirim varsa İNDİRİM, yoksa fiyatı varsa SATIŞ, o da yoksa fiyat alınız rozeti.</p></div>
+                </div>
+                <div class="fs-body">
+                    <style>
+                        .rb-row { display:grid; grid-template-columns: 150px auto 1fr; gap:14px; align-items:center; padding:12px 0; border-bottom:1px solid #f1f3f5; }
+                        .rb-row:last-child { border-bottom:none; }
+                        .rb-ad { font-weight:700; color:#111; font-size:.95rem; }
+                        .rb-sw { width:48px;height:26px;border-radius:999px;border:none;position:relative;cursor:pointer;transition:background .2s; }
+                        .rb-sw span { position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;display:block; }
+                        .rb-renk { display:flex; align-items:center; gap:8px; }
+                        .rb-renk input[type=color] { width:46px;height:34px;padding:2px;cursor:pointer;border:1px solid #dee2e6;border-radius:6px;background:#fff; }
+                        .rb-kod { font-family:monospace; font-size:.78rem; color:#6b7280; }
+                        .rb-not { font-size:.78rem; color:#6b7280; margin-top:10px; line-height:1.4; }
+                    </style>
+
+                    @{
+                        var rbInd = settings.RibbonDiscountOn ?? true;
+                        var rbSat = settings.RibbonSaleOn ?? true;
+                        var rbFiy = settings.RibbonRequestOn ?? false;
+                    }
+
+                    <div class="rb-row">
+                        <span class="rb-ad">İNDİRİM</span>
+                        <button class="rb-sw" style="@($"background:{(rbInd ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.RibbonDiscountOn = !(settings.RibbonDiscountOn ?? true))">
+                            <span style="@($"left:{(rbInd ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div class="rb-renk">
+                            <input type="color" value="@(string.IsNullOrWhiteSpace(settings.RibbonDiscountColor) ? "#dc2626" : settings.RibbonDiscountColor)"
+                                   @onchange="@((ChangeEventArgs e) => settings.RibbonDiscountColor = e.Value?.ToString())" />
+                            <span class="rb-kod">@(string.IsNullOrWhiteSpace(settings.RibbonDiscountColor) ? "varsayılan kırmızı" : settings.RibbonDiscountColor)</span>
+                        </div>
+                    </div>
+
+                    <div class="rb-row">
+                        <span class="rb-ad">SATIŞ</span>
+                        <button class="rb-sw" style="@($"background:{(rbSat ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.RibbonSaleOn = !(settings.RibbonSaleOn ?? true))">
+                            <span style="@($"left:{(rbSat ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div class="rb-renk">
+                            <input type="color" value="@(string.IsNullOrWhiteSpace(settings.RibbonSaleColor) ? "#16a34a" : settings.RibbonSaleColor)"
+                                   @onchange="@((ChangeEventArgs e) => settings.RibbonSaleColor = e.Value?.ToString())" />
+                            <span class="rb-kod">@(string.IsNullOrWhiteSpace(settings.RibbonSaleColor) ? "varsayılan yeşil" : settings.RibbonSaleColor)</span>
+                        </div>
+                    </div>
+
+                    <div class="rb-row">
+                        <span class="rb-ad">Fiyat Alınız</span>
+                        <button class="rb-sw" style="@($"background:{(rbFiy ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.RibbonRequestOn = !(settings.RibbonRequestOn ?? false))">
+                            <span style="@($"left:{(rbFiy ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div class="rb-renk">
+                            <input type="color" value="@(string.IsNullOrWhiteSpace(settings.RibbonRequestColor) ? "#4b5563" : settings.RibbonRequestColor)"
+                                   @onchange="@((ChangeEventArgs e) => settings.RibbonRequestColor = e.Value?.ToString())" />
+                            <span class="rb-kod">@(string.IsNullOrWhiteSpace(settings.RibbonRequestColor) ? "varsayılan koyu gri" : settings.RibbonRequestColor)</span>
+                        </div>
+                    </div>
+
+                    @if (rbFiy)
+                    {
+                        <div class="form-row" style="margin-top:12px;">
+                            <label>Rozette yazacak metin</label>
+                            <input type="text" maxlength="20" @bind="settings.RibbonRequestText" placeholder="Fiyat Alınız" />
+                            <div class="help">Şerit dar — en fazla 20 karakter, kısa tutun. Boş bırakırsanız "Fiyat Alınız" yazar.</div>
+                        </div>
+                    }
+
+                    <p class="rb-not">
+                        <span class="material-icons" style="font-size:.95rem;vertical-align:-2px;">info</span>
+                        Fiyatı girilmemiş ürünlerde rozet varsayılan olarak <b>kapalı</b> gelir; mağazanızda fiyatsız ürün çoksa açtığınızda neredeyse her kartta şerit belirir.
+                        İNDİRİM anahtarı ürün detay sayfasındaki şeridi ve hızlı bakıştaki yüzde rozetini de kapatır.
+                    </p>
+                </div>
+            </div>
+
             <div class="fs-section purple">
                 <div class="fs-head">
                     <div class="fs-head-ico"><span class="material-icons">tips_and_updates</span></div>

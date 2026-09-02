@@ -54,6 +54,13 @@
     var hasDiscount = PriceDisplay.HasDiscount(p);
     var onRequest = p.IsPriceOnRequest();
 
+    // Köşe rozeti: karar CardRibbon'da, üç çağıran da aynı sonucu alsın diye.
+    var _set = ThemeHelper.GetSettings();
+    var _ribbon = CardRibbon.For(p, _set);
+    var _ribbonText = _ribbon == CardRibbon.Kind.Discount ? L["CardSaleRibbon"].ToString()
+                    : _ribbon == CardRibbon.Kind.Sale ? L["CardOnSaleRibbon"].ToString()
+                    : CardRibbon.RequestText(_set);
+
     var stop = "event.preventDefault(); event.stopPropagation();";
 
     // DİKKAT: new ViewDataDictionary(ViewData) çağıranın anahtarlarını kopyalar; aynı
@@ -65,14 +72,14 @@
     var _quoteVd = new ViewDataDictionary(ViewData);
     _quoteVd["name"] = name;
 }
-<article class="frues-product-card@(_altImg != null ? " has-alt" : "")"@(_index.HasValue ? (Microsoft.AspNetCore.Html.IHtmlContent)new Microsoft.AspNetCore.Html.HtmlString($" style=\"--i:{_index.Value}\"") : Microsoft.AspNetCore.Html.HtmlString.Empty)>
+<article class="frues-product-card@(_altImg != null ? " has-alt" : "")@(_discover ? " has-discover" : "")"@(_index.HasValue ? (Microsoft.AspNetCore.Html.IHtmlContent)new Microsoft.AspNetCore.Html.HtmlString($" style=\"--i:{_index.Value}\"") : Microsoft.AspNetCore.Html.HtmlString.Empty)>
     <div class="frues-card-img-frame">
         <a href="@href" class="frues-card-img-link">
-            @if (hasDiscount)
+            @if (_ribbon != CardRibbon.Kind.None)
             {
                 @* İç span şart: CSS tipografisi (.frues-card-sale-ribbon span) ona bağlı,
                    yoksa yazı gövde fontuyla çizilip şeride sığmıyor. *@
-                <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
+                <div class="frues-card-sale-ribbon @CardRibbon.CssClass(_ribbon)"><span>@_ribbonText</span></div>
             }
             @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
             <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@ProductMedia.Placeholder'" />

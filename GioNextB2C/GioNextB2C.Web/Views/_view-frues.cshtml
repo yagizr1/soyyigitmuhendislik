@@ -10,6 +10,18 @@
     var tooltipStyle = string.IsNullOrWhiteSpace(_fset?.TooltipStyle) ? "classic" : _fset.TooltipStyle;
     // Kart hover efekti: boşsa "both" — bugünkü davranış, ayar girilmemiş sitelerde değişiklik olmasın.
     var cardHover = string.IsNullOrWhiteSpace(_fset?.CardHoverEffect) ? "both" : _fset.CardHoverEffect;
+
+    // Rozet görünürlüğü body üzerinden; işaretlemeye dokunmadan CSS ile kapatılabilsin ve
+    // aynı anahtar kartın dışındaki indirim rozetlerini de kapsasın.
+    var ribbonDiscountOn = (_fset?.RibbonDiscountOn ?? true) ? "on" : "off";
+    // Renkler serbest metin: yalnız #rrggbb kabul ediliyor, aksi hâlde token yedeğine düşülür.
+    var ribbonColors = new System.Collections.Generic.List<string>();
+    var _rc1 = GioNextB2C.Web.Helpers.CardRibbon.SafeColor(_fset?.RibbonDiscountColor);
+    var _rc2 = GioNextB2C.Web.Helpers.CardRibbon.SafeColor(_fset?.RibbonSaleColor);
+    var _rc3 = GioNextB2C.Web.Helpers.CardRibbon.SafeColor(_fset?.RibbonRequestColor);
+    if (_rc1 != null) { ribbonColors.Add("--ribbon-discount: " + _rc1 + ";"); }
+    if (_rc2 != null) { ribbonColors.Add("--ribbon-sale: " + _rc2 + ";"); }
+    if (_rc3 != null) { ribbonColors.Add("--ribbon-request: " + _rc3 + ";"); }
     // Aktif profil: önizleme override → Settings.ActiveThemeProfileId → Settings.Theme==Code.
     // Önceden yalnızca ViewBag.PreviewThemeProfile okunuyordu, bu yüzden normal
     // trafikte hiçbir tema rengi uygulanmıyordu.
@@ -77,11 +89,20 @@
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260902f">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260903c">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260903d">
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902b">
     @if (_hasThemeCss)
     {
         <link rel="stylesheet" href="~/Content/assets-frontend/css/@(theme).css">
+    }
+    @if (ribbonColors.Count > 0)
+    {
+        @* Ayrı blok: aşağıdaki palet bloğu tema profili yoksa hiç basılmıyor — rozet
+           renkleri oraya konsaydı profilsiz kurulumda sessizce kaybolurdu. Koşulsuz :root,
+           çünkü kullanıcının seçtiği renk koyu modda değişmemeli. *@
+        <style>
+            :root { @Html.Raw(string.Join(" ", ribbonColors)) }
+        </style>
     }
     @if (_profile != null)
     {
@@ -273,7 +294,7 @@
         };
     </script>
 </head>
-<body class="frues-site frues-active" data-theme="@theme" data-tooltip-style="@tooltipStyle" data-card-hover="@cardHover">
+<body class="frues-site frues-active" data-theme="@theme" data-tooltip-style="@tooltipStyle" data-card-hover="@cardHover" data-ribbon-discount="@ribbonDiscountOn">
     @* Admin'den yönetilen duyuru bandı — Frues temasında hiç render edilmiyordu
        (yalnızca legacy temaların _DynamicHomeBlocks zincirinde vardı). *@
     @await Component.InvokeAsync("AnnouncementBar", new { displayLocation = 0 })

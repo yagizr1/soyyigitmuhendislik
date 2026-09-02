@@ -166,6 +166,30 @@ namespace GioNextB2C.Db.Entities.Concrete
         // Frues3 Kategori Showcase — anasayfada gösterilecek kategori sayısı (varsayılan 5)
         public int? CategoryShowcaseCount { get; set; }
 
+        // ---- Ürün kartı köşe rozetleri ----------------------------------------
+        // Üç durum, her kartta en fazla biri: indirim varsa İNDİRİM, yoksa fiyatı varsa
+        // SATIŞ, o da yoksa "fiyat alınız" rozeti. Renkler boşsa tema token'ına düşer.
+
+        /// <summary>İndirim rozeti görünsün mü. Boş = görünsün.</summary>
+        public bool? RibbonDiscountOn { get; set; }
+        /// <summary>İndirim rozetinin rengi (#rrggbb). Boş = tema kırmızısı.</summary>
+        public string RibbonDiscountColor { get; set; }
+
+        /// <summary>Satış rozeti (fiyatı olan, indirimsiz ürün) görünsün mü. Boş = görünsün.</summary>
+        public bool? RibbonSaleOn { get; set; }
+        /// <summary>Satış rozetinin rengi (#rrggbb). Boş = tema yeşili.</summary>
+        public string RibbonSaleColor { get; set; }
+
+        /// <summary>
+        /// Fiyatı olmayan üründe rozet görünsün mü. Boş = GÖRÜNMESİN — bu durum ürünlerin
+        /// çoğunu kapsayabildiği için varsayılan kapalı; açmak yöneticinin kararı.
+        /// </summary>
+        public bool? RibbonRequestOn { get; set; }
+        /// <summary>Rozette yazacak metin. Boş = "Fiyat Alınız". Yalnız rozeti etkiler.</summary>
+        public string RibbonRequestText { get; set; }
+        /// <summary>Fiyat alınız rozetinin rengi (#rrggbb). Boş = koyu gri.</summary>
+        public string RibbonRequestColor { get; set; }
+
         /// <summary>
         /// Üst menüdeki "Ürünler" öğesinin üzerine gelince kategori paneli açılsın mı:
         /// on | off. Boşsa "on" kabul edilir — eski temalarda menü bugüne dek hep açıktı,

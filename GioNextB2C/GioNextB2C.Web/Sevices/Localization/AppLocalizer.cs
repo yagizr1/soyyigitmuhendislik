@@ -122,6 +122,8 @@ namespace GioNextB2C.Web.Sevices.Localization
             // Not: şerit 120px sabit genişlikte ve overflow:hidden bir çerçeve kırpıyor;
             // karşılıklar kısa tutuldu, uzun olanlar için CSS'te font-size clamp'lendi.
             ["CardSaleRibbon"] = D("İNDİRİM", "SALE", "تخفيض", "ANGEBOT", "SOLDES", "СКИДКА", "OFERTA", "SALDI"),
+            // Fiyatı olan ama indirimi olmayan üründe çıkan rozet.
+            ["CardOnSaleRibbon"] = D("SATIŞ", "ON SALE", "للبيع", "IM ANGEBOT", "EN VENTE", "В ПРОДАЖЕ", "EN VENTA", "IN VENDITA"),
             // Yüzde işaretinin yeri dile göre değişiyor; bu yüzden şablon.
             ["SaveBadgeTpl"]   = D("%{0} İNDİRİM", "{0}% OFF", "خصم {0}%", "{0}% RABATT", "-{0}%", "СКИДКА {0}%", "{0}% DTO.", "-{0}%"),
 
