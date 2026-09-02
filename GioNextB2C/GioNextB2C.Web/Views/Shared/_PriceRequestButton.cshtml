@@ -38,8 +38,12 @@
    data-product-name="@_prbName"
    data-product-code="@(Model?.stokKodu)"
    data-product-image="@GioNextB2C.Web.Helpers.ProductMedia.Find(Model)"
-   data-tip="@_prbLabel"
-   title="@_prbLabel"
+   @* İpucu YALNIZ ikon modunda: yazı zaten görünüyorsa ipucu onu tekrarlıyor, üstelik
+      alt sepet çubuğunda buton ekranın en dibinde olduğu için ipucu aşağı taşıp
+      kırpılıyordu. Native title da aynı sebeple koşullu — tarayıcının kendi balonu
+      görünen yazının üstüne biniyordu. *@
+   data-tip="@(_prbIconOnly ? _prbLabel : null)"
+   title="@(_prbIconOnly ? _prbLabel : null)"
    aria-label="@_prbLabel"
    target="@(_prbWa ? "_blank" : null)"
    rel="noopener">

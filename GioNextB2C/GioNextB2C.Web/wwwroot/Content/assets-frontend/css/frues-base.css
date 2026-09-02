@@ -965,8 +965,11 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-card-img-alt { position: absolute; inset: 0; opacity: 0; }
 body[data-card-hover="swap"] .frues-product-card:hover .frues-card-img-alt,
 body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-alt { opacity: 1; }
-body[data-card-hover="swap"] .frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt),
-body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt) { opacity: 0; }
+/* .has-alt ŞART: kural eskiden her kartta geçerliydi ve ikinci görseli olmayan üründe
+   birinci görsel de saydamlaşıp kart hover'da bembeyaz kalıyordu. Galeri boşken
+   (ProductImages'ta satır yokken) bu tüm vitrini etkiliyordu. */
+body[data-card-hover="swap"] .frues-product-card.has-alt:hover .frues-card-img-link > img:not(.frues-card-img-alt),
+body[data-card-hover="both"] .frues-product-card.has-alt:hover .frues-card-img-link > img:not(.frues-card-img-alt) { opacity: 0; }
 /* Kart hover efekti yönetim panelinden seçiliyor (Ayarlar → Tema).
    body[data-card-hover] = zoom | swap | both | none. Ayar yoksa "both". */
 body[data-card-hover="zoom"] .frues-product-card:hover .frues-card-img-frame img,
@@ -997,6 +1000,10 @@ body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-frame img
 
 /* Frues custom tooltip — data-tip attribute'una sahip elemanlar için */
 [data-tip] { position: relative; }
+/* Boş ipucu hiç çizilmesin: Razor, değeri null olan öznitelikleri bazı bağlamlarda
+   atmak yerine data-tip="" olarak basıyor ve seçici onu da yakalıyordu — yazısı
+   görünen butonun altında boş bir balon beliriyordu. */
+[data-tip=""]::before, [data-tip=""]::after { content: none; display: none; }
 [data-tip]::before, [data-tip]::after { position: absolute; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 1500; }
 [data-tip]::before { content: attr(data-tip); bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%) translateY(4px); background: var(--btn-dark-bg); color: var(--btn-dark-color); padding: 6px 12px; border-radius: 8px; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,0.2); font-family: var(--font); text-transform: none; }
 [data-tip]::after { content: ""; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%) translateY(4px); border: 5px solid transparent; border-top-color: var(--text-primary); width: 0; height: 0; }

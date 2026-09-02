@@ -65,7 +65,7 @@
     var _quoteVd = new ViewDataDictionary(ViewData);
     _quoteVd["name"] = name;
 }
-<article class="frues-product-card"@(_index.HasValue ? (Microsoft.AspNetCore.Html.IHtmlContent)new Microsoft.AspNetCore.Html.HtmlString($" style=\"--i:{_index.Value}\"") : Microsoft.AspNetCore.Html.HtmlString.Empty)>
+<article class="frues-product-card@(_altImg != null ? " has-alt" : "")"@(_index.HasValue ? (Microsoft.AspNetCore.Html.IHtmlContent)new Microsoft.AspNetCore.Html.HtmlString($" style=\"--i:{_index.Value}\"") : Microsoft.AspNetCore.Html.HtmlString.Empty)>
     <div class="frues-card-img-frame">
         <a href="@href" class="frues-card-img-link">
             @if (hasDiscount)
