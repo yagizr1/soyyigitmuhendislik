@@ -108,6 +108,13 @@
     case 3:
         var s0 = slides.ElementAtOrDefault(0);
         var s0Img = NormImg(s0?.BannerPath);
+
+        // Yedek ("demo") metinler YALNIZCA hiç banner yokken gösterilir. Önceden her alan
+        // tek tek ?? ile yedeğe düşüyordu: yönetici banner ekleyip alt yazıyı boş bıraktığında
+        // ofis mobilyası sitesinde "Doğal, taze ve güvenilir ürünler" yazıyordu.
+        var demoKip = slides.Count == 0;
+        Func<string, string, string> yaDa = (deger, yedek) =>
+            !string.IsNullOrWhiteSpace(deger) ? deger : (demoKip ? yedek : null);
         // Sağ stack: kalan tüm banner'lar (2 veya 3 kart). Banner sayısı arttıkça stack içinde dikey 2/3 satıra bölünür.
         var sideBanners = slides.Skip(1).Take(3).ToList();
         var sideCount = sideBanners.Count;
@@ -132,8 +139,18 @@
                     <div class="frues3-card-bg" style="@Html.Raw(string.IsNullOrEmpty(s0Img) ? "background-image:url('/img/hero/bolkar-default.jpg');" : $"background-image:url('{s0Img}');")"></div>
                     <div class="frues3-card-overlay"></div>
                     <div class="frues3-card-content">
-                        <h2 class="frues3-card-title white">@Html.Raw(s0?.BannerTitle ?? "Bolkar Dağları'nın<br/>Verimli Topraklarından<br/>Dünya Sofralarına")</h2>
-                        <p class="frues3-card-sub white">@(s0?.ButtonText ?? "Doğal, taze ve güvenilir ürünler")</p>
+                        @{
+                            var s0Baslik = yaDa(s0?.BannerTitle, "Bolkar Dağları'nın<br/>Verimli Topraklarından<br/>Dünya Sofralarına");
+                            var s0Alt = yaDa(s0?.ButtonText, "Doğal, taze ve güvenilir ürünler");
+                        }
+                        @if (!string.IsNullOrEmpty(s0Baslik))
+                        {
+                            <h2 class="frues3-card-title white">@Html.Raw(s0Baslik)</h2>
+                        }
+                        @if (!string.IsNullOrEmpty(s0Alt))
+                        {
+                            <p class="frues3-card-sub white">@s0Alt</p>
+                        }
                         <span class="frues3-card-cta"><span class="frues3-card-cta-text">ÜRÜNLERİ İNCELE</span></span>
                     </div>
                 </a>
@@ -146,12 +163,19 @@
                         var sImg = NormImg(s?.BannerPath);
                         var cardClass = sideClasses[i % sideClasses.Length];
                         var whiteTitle = sideTitleWhite[i % sideTitleWhite.Length];
-                        var btnText = !string.IsNullOrWhiteSpace(s?.ThemeName) ? s.ThemeName : sideButtonTexts[i % sideButtonTexts.Length];
+                        // Buton yazısı banner'ın "Tema" alanından geliyor (panelde böyle etiketli değil).
+                        // Boşsa demo etiketleri yalnız demo kipinde; gerçek banner'da nötr bir metin.
+                        var btnText = !string.IsNullOrWhiteSpace(s?.ThemeName)
+                            ? s.ThemeName
+                            : (demoKip ? sideButtonTexts[i % sideButtonTexts.Length] : "İNCELE");
                         var sideHref = string.IsNullOrEmpty(s?.BannerUrl) ? "/urunler" : "/" + s.BannerUrl;
                         <a class="frues3-card frues3-card-side @cardClass" href="@sideHref">
                             <div class="frues3-card-content">
                                 <h3 class="frues3-card-title-sm @(whiteTitle ? "white" : "")">@Html.Raw(s?.BannerTitle ?? "")</h3>
-                                <p class="frues3-card-sub-sm @(whiteTitle ? "white" : "")">@(s?.ButtonText ?? "")</p>
+                                @if (!string.IsNullOrWhiteSpace(s?.ButtonText))
+                                {
+                                    <p class="frues3-card-sub-sm @(whiteTitle ? "white" : "")">@s.ButtonText</p>
+                                }
                                 <span class="frues3-card-cta dark sm"><span class="frues3-card-cta-text">@btnText</span></span>
                             </div>
                             @if (!string.IsNullOrEmpty(sImg))
