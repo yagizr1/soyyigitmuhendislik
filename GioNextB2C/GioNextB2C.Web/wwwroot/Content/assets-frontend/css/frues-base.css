@@ -1113,7 +1113,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-toggle:hover { background: var(--text-primary); color: #fff; }
 .frues-filter-toggle i { font-size: 0.92rem; }
 .frues-filter-badge { background: var(--primary); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; min-width: 22px; text-align: center; }
-.frues-category-toolbar-right { display: flex; align-items: center; gap: 14px; }
+.frues-category-toolbar-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .frues-sort-dropdown { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--surface); }
 .frues-sort-dropdown i { color: var(--text-secondary); font-size: 0.85rem; }
 .frues-sort-dropdown select { border: none; outline: none; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); background: transparent; cursor: pointer; padding-right: 4px; font-family: inherit; }
@@ -1191,6 +1191,28 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 
 .frues-category-grid { min-width: 0; }
 .frues-pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+
+/* Sıra başına ürün seçici — Frues'teki gibi ikonun üzerine gelince sayılar açılır.
+   Yalnızca geniş ekranda etkili; dar ekranlarda aşağıdaki media query'ler karar verir. */
+.frues-cols-picker { position: relative; display: inline-flex; align-items: center; }
+.frues-cols-btn { width: 38px; height: 38px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-primary); border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.frues-cols-btn:hover, .frues-cols-picker.open .frues-cols-btn { background: var(--text-primary); color: var(--surface); }
+.frues-cols-options { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-2); opacity: 0; visibility: hidden; transition: opacity .15s; white-space: nowrap; }
+.frues-cols-picker:hover .frues-cols-options,
+.frues-cols-picker:focus-within .frues-cols-options,
+.frues-cols-picker.open .frues-cols-options { opacity: 1; visibility: visible; }
+.frues-cols-opt { width: 34px; height: 34px; border: none; border-radius: 50%; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: .85rem; cursor: pointer; transition: background .12s, color .12s; }
+.frues-cols-opt:hover { background: var(--surface-2); color: var(--text-primary); }
+.frues-cols-opt.on { background: var(--text-primary); color: var(--surface); }
+
+@media (min-width: 1201px) {
+    .frues-pgrid[data-cols="2"], .frues-category-wrap.filter-open .frues-pgrid[data-cols="2"] { grid-template-columns: repeat(2, 1fr); }
+    .frues-pgrid[data-cols="3"], .frues-category-wrap.filter-open .frues-pgrid[data-cols="3"] { grid-template-columns: repeat(3, 1fr); }
+    .frues-pgrid[data-cols="4"], .frues-category-wrap.filter-open .frues-pgrid[data-cols="4"] { grid-template-columns: repeat(4, 1fr); }
+    .frues-pgrid[data-cols="5"], .frues-category-wrap.filter-open .frues-pgrid[data-cols="5"] { grid-template-columns: repeat(5, 1fr); }
+    .frues-pgrid[data-cols="6"], .frues-category-wrap.filter-open .frues-pgrid[data-cols="6"] { grid-template-columns: repeat(6, 1fr); }
+}
+@media (max-width: 991px) { .frues-cols-picker { display: none; } }
 .frues-category-wrap.filter-open .frues-pgrid { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 1200px) { .frues-pgrid, .frues-category-wrap.filter-open .frues-pgrid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 991px) { .frues-pgrid, .frues-category-wrap.filter-open .frues-pgrid { grid-template-columns: repeat(2, 1fr); } }

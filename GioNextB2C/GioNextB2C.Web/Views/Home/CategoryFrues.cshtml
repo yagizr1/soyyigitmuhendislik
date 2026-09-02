@@ -69,6 +69,19 @@
                     }
                 </button>
                 <div class="frues-category-toolbar-right">
+                    @* Sıra başına kaç ürün gösterileceği. Referans temada olduğu gibi ikonun
+                       üzerine gelince sayılar açılıyor; seçim tarayıcıda hatırlanıyor. *@
+                    <div class="frues-cols-picker" id="fruesColsPicker">
+                        <div class="frues-cols-options" role="group" aria-label="Sıra başına ürün sayısı">
+                            @for (int c = 2; c <= 6; c++)
+                            {
+                                <button type="button" class="frues-cols-opt" data-cols="@c" aria-label="@c ürün">@c</button>
+                            }
+                        </div>
+                        <button type="button" class="frues-cols-btn" aria-label="Sıra başına ürün sayısı" title="Sıra başına ürün sayısı">
+                            <i class="fa-solid fa-table-cells-large"></i>
+                        </button>
+                    </div>
                     <div class="frues-sort-dropdown">
                         <i class="fa-solid fa-bars-staggered"></i>
                         <select name="sort" onchange="this.form.submit()">
@@ -369,6 +382,36 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && wrap && wrap.classList.contains('filter-open')) closeFilter();
         });
+
+        // ── Sıra başına ürün sayısı ────────────────────────────────────────
+        // Seçim sayfa yenilenince kaybolmasın diye tarayıcıda saklanıyor; sunucuya
+        // gitmiyor çünkü yalnızca görünümü ilgilendiriyor.
+        (function () {
+            var grid = document.querySelector('.frues-pgrid');
+            var picker = document.getElementById('fruesColsPicker');
+            if (!grid || !picker) return;
+
+            var opts = picker.querySelectorAll('.frues-cols-opt');
+            var saved = null;
+            try { saved = localStorage.getItem('fruesCols'); } catch (e) { }
+            var cols = (saved && +saved >= 2 && +saved <= 6) ? saved : '4';
+
+            function uygula(v) {
+                cols = v;
+                grid.setAttribute('data-cols', v);
+                opts.forEach(function (o) { o.classList.toggle('on', o.dataset.cols === v); });
+                try { localStorage.setItem('fruesCols', v); } catch (e) { }
+            }
+            uygula(cols);
+
+            opts.forEach(function (o) {
+                o.addEventListener('click', function () { uygula(o.dataset.cols); picker.classList.remove('open'); });
+            });
+            // Dokunmatik cihazda hover yok; ikona basınca da açılsın.
+            picker.querySelector('.frues-cols-btn').addEventListener('click', function () {
+                picker.classList.toggle('open');
+            });
+        })();
 
         // ── Fiyat aralığı ──────────────────────────────────────────────────
         var minR = document.getElementById('fruesPriceMin');
