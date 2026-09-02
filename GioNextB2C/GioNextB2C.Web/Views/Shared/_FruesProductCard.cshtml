@@ -1,0 +1,184 @@
+@model GioNextB2C.Db.Entities.Concrete.Products
+@using GioNextB2C.Web.Helpers
+@inject GioNextB2C.Web.Sevices.Localization.AppLocalizer L
+@*
+    Frues ürün kartı — TEK işaretleme yeri.
+
+    Öncesinde kart iki yerde ayrı ayrı yazılıydı (anasayfa vitrini ve kategori sayfası) ve
+    ikisi şimdiden ayrışmıştı: farklı ikon seti, farklı favori sınıfı, farklı gövde yapısı.
+    Ürün detayındaki "Benzer Ürünler" kaydırması üçüncü bir kopya olmasın diye buraya alındı.
+
+    ViewData ile ayarlanan farklar:
+      iconSet   "fa" (varsayılan) | "material"   — ikon ailesi
+      favLeft   bool  (false)  görselin sol üstünde ayrı bir kalp
+      discover  bool  (false)  alttan açılan "ŞİMDİ KEŞFET" katmanı
+      index     int?  (null)   sıralı giriş animasyonu için --i
+      kurussuz  bool  (false)  fiyatı kuruşsuz biçimle
+      nameStyle "body" (varsayılan) h3.frues-card-name | "info" a.frues-card-name-link
+*@
+@{
+    var p = Model;
+
+    var _iconSet = ViewData["iconSet"] as string ?? "fa";
+    var _favLeft = (ViewData["favLeft"] as bool?) ?? false;
+    var _discover = (ViewData["discover"] as bool?) ?? false;
+    var _index = ViewData["index"] as int?;
+    var _kurussuz = (ViewData["kurussuz"] as bool?) ?? false;
+    var _nameStyle = ViewData["nameStyle"] as string ?? "body";
+
+    // Kart hover efekti ayarı (Ayarlar → Ürün Kartı Hover Efekti): zoom | swap | both | none.
+    var _hover = ThemeHelper.GetSettings()?.CardHoverEffect;
+    if (string.IsNullOrWhiteSpace(_hover)) { _hover = "both"; }
+
+    var _culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
+    var _desc = p.GetLocalizedDescription(_culture);
+    var _locName = !string.IsNullOrEmpty(_desc) ? _desc : p.GetLocalizedName(_culture);
+    var name = !string.IsNullOrEmpty(_locName) ? _locName : (p.stokAciklamasi ?? "");
+
+    string Slug(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return s.Replace(" ", "-").Replace("ç", "c").Replace("ı", "i").Replace("ş", "s")
+                .Replace("ö", "o").Replace("ü", "u").Replace("ğ", "g")
+                .Replace(",", "-").Replace("'", "-").Replace(".", "-").Replace("/", "-").ToLower();
+    }
+    var href = "/urun/" + Slug(p.stokAciklamasi ?? name) + "/" + p.ID;
+
+    var img = ProductMedia.ImageOf(p);
+    // Galeride ikinci görsel varsa kart üzerine gelince ona geçilir.
+    var _gallery = ProductMedia.Gallery(p);
+    var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
+    // Ayar "zoom" ya da "none" ise ikinci görsel hiç basılmıyor; boşuna indirilmesin.
+    if (_hover != "swap" && _hover != "both") { _altImg = null; }
+
+    var hasDiscount = PriceDisplay.HasDiscount(p);
+    var onRequest = p.IsPriceOnRequest();
+
+    var stop = "event.preventDefault(); event.stopPropagation();";
+
+    // DİKKAT: new ViewDataDictionary(ViewData) çağıranın anahtarlarını kopyalar; aynı
+    // anahtarı koleksiyon başlatıcıyla eklemek "same key has already been added" atar.
+    var _priceVd = new ViewDataDictionary(ViewData);
+    _priceVd["kurussuz"] = _kurussuz;
+    _priceVd["hideRequestBadge"] = true;
+
+    var _quoteVd = new ViewDataDictionary(ViewData);
+    _quoteVd["name"] = name;
+}
+<article class="frues-product-card"@(_index.HasValue ? (Microsoft.AspNetCore.Html.IHtmlContent)new Microsoft.AspNetCore.Html.HtmlString($" style=\"--i:{_index.Value}\"") : Microsoft.AspNetCore.Html.HtmlString.Empty)>
+    <div class="frues-card-img-frame">
+        <a href="@href" class="frues-card-img-link">
+            @if (hasDiscount)
+            {
+                @* İç span şart: CSS tipografisi (.frues-card-sale-ribbon span) ona bağlı,
+                   yoksa yazı gövde fontuyla çizilip şeride sığmıyor. *@
+                <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
+            }
+            @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
+            <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@ProductMedia.Placeholder'" />
+            @if (_altImg != null)
+            {
+                <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
+            }
+        </a>
+
+        @if (_favLeft)
+        {
+            @* frues-card-fav sınıfı ŞART: favori senkronu (fruesSyncFavorites) yalnız o
+               seçiciyi tarıyor. Eskiden yalnız -fav-left vardı ve kalp hiç dolmuyordu. *@
+            <button type="button" class="frues-card-fav-left frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" aria-label="Favorilere Ekle"
+                    onclick="@stop window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>
+            </button>
+        }
+
+        <div class="frues-card-hover-actions">
+            @if (!_favLeft)
+            {
+                <button type="button" class="frues-card-action frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" aria-label="Favorilere Ekle"
+                        onclick="@stop window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
+                    @if (_iconSet == "material")
+                    {
+                        <span class="material-icons-outlined" style="font-size:18px;">favorite_border</span>
+                    }
+                    else
+                    {
+                        <i class="fa-regular fa-heart"></i>
+                    }
+                </button>
+            }
+
+            @if (onRequest)
+            {
+                @await Html.PartialAsync("_PriceRequestButton", p, _quoteVd)
+            }
+            else
+            {
+                <button type="button" class="frues-card-action" data-tip="Sepete Ekle" aria-label="Sepete Ekle"
+                        onclick="@stop window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;">
+                    @if (_iconSet == "material")
+                    {
+                        <span class="material-icons-outlined" style="font-size:18px;">shopping_bag</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-bag-shopping"></i>
+                    }
+                </button>
+            }
+
+            <button type="button" class="frues-card-action" data-tip="Hızlı Bakış" aria-label="Hızlı Bakış"
+                    onclick="@stop window.fruesQuickView && window.fruesQuickView(@p.ID); return false;">
+                @if (_iconSet == "material")
+                {
+                    <span class="material-icons-outlined" style="font-size:18px;">search</span>
+                }
+                else
+                {
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                }
+            </button>
+
+            @if (_favLeft)
+            {
+                <button type="button" class="frues-card-action frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" aria-label="Favorilere Ekle"
+                        onclick="@stop window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
+                    @if (_iconSet == "material")
+                    {
+                        <span class="material-icons-outlined" style="font-size:18px;">favorite_border</span>
+                    }
+                    else
+                    {
+                        <i class="fa-regular fa-heart"></i>
+                    }
+                </button>
+            }
+        </div>
+
+        @if (_discover)
+        {
+            <a href="@href" class="frues-card-discover-overlay">
+                <span class="frues-card-discover-text">ŞİMDİ KEŞFET</span>
+            </a>
+        }
+    </div>
+
+    @if (_nameStyle == "info")
+    {
+        <div class="frues-card-info">
+            <a href="@href" class="frues-card-name-link">@name</a>
+            <div class="frues-card-price-row">
+                @await Html.PartialAsync("_PriceOrRequest", p, _priceVd)
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="frues-card-body">
+            <h3 class="frues-card-name"><a href="@href">@name</a></h3>
+            <div class="frues-card-price-row">
+                @await Html.PartialAsync("_PriceOrRequest", p, _priceVd)
+            </div>
+        </div>
+    }
+</article>

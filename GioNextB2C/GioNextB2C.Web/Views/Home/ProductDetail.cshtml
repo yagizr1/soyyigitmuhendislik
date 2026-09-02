@@ -22,11 +22,30 @@
     var _trCulture = new System.Globalization.CultureInfo("tr-TR");
     string FormatTL(decimal v) => v.ToString("C", _trCulture);
     NatraDbContext _pdDb = new NatraDbContext();
+    // 4 kart kaydırmaya yetmiyordu (masaüstünde hepsi aynı anda görünüyor); 12'ye çıkarıldı.
     var related = _pdDb.Products
         .Where(x => x.KategoriID == p.KategoriID && x.ID != p.ID && x.B2C == true)
         .OrderByDescending(x => x.ID)
-        .Take(4)
+        .Take(12)
         .ToList();
+
+    // Galeriler tek sorguda: önceden kart döngüsünün içinde ürün başına ayrı sorgu
+    // koşuyordu (N+1) — 12 karta çıkınca 12 sorgu olurdu.
+    if (related.Count > 0)
+    {
+        var _relCodes = related.Select(x => x.stokKodu).Where(x => !string.IsNullOrEmpty(x)).ToList();
+        var _relImages = _pdDb.ProductImages
+            .Where(i => _relCodes.Contains(i.StockCode) && i.IsActive)
+            .ToList()
+            .GroupBy(i => i.StockCode)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var r in related)
+        {
+            r.ProductImages = (r.stokKodu != null && _relImages.TryGetValue(r.stokKodu, out var _imgs))
+                ? _imgs
+                : new List<GioNextB2C.Db.Entities.Concrete.ProductImages>();
+        }
+    }
     // Ürün yorumları — onaylanmış olanların ortalama puanı + sayısı
     var approvedReviews = _pdDb.ProductReview.Where(r => r.ProductId == p.ID && r.IsApproved).ToList();
     int reviewCount = approvedReviews.Count;
@@ -352,39 +371,172 @@
         @if (related.Any())
         {
             <div class="frues-pd-related">
-                <h2 class="frues-products-title">Benzer Ürünler</h2>
-                <div class="frues-pd-related-grid">
+                <div class="frues-pd-related-head">
+                    <h2 class="frues-products-title">Benzer Ürünler</h2>
+                    @* Oklar yalnız şerit taşıyorsa görünür; az ürünlü kategoride gizlenir. *@
+                    <div class="frues-pd-rel-nav" id="fruesRelNav" hidden>
+                        <button type="button" class="frues-cart-crossell-arrow" aria-label="Önceki" onclick="fruesRelScroll(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" class="frues-cart-crossell-arrow" aria-label="Sonraki" onclick="fruesRelScroll(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+
+                <div class="frues-pd-rel-track" id="fruesRelTrack">
                     @foreach (var r in related)
                     {
-                        // Benzer ürünlerin galerisi ayrı sorgulanıyor (r.ProductImages doldurulmamış).
-                        r.ProductImages = _pdDb.ProductImages.Where(i => i.StockCode == r.stokKodu && i.IsActive).ToList();
-                        var rImg = GioNextB2C.Web.Helpers.ProductMedia.ImageOf(r);
-                        var rLocalized = r.GetLocalizedDescription(_culture);
-                        var rName = !string.IsNullOrEmpty(rLocalized) ? rLocalized : r.GetLocalizedName(_culture);
-                        if (string.IsNullOrEmpty(rName)) rName = r.stokAciklamasi;
-                        <a class="frues-pd-related-card" href="/urun/x/@r.ID">
-                            <div class="frues-pd-related-img"><img src="@rImg" alt="@rName" /></div>
-                            <div class="frues-pd-related-name">@rName</div>
-                            @* Fiyatı olmayan üründe rozet basılmaz — kartın altında geniş renkli
-                               bir "Fiyat Alınız" bandı oluşuyordu. Kartın kendisi zaten ürüne
-                               götürüyor; teklif penceresi orada açılıyor. *@
-                            @if (!r.IsPriceOnRequest())
-                            {
-                                <div class="frues-pd-related-price">@r.Text()</div>
-                            }
-                        </a>
+                        <div class="frues-pd-rel-item">
+                            @await Html.PartialAsync("_FruesProductCard", r, new ViewDataDictionary(ViewData) { { "kurussuz", true } })
+                        </div>
                     }
                 </div>
+
+                <div class="frues-pd-rel-dots" id="fruesRelDots" hidden></div>
             </div>
         }
     </div>
 </section>
+
+@*
+    Alta sabit sepet çubuğu — sayfanın altındayken yukarı çıkmadan sepete eklenebilsin diye.
+    Asıl aksiyon alanı görüş dışına çıkınca beliriyor (IntersectionObserver).
+    Buton üç durumu yukarıdaki .frues-pd-actions ile BİREBİR aynalar: fiyat yoksa teklif,
+    stok yoksa "stok" kipinde teklif, ikisi de varsa gerçek sepet butonu.
+*@
+<div class="frues-pd-bar" id="fruesPdBar" aria-hidden="false">
+    <div class="pub-container frues-pd-bar-inner">
+        <div class="frues-pd-bar-prod">
+            <img src="@firstImg" alt="@name" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
+            <div class="frues-pd-bar-text">
+                <span class="frues-pd-bar-name">@name</span>
+                @if (!priceOnRequest)
+                {
+                    <span class="frues-pd-bar-price" id="fruesPdBarPrice">@p.Text()</span>
+                }
+            </div>
+        </div>
+        <div class="frues-pd-bar-actions">
+            @if (!priceOnRequest && stock > 0)
+            {
+                <div class="frues-pd-qty frues-pd-bar-qty">
+                    <button type="button" onclick="fruesPdBarQty(-1)" aria-label="Azalt">−</button>
+                    <span id="fruesPdBarQty">1</span>
+                    <button type="button" onclick="fruesPdBarQty(1)" aria-label="Artır">+</button>
+                </div>
+                <button type="button" class="frues-pd-add" onclick="fruesPdAddToCart(@p.ID)">
+                    <i class="fa-solid fa-bag-shopping"></i> SEPETE EKLE
+                </button>
+            }
+            else if (priceOnRequest)
+            {
+                @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "css", "frues-pd-add" }, { "iconOnly", false }, { "name", name } })
+            }
+            else
+            {
+                @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "css", "frues-pd-add" }, { "iconOnly", false }, { "name", name }, { "mode", "stok" } })
+            }
+        </div>
+    </div>
+</div>
 
 <script>
     function fruesPdTab(key) {
         document.querySelectorAll('.frues-pd-tab-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === key); });
         document.querySelectorAll('.frues-pd-tab-body').forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
     }
+    /* ---- Benzer ürünler kaydırması ----------------------------------------
+       Kütüphane yok: scroll-snap şerit + scrollBy. Sepet çapraz satışındaki
+       (fruesCrossellScroll) desenin aynısı; Owl yüklü olsa da kullanılmıyor,
+       çünkü kartın bilerek taşan ipuçlarını kırpıyor. */
+    function fruesRelScroll(dir) {
+        var t = document.getElementById('fruesRelTrack');
+        if (!t) return;
+        t.scrollBy({ left: dir * Math.max(240, t.clientWidth * 0.8), behavior: 'smooth' });
+    }
+
+    (function () {
+        var track = document.getElementById('fruesRelTrack');
+        var nav = document.getElementById('fruesRelNav');
+        var dots = document.getElementById('fruesRelDots');
+        if (!track) return;
+
+        function sayfaSayisi() {
+            return Math.max(1, Math.ceil(track.scrollWidth / Math.max(1, track.clientWidth)));
+        }
+
+        function kur() {
+            var tasiyor = track.scrollWidth - track.clientWidth > 4;
+            if (nav) nav.hidden = !tasiyor;
+            if (!dots) return;
+            if (!tasiyor) { dots.hidden = true; dots.innerHTML = ''; return; }
+
+            var n = sayfaSayisi();
+            if (dots.childElementCount !== n) {
+                dots.innerHTML = '';
+                for (var i = 0; i < n; i++) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'frues-pd-rel-dot' + (i === 0 ? ' active' : '');
+                    b.setAttribute('aria-label', 'Sayfa ' + (i + 1));
+                    (function (idx) {
+                        b.addEventListener('click', function () {
+                            track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+                        });
+                    })(i);
+                    dots.appendChild(b);
+                }
+            }
+            dots.hidden = false;
+            isaretle();
+        }
+
+        function isaretle() {
+            if (!dots || dots.hidden) return;
+            var i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+            [].forEach.call(dots.children, function (d, k) { d.classList.toggle('active', k === i); });
+        }
+
+        // Kaydırma sık tetiklenir; rAF ile kısılıyor (temadaki ilk scroll dinleyicisi).
+        track.addEventListener('scroll', isaretle, { passive: true });
+
+        window.addEventListener('resize', kur);
+
+        // Satır içi script düzen hesaplanmadan çalışabiliyor; o anda clientWidth 0 olduğu
+        // için "taşmıyor" sanılıp oklar ve noktalar gizli kalıyordu.
+        kur();
+        window.addEventListener('load', kur);
+        if (window.ResizeObserver) new ResizeObserver(kur).observe(track);
+    })();
+
+    /* ---- Alta sabit sepet çubuğu -------------------------------------------
+       Asıl "Sepete Ekle" alanı görüş dışına çıkınca beliriyor. scroll dinlemek
+       yerine IntersectionObserver: boşuna iş yapmasın. */
+    (function () {
+        var bar = document.getElementById('fruesPdBar');
+        var actions = document.querySelector('.frues-pd-actions');
+        if (!bar || !actions) return;
+
+        // Kaydırma dinleyicisi + rAF kısma. IntersectionObserver denendi ama her ortamda
+        // geri çağrı gelmiyor (otomasyon sekmesinde hiç tetiklenmedi); getBoundingClientRect
+        // ile doğrudan bakmak hem basit hem her yerde aynı davranıyor.
+        // Tek getBoundingClientRect; kısmaya değmeyecek kadar ucuz. rAF ile kısmak
+        // denendi ama rAF'ın çalışmadığı ortamlarda çubuk hiç güncellenmiyordu.
+        function guncelle() {
+            var r = actions.getBoundingClientRect();
+            // Asıl buton yukarıda kalıp ekrandan çıktıysa çubuk görünür.
+            bar.classList.toggle('show', r.bottom < 0 || r.top > window.innerHeight);
+        }
+        window.addEventListener('scroll', guncelle, { passive: true });
+        window.addEventListener('resize', guncelle);
+        guncelle();
+    })();
+
+    // Çubuktaki adet, sayfadaki asıl alanla tek kaynaktan yürüsün.
+    function fruesPdBarQty(d) {
+        fruesPdQty(d);
+        var i = document.getElementById('fruesPdQtyInput');
+        var out = document.getElementById('fruesPdBarQty');
+        if (i && out) out.textContent = i.value;
+    }
+
     function fruesPdQty(d) {
         var i = document.getElementById('fruesPdQtyInput');
         var v = Math.max(1, (parseInt(i.value, 10) || 1) + d);
@@ -597,19 +749,71 @@
 
     .frues-pd-related { margin-top: 80px; }
     .frues-pd-related h2 { text-align: center; margin-bottom: 32px; }
-    .frues-pd-related-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
-    .frues-pd-related-card { display: flex; flex-direction: column; text-align: center; text-decoration: none !important; color: inherit; transition: transform 0.25s; }
-    .frues-pd-related-card:hover { transform: translateY(-4px); }
-    .frues-pd-related-img { aspect-ratio: 1 / 1; background: var(--secondary); border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 12px; margin-bottom: 12px; overflow: hidden; }
-    .frues-pd-related-img img { max-width: 86%; max-height: 86%; object-fit: contain; }
-    .frues-pd-related-name { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
-    .frues-pd-related-price { font-size: 1rem; font-weight: 800; color: var(--primary); }
+    /* Benzer ürünler — yatay kaydırma şeridi. Kart işaretlemesi vitrindekiyle aynı
+       (_FruesProductCard), o yüzden burada yalnız şerit/ok/nokta kuralları var. */
+    .frues-pd-related-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+    .frues-pd-rel-nav { display: flex; gap: 8px; flex: 0 0 auto; }
+
+    /* overflow-x tek başına dikey eksende de kırpma başlatır ve kartın taşan
+       [data-tip] balonları şeridin üstünde kesilir; padding-block onlara pay bırakıyor.
+       Aynı tuzak başlıkta yaşanmış (frues-base.css:33-38). */
+    .frues-pd-rel-track {
+        display: flex; gap: 24px;
+        overflow-x: auto; overflow-y: hidden;
+        scroll-snap-type: x mandatory; scroll-behavior: smooth;
+        padding-block: 44px 8px; margin-block: -44px 0;
+        scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .frues-pd-rel-track::-webkit-scrollbar { display: none; }
+    .frues-pd-rel-item { scroll-snap-align: start; flex: 0 0 calc((100% - 72px) / 4); min-width: 200px; }
+
+    /* Kartın görsel çerçevesi aspect-ratio: 1/1 taşıyor ama içindeki bağlantı akışta
+       olduğu için yüksekliğini görselin doğal oranından alıp kareyi bozuyordu; şeritte
+       kartlar farklı boylarda çıkıp adlar hizasız kalıyordu. Bağlantı mutlak konuma
+       alınınca çerçevenin oranı belirleyici oluyor. Kural yalnız bu şeride kapsamlı. */
+    .frues-pd-rel-item .frues-card-img-link { position: absolute; inset: 0; }
+
+    .frues-pd-rel-dots { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+    .frues-pd-rel-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--border-color); border: none; padding: 0; cursor: pointer; transition: width 0.3s, background 0.3s; }
+    .frues-pd-rel-dot.active { width: 32px; background: var(--primary); }
 
     @@media (max-width: 991px) {
         .frues-pd-grid { grid-template-columns: 1fr; gap: 32px; }
         .frues-pd-gallery { position: static; }
         .frues-pd-title { font-size: 1.6rem; }
         .frues-pd-price { font-size: 1.6rem; }
-        .frues-pd-related-grid { grid-template-columns: repeat(2, 1fr); }
+        .frues-pd-rel-item { flex: 0 0 calc((100% - 24px) / 2); }
+    }
+
+    /* Alta sabit sepet çubuğu. z-index temanın merdivenine göre: sepet çekmecesi 2000 ve
+       hızlı bakış 2100 çubuğun ÖNÜNDE kalmalı, o yüzden 1900. */
+    .frues-pd-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1900;
+        background: var(--surface); border-top: 1px solid var(--border-color);
+        box-shadow: 0 -6px 20px rgba(0,0,0,.10);
+        transform: translateY(110%); opacity: 0;
+        transition: transform .28s ease, opacity .28s ease;
+        pointer-events: none;
+    }
+    .frues-pd-bar.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .frues-pd-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; }
+    .frues-pd-bar-prod { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .frues-pd-bar-prod img { width: 46px; height: 46px; object-fit: contain; background: var(--secondary); border-radius: 8px; flex: 0 0 auto; }
+    .frues-pd-bar-text { display: flex; flex-direction: column; min-width: 0; }
+    .frues-pd-bar-name { font-size: .9rem; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .frues-pd-bar-price { font-size: .95rem; font-weight: 800; color: var(--price); }
+    .frues-pd-bar-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .frues-pd-bar-qty { min-width: 108px; justify-content: space-between; }
+    .frues-pd-bar-qty span { font-weight: 700; color: var(--text-primary); min-width: 24px; text-align: center; }
+
+    @@media (max-width: 1200px) {
+        /* Mobil alt çubuk (frues-mobile-bottombar) 64px yüksekliğinde ve altta sabit;
+           üstünü kapatmasın diye çubuk onun üzerine oturuyor. */
+        .frues-pd-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @@media (max-width: 575px) {
+        .frues-pd-bar-price { font-size: .85rem; }
+        .frues-pd-bar-name { max-width: 40vw; }
+        .frues-pd-bar-qty { display: none; }
     }
 </style>

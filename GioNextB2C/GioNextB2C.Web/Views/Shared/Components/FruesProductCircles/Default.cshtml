@@ -51,68 +51,13 @@
                 }
                 @foreach (var p in Model.Products)
                 {
-                    var _pcDesc = p.GetLocalizedDescription(_pcCulture);
-                    var _pcName = !string.IsNullOrEmpty(_pcDesc) ? _pcDesc : p.GetLocalizedName(_pcCulture);
-                    var name = !string.IsNullOrEmpty(_pcName) ? _pcName : (p.stokAciklamasi ?? "");
-                    var img = GioNextB2C.Web.Helpers.ProductMedia.Find(p);
-                    // Galeride ikinci görsel varsa kart üzerine gelince ona geçilir.
-                    var _gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
-                    var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
-                    // Ayar "zoom" ya da "none" ise ikinci görsel hiç basılmıyor; boşuna indirilmesin.
-                    if (_cardHoverMode != "swap" && _cardHoverMode != "both") { _altImg = null; }
-                    var href = "/urun/" + ReplaceName(p.stokAciklamasi ?? name) + "/" + p.ID;
-                    var hasDiscount = GioNextB2C.Web.Helpers.PriceDisplay.HasDiscount(p);
-                    <div class="frues-product-card">
-                        <div class="frues-card-img-frame">
-                            <a href="@href" class="frues-card-img-link">
-                                @* Şerit linkin İÇİNDE: kırpma artık çerçevede değil linkte,
-                                   böylece hover ipuçları kartın dışına taşabiliyor. *@
-                                @if (hasDiscount)
-                                {
-                                    <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
-                                }
-                                @if (!string.IsNullOrEmpty(img))
-                                {
-                                    <img src="@img" alt="@name" />
-                                    @if (_altImg != null)
-                                    {
-                                        <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
-                                    }
-                                }
-                                else
-                                {
-                                    <img src="~/Content/assets-frontend/images/image-not-available.png" alt="@name" />
-                                }
-                            </a>
-                            <button type="button" class="frues-card-fav-left" data-product-id="@p.ID" data-tip="Favorilere Ekle" aria-label="Favorilere Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                            </button>
-                            <div class="frues-card-hover-actions" aria-hidden="true">
-                                @if (GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p))
-                                {
-                                    @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "name", name } })
-                                }
-                                else
-                                {
-                                    <button type="button" class="frues-card-action" data-tip="Sepete Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;">
-                                        <span class="material-icons-outlined" style="font-size:18px;">shopping_bag</span>
-                                    </button>
-                                }
-                                <button type="button" class="frues-card-action" data-tip="Hızlı Bakış" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickView && window.fruesQuickView(@p.ID); return false;">
-                                    <span class="material-icons-outlined" style="font-size:18px;">search</span>
-                                </button>
-                                <button type="button" class="frues-card-action" data-tip="Favorilere Ekle" data-product-id="@p.ID" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;">
-                                    <span class="material-icons-outlined" style="font-size:18px;">favorite_border</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="frues-card-info">
-                            <a href="@href" class="frues-card-name-link">@name</a>
-                            <div class="frues-card-price-row">
-                                @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "hideRequestBadge", true } })
-                            </div>
-                        </div>
-                    </div>
+                    @* Kart işaretlemesi _FruesProductCard.cshtml'de tek yerde duruyor. *@
+                    @await Html.PartialAsync("_FruesProductCard", p, new ViewDataDictionary(ViewData)
+                    {
+                        { "iconSet", "material" },
+                        { "favLeft", true },
+                        { "nameStyle", "info" }
+                    })
                 }
             </div>
         }

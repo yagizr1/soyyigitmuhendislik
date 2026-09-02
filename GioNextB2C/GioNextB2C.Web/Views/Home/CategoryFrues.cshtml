@@ -301,45 +301,13 @@
                                 bool hasDiscount = p.HasDiscount();
                                 int discPct = p.DiscountPercent();
                                 @* --i: kartların sırayla belirmesi için gecikme çarpanı. *@
-                                <article class="frues-product-card" style="--i:@(_cardIndex++)">
-                                    <div class="frues-card-img-frame">
-                                        <a href="@pUrl" class="frues-card-img-link">
-                                            @if (hasDiscount)
-                                            {
-                                                @* İç span şart: CSS tipografisi (.frues-card-sale-ribbon span)
-                                                   ona bağlı, yoksa yazı gövde fontuyla çizilip şeride sığmıyordu. *@
-                                                <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
-                                            }
-                                            @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
-                                            <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
-                                            @if (_altImg != null)
-                                            {
-                                                <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
-                                            }
-                                        </a>
-                                        <div class="frues-card-hover-actions">
-                                            <button type="button" class="frues-card-action frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;"><i class="fa-regular fa-heart"></i></button>
-                                            @if (p.IsPriceOnRequest())
-                                            {
-                                                @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "name", name } })
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="frues-card-action" data-tip="Sepete Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;"><i class="fa-solid fa-bag-shopping"></i></button>
-                                            }
-                                            <button type="button" class="frues-card-action" data-tip="Hızlı Bakış" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickView && window.fruesQuickView(@p.ID); return false;"><i class="fa-solid fa-magnifying-glass"></i></button>
-                                        </div>
-                                        <a href="@pUrl" class="frues-card-discover-overlay">
-                                            <span class="frues-card-discover-text">ŞİMDİ KEŞFET</span>
-                                        </a>
-                                    </div>
-                                    <div class="frues-card-body">
-                                        <h3 class="frues-card-name"><a href="@pUrl">@name</a></h3>
-                                        <div class="frues-card-price-row">
-                                            @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "kurussuz", true }, { "hideRequestBadge", true } })
-                                        </div>
-                                    </div>
-                                </article>
+                                @* Kart işaretlemesi _FruesProductCard.cshtml'de tek yerde duruyor. *@
+                                @await Html.PartialAsync("_FruesProductCard", p, new ViewDataDictionary(ViewData)
+                                {
+                                    { "index", _cardIndex++ },
+                                    { "discover", true },
+                                    { "kurussuz", true }
+                                })
                             }
                         </div>
 
