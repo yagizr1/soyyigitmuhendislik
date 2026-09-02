@@ -1184,8 +1184,6 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-card:hover { transform: translateY(-4px); }
 .frues-card-img-wrap { width: 100%; aspect-ratio: 1 / 1; border-radius: 50%; overflow: hidden; background: var(--secondary); margin-bottom: 16px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-color); }
 .frues-card-img-wrap img { width: 86%; height: 86%; object-fit: contain; }
-.frues-card .frues-card-name { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin: 0 0 6px; min-height: 2.6em; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.frues-card .frues-card-price { font-size: 1.05rem; font-weight: 800; color: var(--primary); margin: 0 0 12px; }
 .frues-card-cta { display: inline-block; padding: 10px 22px; background: var(--cta-bg); color: var(--cta-color) !important; font-size: 0.72rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; border-radius: var(--cta-radius); transition: background 0.2s, transform 0.2s; }
 .frues-card-cta:hover { background: var(--primary); transform: translateY(-1px); }
 
@@ -1292,11 +1290,12 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-category .frues-filter-block-title { font-size: var(--fs-eyebrow); }
 .frues-category .frues-filter-cat-row { font-size: var(--fs-body); }
 
-/* Kart gövdesi. DİKKAT: listeleme kartı .frues-card-body / .frues-card-name
-   kullanıyor ve bu iki sınıfın dosyada HİÇ kuralı yoktu — ürün adı <h3>'ün
-   tarayıcı varsayılanıyla (kocaman, stilsiz) çiziliyordu. Asıl düzeltme burada. */
-.frues-category .frues-card-body { padding: var(--sp-2) var(--sp-1) var(--sp-1); text-align: center; }
-.frues-category .frues-card-name {
+/* Kart gövdesi. Bu kurallar bir dönem .frues-category altına yazılmıştı; kapsam dışına
+   çıkan ilk çağıran (ürün detayındaki benzer ürünler kaydırması) adı yine tarayıcının
+   stilsiz <h3>'ü olarak çizdi — 28px/500. Kural artık global: kartı nereye koyarsan koy
+   aynı ölçek geçerli. Sınıfları yalnız _FruesProductCard.cshtml kullanıyor. */
+.frues-card-body { padding: var(--sp-2) var(--sp-1) var(--sp-1); text-align: center; }
+.frues-card-name {
     margin: 0 0 var(--sp-1);
     font-size: var(--fs-body);
     font-weight: 600;
@@ -1304,11 +1303,9 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
     min-height: 2.6em;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.frues-category .frues-card-name a { color: var(--text-primary); text-decoration: none; transition: color .15s ease; }
-.frues-category .frues-card-name a:hover { color: var(--primary); }
+.frues-card-name a { color: var(--text-primary); text-decoration: none; transition: color .15s ease; }
+.frues-card-name a:hover { color: var(--primary); }
 
-.frues-category .frues-card-price { font-size: 1rem; font-weight: 700; color: var(--price); }
-.frues-category .frues-card-old-price { font-size: var(--fs-meta); color: var(--text-muted); }
 
 .frues-category .frues-pgrid { gap: var(--sp-3) var(--sp-3); row-gap: var(--sp-4); }
 .frues-category .frues-pagination { margin-top: var(--sp-5); }
