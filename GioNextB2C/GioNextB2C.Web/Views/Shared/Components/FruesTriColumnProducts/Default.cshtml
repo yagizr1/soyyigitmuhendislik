@@ -1,6 +1,9 @@
 @model GioNextB2C.Web.ViewComponents.FruesTriColumnModel
 @using GioNextB2C.Web.Helpers
 @*
+    Fiyatı olmayan üründe rozet basılmaz (hideRequestBadge): bu sıkışık liste referans
+    temada düz fiyat satırıdır, araya renkli bir rozet girince satır dağılıyor.
+
     Görsel ve fiyat mantığı ProductMedia/PriceDisplay'e taşındı. Buradaki eski PickImg
     üçüncü adımda "/uploads/products/{stokKodu}.jpg" diye bir yol TAHMİN ediyordu; hiçbir
     yükleyici stok koduyla dosya adlandırmadığı için (hepsi GUID) bu yol her zaman 404'tü
@@ -38,7 +41,7 @@
                                 <div class="frues-tricol-body">
                                     <div class="frues-tricol-name">@(p.StokAciklamaB2C ?? p.stokAciklamasi)</div>
                                     <div class="frues-tricol-price-row">
-                                        @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "priceCss", "frues-tricol-price" }, { "oldCss", "frues-tricol-old-price" } })
+                                        @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "priceCss", "frues-tricol-price" }, { "oldCss", "frues-tricol-old-price" }, { "hideRequestBadge", true } })
                                     </div>
                                 </div>
                             </a>
