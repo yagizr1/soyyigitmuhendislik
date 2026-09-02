@@ -59,11 +59,13 @@
                     var hasDiscount = GioNextB2C.Web.Helpers.PriceDisplay.HasDiscount(p);
                     <div class="frues-product-card">
                         <div class="frues-card-img-frame">
-                            @if (hasDiscount)
-                            {
-                                <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
-                            }
                             <a href="@href" class="frues-card-img-link">
+                                @* Şerit linkin İÇİNDE: kırpma artık çerçevede değil linkte,
+                                   böylece hover ipuçları kartın dışına taşabiliyor. *@
+                                @if (hasDiscount)
+                                {
+                                    <div class="frues-card-sale-ribbon"><span>@L["CardSaleRibbon"]</span></div>
+                                }
                                 @if (!string.IsNullOrEmpty(img))
                                 {
                                     <img src="@img" alt="@name" />

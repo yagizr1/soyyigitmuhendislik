@@ -886,8 +886,11 @@ body.frues-cart-drawer-open { overflow: hidden; }
     .frues-card-img-frame img, .frues-card-img-alt { transition: none; }
 }
 
-.frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 0; background: var(--surface); }
-.frues-card-img-link { display: block; width: 100%; height: 100%; }
+/* Kırpma çerçevede DEĞİL linkte: görsel yakınlaşması ve indirim şeridi yine kırpılıyor,
+   ama hover aksiyonlarının ipuçları kartın dışına taşabiliyor. Önceden çerçeve
+   overflow:hidden olduğu için dar kartlarda (5-6 sütun) ipucunun solu kesiliyordu. */
+.frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 0; background: var(--surface); }
+.frues-card-img-link { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 .frues-card-img-frame img { width: 100%; height: 100%; object-fit: contain; padding: 16px; transition: transform 0.55s cubic-bezier(.2,.6,.2,1), opacity .45s ease; }
 
 /* Galeride ikinci görsel varsa kart üzerine gelince yumuşakça ona geçilir.
@@ -949,8 +952,11 @@ body[data-tooltip-style="shopify"] [data-tip]::before {
     box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
     transform: translateX(-50%) translateY(-4px) !important;
 }
-/* Shopify tooltip'inde de küçük üst üçgen ok — header tooltip'ler için */
-body[data-tooltip-style="shopify"] .frues-header [data-tip]::after {
+/* Shopify şablonunda küçük üst üçgen ok — HEADER'A ÖZEL DEĞİL, her yerde.
+   Önceden yalnız header'da vardı, ürün kartlarında yoktu; aynı sitede iki farklı
+   ipucu görünüyordu. Ok rengi baloncuğun arka planından alınıyor ki koyu modda
+   da ayrışmasın (eskiden --text-primary idi). */
+body[data-tooltip-style="shopify"] [data-tip]::after {
     display: block !important;
     content: "" !important;
     position: absolute !important;
@@ -959,14 +965,14 @@ body[data-tooltip-style="shopify"] .frues-header [data-tip]::after {
     left: 50% !important;
     border: 6px solid transparent !important;
     border-top-color: transparent !important;
-    border-bottom-color: var(--text-primary) !important;
+    border-bottom-color: var(--btn-dark-bg) !important;
     width: 0 !important; height: 0 !important;
     transform: translateX(-50%) translateY(-4px) !important;
     opacity: 0;
     transition: opacity 0.18s ease, transform 0.18s ease;
 }
-body[data-tooltip-style="shopify"] .frues-header [data-tip]:hover::after { opacity: 1 !important; transform: translateX(-50%) translateY(0) !important; }
-body[data-tooltip-style="shopify"] [data-tip]:not(.frues-header [data-tip])::after { display: none !important; }
+body[data-tooltip-style="shopify"] [data-tip]:hover::after,
+body[data-tooltip-style="shopify"] [data-tip]:focus-visible::after { opacity: 1 !important; transform: translateX(-50%) translateY(0) !important; }
 body[data-tooltip-style="shopify"] [data-tip]:hover::before { transform: translateX(-50%) translateY(0) !important; }
 
 /* 3) glass — yarı saydam buzlu, beyaz text, ALTTA */
@@ -1014,10 +1020,24 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 
 /* DISCOVER NOW alt-yarı slide-up + 180° rotateX flip (Shopify Frues paritesi) */
 .frues-card-discover { display: none !important; }
+
+/* "ŞİMDİ KEŞFET" katmanı: .frues-card-discover-overlay'in CSS'i hiç yoktu, bu yüzden
+   normal akışta bir bağlantı gibi çiziliyordu. Çerçeve overflow:hidden olduğu sürece
+   görünmüyordu; kırpma linke taşınınca kart adının üstüne bindi. Artık görsel alanının
+   alt şeridine mutlak konumlu ve hover'a kadar gizli. */
+.frues-card-discover-overlay {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 64px;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 14px;
+    text-decoration: none;
+    perspective: 400px;
+    z-index: 6;
+}
 .frues-product-card:hover .frues-card-discover { transform: translateY(0); }
-.frues-card-discover-text { display: inline-block; font-size: 0.78rem; font-weight: 800; letter-spacing: 2px; color: var(--text-primary); text-transform: uppercase; transform: rotateX(180deg); transform-origin: center bottom; transition: transform 0.4s ease 0.12s; position: relative; padding-bottom: 6px; }
+.frues-card-discover-text { opacity: 0; display: inline-block; font-size: 0.78rem; font-weight: 800; letter-spacing: 2px; color: var(--text-primary); text-transform: uppercase; transform: rotateX(180deg); transform-origin: center bottom; transition: transform 0.4s ease 0.12s, opacity 0.25s ease; position: relative; padding-bottom: 6px; }
 .frues-card-discover-text::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: var(--text-primary); transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease 0.3s; }
-.frues-product-card:hover .frues-card-discover-text { transform: rotateX(0deg); }
+.frues-product-card:hover .frues-card-discover-text { opacity: 1; transform: rotateX(0deg); }
 .frues-product-card:hover .frues-card-discover-text::after { transform: scaleX(1); }
 
 .frues-card-info { padding: 16px 8px 8px; text-align: center; }
