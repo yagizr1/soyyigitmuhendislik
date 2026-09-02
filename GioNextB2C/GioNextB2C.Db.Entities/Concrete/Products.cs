@@ -49,6 +49,21 @@ namespace GioNextB2C.Db.Entities.Concrete
         public int ResimVar { get; set; }
         [JsonIgnore]
         public string resim { get; set; }
+
+        /// <summary>GioWeb (kurumsal site) ürün görselini bu kolona yazar. Paylaşılan
+        /// <c>products</c> tablosunun parçası; kategorideki ImageUrl ile aynı rol.</summary>
+        [JsonIgnore]
+        public string ImageUrl { get; set; }
+
+        /// <summary>
+        /// Görüntülemede kullanılacak ürün görseli. Veritabanı GioWeb ile paylaşıldığında
+        /// görsel iki kolondan birinde olabilir: B2C panelinden yüklenen <c>resim</c>'e,
+        /// GioWeb panelinden yüklenen <c>ImageUrl</c>'e gider. B2C'nin kendi yüklemesi
+        /// önceliklidir; yoksa GioWeb'inkine düşer. Category.ImagePath ile aynı desen.
+        /// </summary>
+        [NotMapped]
+        public string ImagePath => GioAnaWeb.Core.Media.MediaPath.FirstUsable(resim, ImageUrl);
+
         [NotMapped]
         public string resimBase64 { get; set; }
         [NotMapped]

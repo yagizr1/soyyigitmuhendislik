@@ -403,6 +403,7 @@ namespace GioNextB2C.Web.Controllers
             var p = db.Products.FirstOrDefault(x => x.ID == id);
             if (p == null) return Json(new { success = false });
             var images = _productImagesService.GetByStockCode(p.stokKodu);
+            p.ProductImages = images?.ToList();
             string slug(string s) { if (string.IsNullOrEmpty(s)) return ""; return s.Replace(" ","-").Replace("ç","c").Replace("ı","i").Replace("ş","s").Replace("ö","o").Replace("ü","u").Replace("ğ","g").ToLower(); }
 
             // Yıldız rating — yalnız onaylı yorumlar
@@ -415,11 +416,17 @@ namespace GioNextB2C.Web.Controllers
                 success = true,
                 id = p.ID,
                 name = string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C,
+                // Teklif penceresi ürün kodunu da gösteriyor.
+                code = p.stokKodu,
                 price = p.B2Csatisfiyati,
                 oldPrice = p.satisFiyati1,
-                hasDiscount = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati,
-                discountPct = (p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati) ? (int)Math.Round((p.satisFiyati1 - p.B2Csatisfiyati) / p.satisFiyati1 * 100) : 0,
-                image = (images?.FirstOrDefault()?.ImageUrl) ?? (string.IsNullOrWhiteSpace(p.resim) ? null : (p.resim.StartsWith("/") || p.resim.StartsWith("http") ? p.resim : "/" + p.resim.TrimStart('/'))),
+                // Fiyatı girilmemiş ürün: modal "₺0" yerine "Fiyat Alınız" göstersin.
+                priceOnRequest = p.IsPriceOnRequest(),
+                priceText = p.Text(),
+                contactUrl = PriceDisplay.ContactUrl(string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C),
+                hasDiscount = p.HasDiscount(),
+                discountPct = p.DiscountPercent(),
+                image = ProductMedia.Find(p),
                 description = p.Aciklama ?? "",
                 stock = p.StokBakiye,
                 detailUrl = "/urun/" + slug(p.stokAciklamasi ?? "") + "/" + p.ID,
@@ -460,8 +467,8 @@ namespace GioNextB2C.Web.Controllers
 
             var items = rows.Select(p =>
             {
-                var images = _productImagesService.GetByStockCode(p.stokKodu);
-                var img = (images?.FirstOrDefault()?.ImageUrl) ?? (string.IsNullOrWhiteSpace(p.resim) ? null : (p.resim.StartsWith("/") || p.resim.StartsWith("http") ? p.resim : "/" + p.resim.TrimStart('/')));
+                p.ProductImages = _productImagesService.GetByStockCode(p.stokKodu)?.ToList();
+                var img = ProductMedia.Find(p);
                 var name = string.IsNullOrWhiteSpace(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C;
                 var category = p.KategoriAdi ?? p.KategoriAdi2 ?? p.KategoriAdi3 ?? "";
                 return new
@@ -474,7 +481,9 @@ namespace GioNextB2C.Web.Controllers
                     image = img,
                     price = p.B2Csatisfiyati,
                     oldPrice = p.satisFiyati1,
-                    hasDiscount = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati,
+                    priceOnRequest = p.IsPriceOnRequest(),
+                    priceText = p.Text(),
+                    hasDiscount = p.HasDiscount(),
                     url = "/urun/" + slug(name ?? "") + "/" + p.ID
                 };
             }).ToList();
@@ -976,8 +985,18 @@ namespace GioNextB2C.Web.Controllers
             }
             ViewBag.PriceFloor = priceFloor;
             ViewBag.PriceCeil = priceCeil;
-            // "Tüm Ürünler" sayfasında subcat olarak ana kategorileri listele
-            ViewBag.SubCategories = (from c in db.Categories where c.Pr_parent == 0 select c).OrderBy(c => c.Sira ?? 999).ToList();
+            // Kenar çubuğu kategori listesi: ana kategoriler + altları.
+            // Global sorgu filtresi (Category.ShowOnB2C) zaten mağazada görünmeyenleri eliyor.
+            var tumKategoriler = db.Categories.ToList();
+            ViewBag.SubCategories = tumKategoriler
+                .Where(c => (c.Pr_parent ?? 0) == 0)
+                .OrderBy(c => c.Sira ?? 999).ThenBy(c => c.Pr_name)
+                .ToList();
+            // Alt kategoriler ana kategori kimliğine göre gruplu; liste iki seviyeli çizilecek.
+            ViewBag.ChildCategories = tumKategoriler
+                .Where(c => (c.Pr_parent ?? 0) != 0)
+                .GroupBy(c => c.Pr_parent.Value)
+                .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Sira ?? 999).ThenBy(c => c.Pr_name).ToList());
             ViewBag.ColorVisible = false; // tüm ürünler kapsamında renk filtresi kategori bağlamı yok
 
             return View("CategoryFrues", mv);
@@ -1252,22 +1271,31 @@ namespace GioNextB2C.Web.Controllers
                 var productsHtml = new List<string>();
                 foreach (var product in query)
                 {
-                    var imageUrl = product.ProductImages?.FirstOrDefault()?.ImageUrl;
-                    var imageSrc = !string.IsNullOrWhiteSpace(imageUrl) 
-                        ? imageUrl 
-                        : "/Content/assets-frontend/images/image-not-available.png";
-                    
+                    var imageSrc = ProductMedia.ImageOf(product);
+
                     var productName = !string.IsNullOrWhiteSpace(product.StokAciklamaB2C) 
                         ? product.StokAciklamaB2C 
                         : product.stokAciklamasi;
-                    
-                    var price = product.B2Csatisfiyati != null 
-                        ? string.Format("{0:C}", Convert.ToDecimal(product.B2Csatisfiyati)) 
-                        : "";
-                    
+
+                    // B2Csatisfiyati non-nullable decimal — eski "!= null" kontrolü her zaman
+                    // true idi ve fiyatsız ürün "₺0" olarak basılıyordu.
+                    var price = product.Text();
+
                     var productUrl = $"/urun/{ReplaceName(product.stokAciklamasi ?? "")}/{product.ID}";
-                    
-                    var stockButton = product.StokBakiye >= 1
+
+                    // Fiyatı yoksa sepet butonu yerine teklif penceresi — stok tükendiğindeki
+                    // desenin aynısı. href korunuyor: JS kapalıysa eski davranışa düşer.
+                    var contactUrl = PriceDisplay.ContactUrl(productName);
+                    var quoteAttrs =
+                        $@" data-quote-open data-mode=""fiyat"" data-product-id=""{product.ID}"" " +
+                        $@"data-product-name=""{System.Net.WebUtility.HtmlEncode(productName ?? "")}"" " +
+                        $@"data-product-code=""{System.Net.WebUtility.HtmlEncode(product.stokKodu ?? "")}"" " +
+                        $@"data-product-image=""{System.Net.WebUtility.HtmlEncode(imageSrc ?? "")}""";
+                    var priceRequestButton = $@"<a href=""{contactUrl}""{quoteAttrs} class=""product-card__addtocart-icon stock-out-tooltip"" style=""display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background-color: #28a745; color: white; text-decoration: none; margin: 0 auto;"" title=""{PriceDisplay.RequestLabel}"" aria-label=""{PriceDisplay.RequestLabel}""><i class=""fa-solid fa-tag"" style=""font-size: 1.2em;""></i></a>";
+
+                    var stockButton = product.IsPriceOnRequest()
+                        ? priceRequestButton
+                        : product.StokBakiye >= 1
                         ? $@"<button class=""product-card__addtocart-icon"" type=""submit"" aria-label=""Sepete Ekle"">
                                 <svg width=""20"" height=""20"">
                                     <circle cx=""7"" cy=""17"" r=""2"" />
@@ -1276,7 +1304,7 @@ namespace GioNextB2C.Web.Controllers
                                 </svg>
                             </button>
                             <button class=""product-card__addtocart-full"" type=""submit"">Sepete Ekle</button>"
-                        : $@"<a href=""https://api.whatsapp.com/send?phone={mobilNumber}"" target=""_blank"" class=""product-card__addtocart-icon stock-out-tooltip"" style=""display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background-color: #28a745; color: white; text-decoration: none; transition: background-color 0.3s; margin: 0 auto;"" onmouseover=""this.style.backgroundColor='#000';"" onmouseout=""this.style.backgroundColor='#28a745';"" data-toggle=""tooltip"" data-placement=""top"" data-trigger=""hover"" data-html=""true"" title=""<div style='text-align:center;'><i class='fas fa-exclamation-circle' style='color:#dc3545; margin-right:5px;'></i><strong>Stok Tükendi</strong><br/><small style='color:#6c757d;'>İletişime geçmek için tıklayın</small></div>"" aria-label=""Stok Tükendi - İletişime Geç""><i class=""fab fa-whatsapp"" style=""font-size: 1.4em;""></i></a>";
+                        : $@"<a href=""https://api.whatsapp.com/send?phone={mobilNumber}"" target=""_blank"" class=""product-card__addtocart-icon stock-out-tooltip""{quoteAttrs.Replace(@"data-mode=""fiyat""", @"data-mode=""stok""")} style=""display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background-color: #28a745; color: white; text-decoration: none; transition: background-color 0.3s; margin: 0 auto;"" onmouseover=""this.style.backgroundColor='#000';"" onmouseout=""this.style.backgroundColor='#28a745';"" data-toggle=""tooltip"" data-placement=""top"" data-trigger=""hover"" data-html=""true"" title=""<div style='text-align:center;'><i class='fas fa-exclamation-circle' style='color:#dc3545; margin-right:5px;'></i><strong>Stok Tükendi</strong><br/><small style='color:#6c757d;'>İletişime geçmek için tıklayın</small></div>"" aria-label=""Stok Tükendi - İletişime Geç""><i class=""fab fa-whatsapp"" style=""font-size: 1.4em;""></i></a>";
                     
                     productsHtml.Add($@"
                         <div class=""products-list__item"">
@@ -1739,15 +1767,21 @@ namespace GioNextB2C.Web.Controllers
             //  items.AddRange(db.Products.Where(x => oemAlternatives.Any(y => y.AlternatifStokKodu == x.stokKodu)));
             //TODO açılacak
 
-            return Json(items.Select(x => new
+            return Json(items.Select(x =>
             {
-                x.Aciklama,
-                x.B2Csatisfiyati,
-                x.stokKodu,
-                x.marka,
-                StokAciklamaB2C = x.StokAciklamaB2C.Replace("/", "%2F"),
-                ImageUrl = _productImagesService.GetByStockCode(x.stokKodu)?.FirstOrDefault()?.ImageUrl,
-                x.ID
+                x.ProductImages = _productImagesService.GetByStockCode(x.stokKodu)?.ToList();
+                return new
+                {
+                    x.Aciklama,
+                    x.B2Csatisfiyati,
+                    x.stokKodu,
+                    x.marka,
+                    StokAciklamaB2C = x.StokAciklamaB2C.Replace("/", "%2F"),
+                    ImageUrl = ProductMedia.Find(x),
+                    PriceOnRequest = x.IsPriceOnRequest(),
+                    PriceText = x.Text(),
+                    x.ID
+                };
             }), new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = null });
         }
 

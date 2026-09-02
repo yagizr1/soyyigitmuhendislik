@@ -42,8 +42,7 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// Böylece kopyalama/senkron gerekmez, tek kaynak korunur.
         /// </summary>
         [NotMapped]
-        public string ImagePath =>
-            !string.IsNullOrWhiteSpace(BannerPath) ? BannerPath : ImageUrl;
+        public string ImagePath => GioAnaWeb.Core.Media.MediaPath.FirstUsable(BannerPath, ImageUrl);
 
         // Puan kazanım oranı (%). NULL ise üst hiyerarşi devreye girer (Ürün > Kategori > Global)
         public decimal? PuanOrani { get; set; }

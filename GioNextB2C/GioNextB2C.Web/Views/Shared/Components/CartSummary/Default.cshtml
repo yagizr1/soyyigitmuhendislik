@@ -90,7 +90,9 @@
                                 <div class="dropcart__item-price">
                                     @{
                                         decimal toplamurun = item.ProductsBasket.B2Csatisfiyati * item.Quantity;
-                                        string price = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplamurun);
+                                        string price = item.ProductsBasket.IsPriceOnRequest()
+                                            ? PriceDisplay.RequestLabel
+                                            : GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplamurun);
                                         @price
                                     }
                                 </div>

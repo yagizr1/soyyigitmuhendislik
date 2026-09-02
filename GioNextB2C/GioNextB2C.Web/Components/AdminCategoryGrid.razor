@@ -3,6 +3,8 @@
 @using GioNextB2C.Web.Components.Shared
 @inject NatraDbContext Db
 @inject NotificationService NotificationService
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
 
 <style>
     .gw-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -362,8 +364,23 @@ else
         dialogOpen = true;
     }
 
+    /// <summary>
+    /// Değiştirilen/kaldırılan kategori görselini, artık hiçbir kayıt göstermiyorsa siler.
+    /// GioWeb bağı açıkken dosya karşı siteye ait olabilir; karar LocalUploads'ta.
+    /// </summary>
+    private void SilOksuzGorsel(string eski, string yeni)
+    {
+        if (string.IsNullOrWhiteSpace(eski) || string.Equals(eski, yeni, StringComparison.OrdinalIgnoreCase)) return;
+        if (!GioAnaWeb.Core.Media.LocalUploads.CanDelete(Config)) return;
+        if (Db.Categories.IgnoreQueryFilters().Any(x => x.BannerPath == eski) || Db.Products.Any(x => x.resim == eski)) return;
+        GioAnaWeb.Core.Media.LocalUploads.TryDelete(Config, Env.WebRootPath, eski, out _);
+    }
+
     private async Task Save()
     {
+        // Değiştirilen görselin eski yolu — kayıttan sonra öksüz dosyayı silmek için.
+        string eskiBanner = null;
+
         if (string.IsNullOrWhiteSpace(editing.Pr_name))
         {
             NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Eksik", Detail = "Kategori adı zorunlu.", Duration = 2500 });
@@ -396,6 +413,7 @@ else
             }
         }
         await Db.SaveChangesAsync();
+        SilOksuzGorsel(eskiBanner, editing.BannerPath);
         await SyncChannelFields(editing.ID, editing.ShowOnB2C, editing.ShowOnWeb);
         // Eşleme ham SQL ile yazdı. Takip edilen nesneler bayat kaldı ve EF kimlik
         // çözümlemesi yüzünden Load() onları geri döndürürdü — önce izleri temizliyoruz.

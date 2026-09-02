@@ -16,9 +16,10 @@
                 <div class="col-md-3 col-sm-6 mb-3">
                     <a href="/Home/ProductDetail/@p.ID" style="text-decoration:none; color:inherit;">
                         <div class="product-card" style="background: var(--surface); border-radius: 12px; padding: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.04); height: 100%;">
-                            @if (!string.IsNullOrWhiteSpace(p.resim))
+                            @{ var _fpImg = GioNextB2C.Web.Helpers.ProductMedia.Find(p); }
+                            @if (!string.IsNullOrWhiteSpace(_fpImg))
                             {
-                                <img src="@p.resim" class="card-img-top" alt="@_fpName" style="height: 200px; object-fit: contain;" />
+                                <img src="@_fpImg" class="card-img-top" alt="@_fpName" style="height: 200px; object-fit: contain;" />
                             }
                             else
                             {
@@ -26,7 +27,8 @@
                             }
                             <div style="padding-top: 12px;">
                                 <h6 class="product-name" style="font-size: 0.95rem; margin-bottom: 6px;">@_fpName</h6>
-                                <div class="product-price" style="font-weight: 700; font-size: 1.1rem; color: var(--theme-primary);">@p.satisFiyati1.ToString("C", new System.Globalization.CultureInfo("tr-TR"))</div>
+                                @* satisFiyati1 (liste fiyatı) basılıyordu; vitrinde geçerli olan B2Csatisfiyati. *@
+                                <div class="product-price" style="font-weight: 700; font-size: 1.1rem; color: var(--theme-primary);">@GioNextB2C.Web.Helpers.PriceDisplay.Text(p)</div>
                             </div>
                         </div>
                     </a>

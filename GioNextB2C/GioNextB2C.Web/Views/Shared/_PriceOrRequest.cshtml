@@ -1,0 +1,22 @@
+@model GioNextB2C.Db.Entities.Concrete.Products
+@using GioNextB2C.Web.Helpers
+@*
+    Fiyat satırı. B2C satış fiyatı 0 ise tutar yerine "Fiyat Alınız" yazar ve indirim
+    rozetini gizler — sıfır fiyat üzerinden indirim yüzdesi hesaplamak anlamsız.
+
+    Sınıf adları temadan temaya değiştiği için ViewData ile geçilir:
+      priceCss  fiyatın sınıfı           (varsayılan: frues-card-price)
+      oldCss    üstü çizili eski fiyat   (varsayılan: frues-card-old-price)
+      kurussuz  kuruşsuz biçim (kartlar) (varsayılan: false)
+*@
+@{
+    var _porPriceCss = ViewData["priceCss"] as string ?? "frues-card-price";
+    var _porOldCss = ViewData["oldCss"] as string ?? "frues-card-old-price";
+    var _porKurussuz = (ViewData["kurussuz"] as bool?) ?? false;
+    var _porOnRequest = Model.IsPriceOnRequest();
+}
+<span class="@_porPriceCss@(_porOnRequest ? " frues-price-request" : "")">@Model.Text(_porKurussuz)</span>
+@if (Model.HasDiscount())
+{
+    <span class="@_porOldCss">@PriceDisplay.Format(Model.satisFiyati1, _porKurussuz)</span>
+}

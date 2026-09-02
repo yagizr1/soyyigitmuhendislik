@@ -3,7 +3,6 @@
     var basket = Model.Basket;
     var lines = basket?.Basketlines ?? new List<GioNextB2C.Db.Entities.Concrete.BasketLine>();
     var isEmpty = !lines.Any();
-    string NormImg(string s) { if (string.IsNullOrWhiteSpace(s)) return null; var t = s.Trim(); if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t; return "/" + t.TrimStart('/'); }
     var lang = (System.Threading.Thread.CurrentThread.CurrentUICulture?.TwoLetterISOLanguageName ?? "tr").ToLowerInvariant();
     var cartTitle = lang switch
     {
@@ -69,7 +68,7 @@
                 @foreach (var item in lines)
                 {
                     var p = item.ProductsBasket;
-                    var img = NormImg(p?.ProductImages?.FirstOrDefault()?.ImageUrl) ?? NormImg(p?.resim);
+                    var img = GioNextB2C.Web.Helpers.ProductMedia.Find(p);
                     var name = string.IsNullOrEmpty(p?.StokAciklamaB2C) ? p?.stokAciklamasi : p.StokAciklamaB2C;
                     var price = p?.B2Csatisfiyati ?? 0;
                     <div class="frues-cart-item" data-product-id="@(item.ProductsBasket?.ID ?? item.ProductId)">
@@ -81,7 +80,7 @@
                         </div>
                         <div class="frues-cart-item-body">
                             <div class="frues-cart-item-name">@name</div>
-                            <div class="frues-cart-item-price">@price.ToString("C")</div>
+                            <div class="frues-cart-item-price">@GioNextB2C.Web.Helpers.PriceDisplay.Text(p)</div>
                             <div class="frues-cart-item-row">
                                 <div class="frues-cart-qty">
                                     <button type="button" class="frues-cart-qty-btn" onclick="window.fruesUpdateCartQty && window.fruesUpdateCartQty(@(item.ProductsBasket?.ID ?? item.ProductId), -1)">−</button>
@@ -110,7 +109,7 @@
                 <div class="frues-cart-crossell-track" id="fruesCrossellTrack">
                     @foreach (var p in Model.CrossSell.Take(4))
                     {
-                        var img = NormImg(p.ProductImages?.FirstOrDefault()?.ImageUrl) ?? NormImg(p.resim);
+                        var img = GioNextB2C.Web.Helpers.ProductMedia.Find(p);
                         <div class="frues-cart-crossell-item">
                             <div class="frues-cart-crossell-img">
                                 @if (!string.IsNullOrEmpty(img))
@@ -120,8 +119,15 @@
                             </div>
                             <div class="frues-cart-crossell-info">
                                 <div class="frues-cart-crossell-name">@(string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C)</div>
-                                <div class="frues-cart-crossell-price">@p.B2Csatisfiyati.ToString("C")</div>
-                                <button type="button" class="frues-cart-crossell-add" onclick="window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID)">+ Sepete Ekle</button>
+                                <div class="frues-cart-crossell-price@(GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p) ? " frues-price-request" : "")">@GioNextB2C.Web.Helpers.PriceDisplay.Text(p)</div>
+                                @if (GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p))
+                                {
+                                    @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "css", "frues-cart-crossell-add" }, { "iconOnly", false } })
+                                }
+                                else
+                                {
+                                    <button type="button" class="frues-cart-crossell-add" onclick="window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID)">+ Sepete Ekle</button>
+                                }
                             </div>
                         </div>
                     }

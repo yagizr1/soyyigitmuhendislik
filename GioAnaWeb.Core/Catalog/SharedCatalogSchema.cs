@@ -37,6 +37,10 @@ public static class SharedCatalogSchema
         ("products",   CatalogChannel.ProductOnWeb,  "tinyint(1) NOT NULL DEFAULT 1"),
         ("categories", CatalogChannel.CategoryOnWeb, "tinyint(1) NOT NULL DEFAULT 1"),
         ("categories", CatalogChannel.CategoryOnB2C, "tinyint(1) NOT NULL DEFAULT 0"),
+        // GioWeb ürün görselini buraya yazar. Saf bir B2C veritabanında bu kolon yoktur;
+        // Products.ImageUrl eşlemesi her iki tarafta da çalışsın diye eklenir.
+        // categories.ImageUrl için aynısı MergeWebAndB2CCatalog'da yapılmıştı.
+        ("products",   "ImageUrl",                   "varchar(500) NULL"),
     };
 
     /// <summary>
@@ -72,6 +76,22 @@ public static class SharedCatalogSchema
         ("products",   "CreatedAt",  "CURRENT_TIMESTAMP(6)"),
     };
 
+    /// <summary>
+    /// Aynı bilgiyi tutan ama iki tarafta farklı genişlikte tanımlanmış kolonlar.
+    ///
+    /// <c>products.ImageUrl</c> varchar(500) iken karşılığı <c>products.resim</c> varchar(350),
+    /// <c>categories.ImageUrl</c> varchar(500) iken <c>categories.BannerPath</c> varchar(250).
+    /// Sunucu STRICT modda: uzun bir değer eşlenirken UPDATE patlar ve
+    /// <see cref="ChannelPublish"/> hatayı yuttuğu için AYNI cümledeki diğer tüm alanlar da
+    /// yazılmamış olur — sessiz ve teşhisi zor bir kayıp. Dar olanı genişletmek bunu kapatır;
+    /// veriye dokunmaz, yalnızca üst sınırı yükseltir.
+    /// </summary>
+    private static readonly (string Table, string Column, string Ddl)[] Widen =
+    {
+        ("products",   "resim",      "varchar(500) NULL"),
+        ("categories", "BannerPath", "varchar(500) NULL"),
+    };
+
     /// <summary>Çalıştırılacak DDL cümleleri. Kendi SQL yürütme mekanizması olan
     /// uygulamalar (ör. GioWeb'in syncStatements listesi) bunu doğrudan kullanır.</summary>
     public static IEnumerable<string> Statements()
@@ -82,6 +102,10 @@ public static class SharedCatalogSchema
         // IF EXISTS: saf bir B2C veritabanında GioWeb kolonları hiç yoktur.
         foreach (var d in Defaults)
             yield return $"ALTER TABLE `{d.Table}` ALTER COLUMN IF EXISTS `{d.Column}` SET DEFAULT {d.Default}";
+
+        // MODIFY COLUMN IF EXISTS: MariaDB 10.0+ destekler, kolon yoksa sessizce geçer.
+        foreach (var w in Widen)
+            yield return $"ALTER TABLE `{w.Table}` MODIFY COLUMN IF EXISTS `{w.Column}` {w.Ddl}";
     }
 
     /// <summary>

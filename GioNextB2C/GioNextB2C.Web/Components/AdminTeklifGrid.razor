@@ -1,0 +1,229 @@
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
+@using GioNextB2C.Db.Entities.Concrete
+@inject NatraDbContext Db
+@inject NotificationService NotificationService
+
+@*
+    "Fiyat Alınız" / "Stok Tükendi" penceresinden gelen teklif talepleri.
+    Listede ürün görseli/adı/kodu var — talebin hangi ürün için geldiği ilk bakışta görünsün.
+*@
+
+<style>
+    .tt-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tt-toolbar h3 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .tt-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .tt-fbtn { padding: 7px 14px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .8rem; font-weight: 600; }
+    .tt-fbtn.on { background: #1a1d24; color: #fff; border-color: #1a1d24; }
+    .tt-search { padding: 9px 14px; border-radius: 10px; border: 1px solid #ced4da; font-size: .9rem; min-width: 220px; }
+
+    .tt-list { display: flex; flex-direction: column; gap: 10px; }
+    .tt-card { background: #fff; border: 1px solid #f0f0f0; border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: 64px 1.4fr 1.2fr auto; gap: 14px; align-items: center; position: relative; }
+    .tt-card.unread { border-left: 4px solid #f59e0b; background: #fffdf7; }
+    .tt-thumb { width: 64px; height: 64px; border-radius: 10px; border: 1px solid #eef0f3; background: #fafafa; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .tt-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .tt-urun { font-weight: 700; color: #1a1d24; font-size: .92rem; line-height: 1.25; }
+    .tt-kod { font-size: .74rem; color: #94a3b8; font-family: monospace; margin-top: 2px; }
+    .tt-adet { font-size: .74rem; color: #475569; margin-top: 3px; }
+    .tt-kisi { font-size: .88rem; color: #1a1d24; font-weight: 600; }
+    .tt-iletisim { font-size: .78rem; color: #475569; margin-top: 2px; }
+    .tt-mesaj { font-size: .78rem; color: #64748b; margin-top: 5px; white-space: pre-wrap; max-height: 3.4em; overflow: hidden; }
+    .tt-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .tt-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+    .tt-pill.beklemede { background: #fef3c7; color: #92400e; }
+    .tt-pill.gorusuldu { background: #dbeafe; color: #1e40af; }
+    .tt-pill.teklifverildi { background: #d1fae5; color: #065f46; }
+    .tt-pill.kapandi { background: #f1f5f9; color: #475569; }
+    .tt-pill.kanal { background: #ede9fe; color: #5b21b6; }
+    .tt-tarih { font-size: .72rem; color: #94a3b8; }
+    .tt-acts { display: flex; gap: 6px; }
+    .tt-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .tt-ic .material-icons { font-size: 15px; }
+    .tt-ic.sil { color: #dc2626; border-color: #fecaca; }
+    .tt-ic.sil:hover { background: #dc2626; color: #fff; }
+    .tt-durum-sel { padding: 6px 10px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: .78rem; }
+    .tt-empty { background: #fff; border: 2px dashed #e0e0e0; border-radius: 16px; padding: 60px 20px; text-align: center; color: #94a3b8; }
+
+    @@media (max-width: 900px) { .tt-card { grid-template-columns: 56px 1fr; } .tt-right { align-items: flex-start; grid-column: 1 / -1; } }
+</style>
+
+<div class="tt-toolbar">
+    <h3><span class="material-icons" style="color:#c0392b;">request_quote</span> Teklif Talepleri (@filtered.Count)</h3>
+    <div class="tt-filters">
+        <button class="tt-fbtn @(filtre == null ? "on" : "")" @onclick="@(() => SetFiltre(null))">Tümü</button>
+        @foreach (var d in TeklifDurum.Tumu)
+        {
+            var dd = d;
+            <button class="tt-fbtn @(filtre == dd ? "on" : "")" @onclick="@(() => SetFiltre(dd))">@TeklifDurum.Etiket(dd)</button>
+        }
+        <input type="text" class="tt-search" placeholder="🔍 Ürün, kişi, telefon…"
+               @bind="arama" @bind:event="oninput" @bind:after="Uygula" />
+    </div>
+</div>
+
+@if (filtered.Count == 0)
+{
+    <div class="tt-empty">
+        <span class="material-icons" style="font-size:3rem;">inbox</span>
+        <p>Bu filtrede talep yok.</p>
+    </div>
+}
+else
+{
+    <div class="tt-list">
+        @foreach (var t in filtered)
+        {
+            var tt = t;
+            <div class="tt-card @(t.Okundu ? "" : "unread")">
+                <div class="tt-thumb">
+                    @if (!string.IsNullOrEmpty(t.UrunGorsel))
+                    {
+                        <img src="@t.UrunGorsel" alt="@t.UrunAd" />
+                    }
+                    else
+                    {
+                        <span class="material-icons" style="color:#cbd5e1;">image</span>
+                    }
+                </div>
+
+                <div>
+                    <div class="tt-urun">@t.UrunAd</div>
+                    @if (!string.IsNullOrEmpty(t.StokKodu))
+                    {
+                        <div class="tt-kod">@t.StokKodu</div>
+                    }
+                    <div class="tt-adet">Adet: @t.Adet</div>
+                </div>
+
+                <div>
+                    <div class="tt-kisi">@t.AdSoyad @(string.IsNullOrEmpty(t.Firma) ? "" : $"· {t.Firma}")</div>
+                    <div class="tt-iletisim">
+                        @if (!string.IsNullOrEmpty(t.Telefon))
+                        {
+                            <a href="tel:@t.Telefon">@t.Telefon</a>
+                        }
+                        @if (!string.IsNullOrEmpty(t.Telefon) && !string.IsNullOrEmpty(t.Eposta))
+                        {
+                            <span> · </span>
+                        }
+                        @if (!string.IsNullOrEmpty(t.Eposta))
+                        {
+                            <a href="mailto:@t.Eposta">@t.Eposta</a>
+                        }
+                    </div>
+                    @if (!string.IsNullOrEmpty(t.Mesaj))
+                    {
+                        <div class="tt-mesaj">@t.Mesaj</div>
+                    }
+                </div>
+
+                <div class="tt-right">
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <span class="tt-pill kanal">@(t.Kanal == "stok" ? "Stok" : "Fiyat")</span>
+                        <span class="tt-pill @t.Durum">@TeklifDurum.Etiket(t.Durum)</span>
+                    </div>
+                    <span class="tt-tarih">@t.Tarih.ToString("dd.MM.yyyy HH:mm")</span>
+                    <div class="tt-acts">
+                        <select class="tt-durum-sel" value="@t.Durum"
+                                @onchange="@(e => DurumDegistir(tt, e.Value?.ToString()))">
+                            @foreach (var d in TeklifDurum.Tumu)
+                            {
+                                <option value="@d" selected="@(d == t.Durum)">@TeklifDurum.Etiket(d)</option>
+                            }
+                        </select>
+                        <button class="tt-ic" title="@(t.Okundu ? "Okunmadı yap" : "Okundu yap")"
+                                @onclick="@(() => OkunduDegistir(tt))">
+                            <span class="material-icons">@(t.Okundu ? "mark_email_unread" : "done")</span>
+                        </button>
+                        <button class="tt-ic sil" title="Sil" @onclick="@(() => Sil(tt))">
+                            <span class="material-icons">delete</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<TeklifTalep> hepsi = new();
+    private List<TeklifTalep> filtered = new();
+    private string filtre = null;   // null = tümü
+    private string arama = "";
+
+    protected override void OnInitialized() => Yukle();
+
+    private void Yukle()
+    {
+        // Talepler nadiren binlerce olur; tamamı çekilip bellekte süzülüyor (mevcut panel deseni).
+        hepsi = Db.TeklifTalep.OrderByDescending(x => x.Tarih).Take(1000).ToList();
+        Uygula();
+    }
+
+    private void SetFiltre(string d) { filtre = d; Uygula(); }
+
+    private void Uygula()
+    {
+        IEnumerable<TeklifTalep> q = hepsi;
+
+        if (!string.IsNullOrEmpty(filtre))
+            q = q.Where(x => x.Durum == filtre);
+
+        if (!string.IsNullOrWhiteSpace(arama))
+        {
+            var a = arama.Trim().ToLowerInvariant();
+            q = q.Where(x =>
+                (x.UrunAd ?? "").ToLowerInvariant().Contains(a) ||
+                (x.StokKodu ?? "").ToLowerInvariant().Contains(a) ||
+                (x.AdSoyad ?? "").ToLowerInvariant().Contains(a) ||
+                (x.Telefon ?? "").Contains(a) ||
+                (x.Eposta ?? "").ToLowerInvariant().Contains(a) ||
+                (x.Firma ?? "").ToLowerInvariant().Contains(a));
+        }
+
+        filtered = q.ToList();
+    }
+
+    private void DurumDegistir(TeklifTalep t, string yeni)
+    {
+        if (string.IsNullOrEmpty(yeni) || yeni == t.Durum) return;
+
+        var e = Db.TeklifTalep.FirstOrDefault(x => x.Id == t.Id);
+        if (e == null) return;
+
+        e.Durum = yeni;
+        // "Teklif verildi" işaretlendiği anda yanıt tarihi damgalanır; geri alınırsa temizlenir.
+        e.YanitTarihi = yeni == TeklifDurum.TeklifVerildi ? DateTime.Now : (DateTime?)null;
+        if (!e.Okundu) e.Okundu = true;
+        Db.SaveChanges();
+
+        t.Durum = e.Durum;
+        t.YanitTarihi = e.YanitTarihi;
+        t.Okundu = e.Okundu;
+
+        NotificationService.Notify(NotificationSeverity.Success, "Güncellendi",
+            $"Durum: {TeklifDurum.Etiket(yeni)}", 2000);
+        Uygula();
+    }
+
+    private void OkunduDegistir(TeklifTalep t)
+    {
+        var e = Db.TeklifTalep.FirstOrDefault(x => x.Id == t.Id);
+        if (e == null) return;
+        e.Okundu = !e.Okundu;
+        Db.SaveChanges();
+        t.Okundu = e.Okundu;
+    }
+
+    private void Sil(TeklifTalep t)
+    {
+        var e = Db.TeklifTalep.FirstOrDefault(x => x.Id == t.Id);
+        if (e == null) return;
+        Db.TeklifTalep.Remove(e);
+        Db.SaveChanges();
+        hepsi.Remove(t);
+        Uygula();
+        NotificationService.Notify(NotificationSeverity.Info, "Silindi", "Talep kaldırıldı.", 2000);
+    }
+}

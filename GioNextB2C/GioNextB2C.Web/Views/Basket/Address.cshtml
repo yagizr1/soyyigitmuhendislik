@@ -255,7 +255,7 @@
                                         @aciklama
                                         <small style="color:#9ca3af;display:block;font-size:11px;">x @item.Quantity</small>
                                     </div>
-                                    <div class="price">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.ProductsBasket.B2Csatisfiyati * item.Quantity)</div>
+                                    <div class="price">@(item.ProductsBasket.IsPriceOnRequest() ? PriceDisplay.RequestLabel : GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.ProductsBasket.B2Csatisfiyati * item.Quantity))</div>
                                 </li>
                             }
                         </ul>

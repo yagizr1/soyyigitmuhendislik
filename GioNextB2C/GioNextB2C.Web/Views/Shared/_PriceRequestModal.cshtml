@@ -1,0 +1,241 @@
+@using GioNextB2C.Web.Helpers
+@*
+    "Fiyat Alınız" / "Stok Tükendi" penceresi. Layout'a bir kez eklenir; içerik tetikleyicinin
+    data-* alanlarından doldurulur, böylece on temanın hepsinde aynı pencere kullanılır ve
+    açılışta ek bir HTTP isteği gerekmez.
+
+    Önceden bu düğme doğrudan bir bağlantıydı: ayarlarda gerçek bir mobil numara yoksa
+    /iletisim sayfasına düşüyordu ve müşteri hangi ürün için yazdığını kendi anlatmak zorundaydı.
+*@
+@{
+    var _waNumber = PriceDisplay.WhatsAppNumber();
+}
+<div class="frues-quote-modal" id="fruesQuoteModal" role="dialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="fruesQuoteTitle" data-wa="@_waNumber">
+    <div class="frues-quote-overlay" onclick="window.fruesQuoteClose && window.fruesQuoteClose()"></div>
+
+    <div class="frues-quote-panel">
+        <div class="frues-quote-head">
+            <h3 class="frues-quote-title" id="fruesQuoteTitle">@PriceDisplay.RequestLabel</h3>
+            <button type="button" class="frues-quote-close" aria-label="Kapat"
+                    onclick="window.fruesQuoteClose && window.fruesQuoteClose()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        @* Hangi ürün olduğu her zaman görünür — pencerenin varlık sebebi bu. *@
+        <div class="frues-quote-product">
+            <div class="frues-quote-thumb"><img id="fruesQuoteImg" src="" alt="" /></div>
+            <div class="frues-quote-product-info">
+                <div class="frues-quote-product-name" id="fruesQuoteName"></div>
+                <div class="frues-quote-product-code" id="fruesQuoteCode"></div>
+                <p class="frues-quote-lead" id="fruesQuoteLead">
+                    Bu ürün için fiyat bilgisi almak üzere bize ulaşın.
+                </p>
+            </div>
+        </div>
+
+        <div class="frues-quote-body">
+            <div class="frues-quote-choices" id="fruesQuoteChoices">
+                <a class="frues-quote-choice frues-quote-choice--wa" id="fruesQuoteWa" href="#"
+                   target="_blank" rel="noopener" hidden>
+                    <i class="fa-brands fa-whatsapp"></i>
+                    <span>WhatsApp'tan sor</span>
+                </a>
+                <button type="button" class="frues-quote-choice frues-quote-choice--form" id="fruesQuoteFormBtn">
+                    <i class="fa-solid fa-file-lines"></i>
+                    <span>Teklif formu doldur</span>
+                </button>
+            </div>
+
+            <form class="frues-quote-form" id="fruesQuoteForm" hidden>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="productId" id="fruesQuoteProductId" />
+                <input type="hidden" name="kanal" id="fruesQuoteKanal" value="fiyat" />
+
+                <div class="frues-quote-grid">
+                    <label class="frues-quote-field">
+                        <span>Ad Soyad <b>*</b></span>
+                        <input type="text" name="adSoyad" maxlength="150" required autocomplete="name" />
+                    </label>
+                    <label class="frues-quote-field">
+                        <span>Telefon</span>
+                        <input type="tel" name="telefon" maxlength="40" autocomplete="tel" placeholder="0500 000 00 00" />
+                    </label>
+                    <label class="frues-quote-field">
+                        <span>E-posta</span>
+                        <input type="email" name="eposta" maxlength="200" autocomplete="email" placeholder="ornek@@mail.com" />
+                    </label>
+                    <label class="frues-quote-field">
+                        <span>Firma</span>
+                        <input type="text" name="firma" maxlength="200" autocomplete="organization" />
+                    </label>
+                    <label class="frues-quote-field frues-quote-field--qty">
+                        <span>Adet</span>
+                        <input type="number" name="adet" min="1" max="9999" value="1" />
+                    </label>
+                </div>
+
+                <label class="frues-quote-field frues-quote-field--full">
+                    <span>Mesajınız</span>
+                    <textarea name="mesaj" rows="3" maxlength="2000"
+                              placeholder="Adet, ölçü, renk gibi ayrıntıları buraya yazabilirsiniz."></textarea>
+                </label>
+
+                <div class="frues-quote-note" id="fruesQuoteNote" role="status" aria-live="polite"></div>
+
+                <button type="submit" class="frues-quote-submit" id="fruesQuoteSubmit">
+                    <i class="fa-solid fa-paper-plane"></i> Teklif İste
+                </button>
+                <p class="frues-quote-fine">Telefon ya da e-postadan en az birini yazın ki size dönebilelim.</p>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var modal = document.getElementById('fruesQuoteModal');
+    if (!modal || window.fruesQuoteOpen) return;
+
+    var form     = document.getElementById('fruesQuoteForm');
+    var choices  = document.getElementById('fruesQuoteChoices');
+    var waLink   = document.getElementById('fruesQuoteWa');
+    var formBtn  = document.getElementById('fruesQuoteFormBtn');
+    var note     = document.getElementById('fruesQuoteNote');
+    var submit   = document.getElementById('fruesQuoteSubmit');
+    var titleEl  = document.getElementById('fruesQuoteTitle');
+    var leadEl   = document.getElementById('fruesQuoteLead');
+    var nameEl   = document.getElementById('fruesQuoteName');
+    var codeEl   = document.getElementById('fruesQuoteCode');
+    var imgEl    = document.getElementById('fruesQuoteImg');
+    var idEl     = document.getElementById('fruesQuoteProductId');
+    var kanalEl  = document.getElementById('fruesQuoteKanal');
+    var waNumber = (modal.getAttribute('data-wa') || '').trim();
+    var PLACEHOLDER = '/Content/assets-frontend/images/image-not-available.png';
+
+    function setNote(text, isError) {
+        note.textContent = text || '';
+        note.className = 'frues-quote-note' + (text ? (isError ? ' is-error' : ' is-ok') : '');
+    }
+
+    /**
+     * data: { id, name, code, image, mode }
+     * mode "stok" ise aynı pencere "Stok Tükendi" başlığıyla açılır — iki durumun formu aynı.
+     */
+    window.fruesQuoteOpen = function (data) {
+        data = data || {};
+        var stok = data.mode === 'stok';
+
+        // Hızlı bakış açıksa kapat: iki modal üst üste binmesin.
+        if (window.fruesQuickViewClose) { try { window.fruesQuickViewClose(); } catch (e) { } }
+
+        idEl.value = data.id || '';
+        kanalEl.value = stok ? 'stok' : 'fiyat';
+        titleEl.textContent = stok ? 'Stok Tükendi' : 'Fiyat Alınız';
+        leadEl.textContent = stok
+            ? 'Bu ürün şu an stokta yok. Ne zaman geleceğini öğrenmek için bize ulaşın.'
+            : 'Bu ürün için fiyat bilgisi almak üzere bize ulaşın.';
+
+        nameEl.textContent = data.name || '';
+        codeEl.textContent = data.code ? ('Ürün kodu: ' + data.code) : '';
+        codeEl.hidden = !data.code;
+        imgEl.src = data.image || PLACEHOLDER;
+        imgEl.onerror = function () { this.onerror = null; this.src = PLACEHOLDER; };
+        imgEl.alt = data.name || '';
+
+        if (waNumber) {
+            var msg = stok
+                ? 'Merhaba, "' + (data.name || '') + '" ürünü ne zaman stoğa girecek?'
+                : 'Merhaba, "' + (data.name || '') + '" ürünü için fiyat bilgisi alabilir miyim?';
+            waLink.href = 'https://api.whatsapp.com/send?phone=' + waNumber + '&text=' + encodeURIComponent(msg);
+            waLink.hidden = false;
+        } else {
+            waLink.hidden = true;
+        }
+
+        // Her açılışta baştan başla.
+        form.hidden = true;
+        choices.hidden = false;
+        setNote('');
+        submit.disabled = false;
+
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.fruesQuoteClose = function () {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+    };
+
+    formBtn.addEventListener('click', function () {
+        choices.hidden = true;
+        form.hidden = false;
+        var first = form.querySelector('input[name="adSoyad"]');
+        if (first) first.focus();
+    });
+
+    // Tetikleyiciler: olay delegasyonu — kartlar Blazor/AJAX ile yeniden çizilse de çalışır.
+    document.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('[data-quote-open]');
+        if (!t) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.fruesQuoteOpen({
+            id: t.getAttribute('data-product-id'),
+            name: t.getAttribute('data-product-name'),
+            code: t.getAttribute('data-product-code'),
+            image: t.getAttribute('data-product-image'),
+            mode: t.getAttribute('data-mode')
+        });
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('open')) window.fruesQuoteClose();
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        var fd = new FormData(form);
+        var tel = (fd.get('telefon') || '').trim();
+        var mail = (fd.get('eposta') || '').trim();
+        if (!tel && !mail) {
+            setNote('Size ulaşabilmemiz için telefon ya da e-posta yazın.', true);
+            return;
+        }
+
+        submit.disabled = true;
+        setNote('Gönderiliyor…');
+
+        var token = form.querySelector('input[name="__RequestVerificationToken"]');
+        fetch('/teklif-iste', {
+            method: 'POST',
+            body: fd,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'RequestVerificationToken': token ? token.value : ''
+            }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (res && res.isSuccess) {
+                setNote(res.message || 'Talebiniz alındı.', false);
+                if (window.fruesToast) window.fruesToast(res.message || 'Talebiniz alındı.');
+                form.reset();
+                setTimeout(window.fruesQuoteClose, 1500);
+            } else {
+                setNote((res && res.message) || 'Talep gönderilemedi.', true);
+                submit.disabled = false;
+            }
+        })
+        .catch(function () {
+            setNote('Talep gönderilemedi, lütfen tekrar deneyin.', true);
+            submit.disabled = false;
+        });
+    });
+})();
+</script>

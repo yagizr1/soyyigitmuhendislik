@@ -85,7 +85,9 @@
 
                                 @{
                                     decimal toplamurun = item.ProductsBasket.B2Csatisfiyati * item.Quantity;
-                                    string total3 = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplamurun);
+                                    string total3 = item.ProductsBasket.IsPriceOnRequest()
+                                        ? PriceDisplay.RequestLabel
+                                        : GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(toplamurun);
                                     @total3
                                 }
                             </div>

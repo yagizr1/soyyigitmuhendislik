@@ -161,8 +161,8 @@
                                         @{ var stok = item.stokKodu;}
                                         <a href="urun/@ReplaceName(@item.stokAciklamasi)/@item.ID">
                                             @{
-                                                var imageUrl = item.ProductImages?.FirstOrDefault()?.ImageUrl;
-                                                if (imageUrl!= null && imageUrl.Contains(item.stokKodu))
+                                                var imageUrl = GioNextB2C.Web.Helpers.ProductMedia.Find(item);
+                                                if (!string.IsNullOrEmpty(imageUrl))
                                                 {
                                                     <img data-lazysrc="@imageUrl" alt="@item.StokAciklamaB2C">
                                                 }
@@ -201,7 +201,7 @@
                                                 <div class="product-card__prices" style="justify-content:center;">
                                                     <div class="product-card__price product-card__price--current anafiyat">
                                                         @{
-                                                            string para = GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.B2Csatisfiyati);
+                                                            string para = GioNextB2C.Web.Helpers.PriceDisplay.Text(item);
                                                             @para
                                                         }
                                                     </div>
@@ -215,7 +215,7 @@
                                                     @if (item.satisYap == 0)
                                                     {
                                                         var stok3 = item.StokBakiye;
-                                                        @if (stok3 >= 1)
+                                                        @if (stok3 >= 1 && !item.IsPriceOnRequest())
                                                         {
                                                             <button class="btn btn-primary anabtn" type="submit" id="@item.ID" onclick="formsepet(this.id)" aria-label="Sepete Ekle" style="font-size:12px">
                                                                 Sepete Ekle
@@ -229,11 +229,17 @@
                                                                 </svg>
                                                             </button>
                                                         }
-                                                        @if (stok3 <= 0)
+                                                        @if (stok3 <= 0 || item.IsPriceOnRequest())
                                                         {
                                                             <div style="text-align:center;">
                                                                 <a class="btn btn-success"
                                                                    aria-label="İletişime Geç"
+                                                                   data-quote-open
+                                                                   data-mode="@(item.IsPriceOnRequest() ? "fiyat" : "stok")"
+                                                                   data-product-id="@item.ID"
+                                                                   data-product-name="@(item.StokAciklamaB2C ?? item.stokAciklamasi)"
+                                                                   data-product-code="@item.stokKodu"
+                                                                   data-product-image="@GioNextB2C.Web.Helpers.ProductMedia.Find(item)"
                                                                    style="font-size:12px;"
                                                                    target="_blank"
                                                                    href="https://api.whatsapp.com/send?phone= @ViewBag.Mobil.Replace(" ","")">

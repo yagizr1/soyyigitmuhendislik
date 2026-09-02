@@ -222,8 +222,9 @@
                         empty.style.display = 'none';
                         countEl.textContent = items.length + ' ürün';
                         list.innerHTML = items.map(function (it) {
-                            var img = it.image ? esc(it.image) : '/Content/assets-frontend/img/no-image.png';
-                            var price = trFormat(it.price);
+                            // Eski placeholder yolu (.../img/no-image.png) diskte yok; doğrusu .../images/...
+                            var img = it.image ? esc(it.image) : '/Content/assets-frontend/images/image-not-available.png';
+                            var price = it.priceOnRequest ? esc(it.priceText || 'Fiyat Alınız') : trFormat(it.price);
                             var oldPrice = it.hasDiscount ? '<span class="frues-suggest-old">' + trFormat(it.oldPrice) + '</span>' : '';
                             var cat = it.category ? '<span class="frues-suggest-cat">' + esc(it.category) + '</span>' : '';
                             return '<a href="' + esc(it.url) + '" class="frues-suggest-item">'
@@ -232,7 +233,7 @@
                                 + '<div class="frues-suggest-name">' + esc(it.name) + '</div>'
                                 + '<div class="frues-suggest-meta"><span class="frues-suggest-code">#' + esc(it.code) + '</span>' + cat + '</div>'
                                 + '</div>'
-                                + '<div class="frues-suggest-price-col"><span class="frues-suggest-price">' + price + '</span>' + oldPrice + '</div>'
+                                + '<div class="frues-suggest-price-col"><span class="frues-suggest-price' + (it.priceOnRequest ? ' frues-price-request' : '') + '">' + price + '</span>' + oldPrice + '</div>'
                                 + '</a>';
                         }).join('');
                         allLink.setAttribute('href', '/search?aranan=' + encodeURIComponent(q));

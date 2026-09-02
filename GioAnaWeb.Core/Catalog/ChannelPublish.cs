@@ -70,6 +70,11 @@ public static class ChannelPublish
             ("CategoryId", "COALESCE(`CategoryId`, NULLIF(`KategoriID`,0), NULLIF(`AnaID`,0))"),
             ("Price",      "IF(COALESCE(`Price`,0) = 0, COALESCE(NULLIF(`B2Csatisfiyati`,0), `satisFiyati1`, 0), `Price`)"),
             ("CreatedAt",  "COALESCE(`CreatedAt`, `recdate`)"),
+            // Görsel: mağaza `resim`e, kurumsal site `ImageUrl`e yazar — kategorideki
+            // BannerPath/ImageUrl çiftinin ürün karşılığı. NULLIF'in ikinci katmanı
+            // literal 'null' string'i içindir: eski ERP akışı resim alanına bunu
+            // yazabiliyordu ve boşluk kontrolleri onu yakalamaz.
+            ("ImageUrl",   "COALESCE(NULLIF(`ImageUrl`,''), NULLIF(NULLIF(`resim`,''),'null'))"),
         }),
         // IsMaster ve IsActive'in ikisi de `NOT NULL DEFAULT 0` (IsActive'de varsayılan
         // hiç yok). Mağaza tarafı bu kolonları bilmeden INSERT ettiği için ERP'den gelen
@@ -99,6 +104,8 @@ public static class ChannelPublish
             ("B2Csatisfiyati",    "IF(COALESCE(`B2Csatisfiyati`,0) = 0, COALESCE(`Price`,0), `B2Csatisfiyati`)"),
             ("KategoriID",        "COALESCE(NULLIF(`KategoriID`,0), `CategoryId`)"),
             ("recdate",           "COALESCE(`recdate`, `CreatedAt`)"),
+            // Ters yön: bkz. ProductToWeb'deki ImageUrl notu.
+            ("resim",             "COALESCE(NULLIF(NULLIF(`resim`,''),'null'), `ImageUrl`)"),
         }));
 
     // ---------------------------------------------------------------------

@@ -75,8 +75,8 @@
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901b">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260901d">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260901f">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902h">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902a">
     @if (_hasThemeCss)
     {
         <link rel="stylesheet" href="~/Content/assets-frontend/css/@(theme).css">
@@ -199,7 +199,15 @@
                 ? '/basketadd?productId=' + productId + '&quantity=1'
                 : '/basketazalt?productId=' + productId + '&quantity=1';
             fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(function () { return window.fruesRefreshCartDrawer(); })
+                // Yanıt okunmadan drawer yenileniyordu: sunucu reddettiğinde (fiyat alınız,
+                // max adet, stok) kullanıcı hiçbir şey olmadığını görüyordu.
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (res) {
+                    if (res && res.isSuccess === false && window.fruesToast) {
+                        window.fruesToast(res.message || 'İşlem yapılamadı', true);
+                    }
+                    return window.fruesRefreshCartDrawer();
+                })
                 .catch(function () { });
         };
         window.fruesRemoveCartItem = function (productId) {
@@ -299,7 +307,9 @@
                         <span id="fruesQvQty">1</span>
                         <button type="button" onclick="window.fruesQvQty(1)">+</button>
                     </div>
-                    <button type="button" class="frues-quickview-add" onclick="window.fruesQvAdd()">SEPETE EKLE</button>
+                    <button type="button" class="frues-quickview-add" id="fruesQvAddBtn" onclick="window.fruesQvAdd()">SEPETE EKLE</button>
+                    @* Bağlantı yerine teklif penceresini açar; ürün bilgisi quickview JSON'ından gelir. *@
+                    <button type="button" class="frues-quickview-add" id="fruesQvContact" style="display:none;text-align:center;">FİYAT ALINIZ</button>
                 </div>
                 <a id="fruesQvDetail" class="frues-quickview-buy">ÜRÜN DETAYINA GİT</a>
             </div>
@@ -317,7 +327,22 @@
                 document.getElementById('fruesQvImg').src = d.image || '/Content/assets-frontend/images/image-not-available.png';
                 document.getElementById('fruesQvImg').alt = d.name;
                 document.getElementById('fruesQvTitle').textContent = d.name;
-                document.getElementById('fruesQvPrice').textContent = (d.price || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
+                var priceEl = document.getElementById('fruesQvPrice');
+                // priceOnRequest: fiyatı girilmemiş ürün "₺0" değil "Fiyat Alınız" gösterir
+                // ve sepet butonu yerini iletişim bağlantısına bırakır.
+                priceEl.textContent = d.priceOnRequest ? (d.priceText || 'Fiyat Alınız')
+                    : (d.price || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
+                priceEl.classList.toggle('frues-price-request', !!d.priceOnRequest);
+                var addBtn = document.getElementById('fruesQvAddBtn');
+                var contactEl = document.getElementById('fruesQvContact');
+                if (addBtn) addBtn.style.display = d.priceOnRequest ? 'none' : '';
+                if (contactEl) {
+                    contactEl.style.display = d.priceOnRequest ? '' : 'none';
+                    contactEl.onclick = function () {
+                        if (!window.fruesQuoteOpen) { location.href = d.contactUrl || '/iletisim'; return; }
+                        window.fruesQuoteOpen({ id: d.id, name: d.name, code: d.code, image: d.image, mode: 'fiyat' });
+                    };
+                }
                 var oldEl = document.getElementById('fruesQvOldPrice');
                 var saveEl = document.getElementById('fruesQvSaveBadge');
                 if (d.hasDiscount) {
@@ -517,5 +542,16 @@
     <script src="/js/ai-vision.js?v=20260830a"></script>
 
     @RenderSection("Scripts", required: false)
+
+    @* Fiyat Alınız / Stok Tükendi penceresi — tek örnek, tetikleyiciler data-quote-open ile. *@
+    @await Html.PartialAsync("_PriceRequestModal")
+
+    @* Müşteri AI asistanı. Partial yazılmıştı ama hiçbir layout'a eklenmemişti — backend uçları
+       çalışıyordu, vitrinde hiçbir AI görünmüyordu. Sağlayıcı yapılandırılmadıysa ya da
+       Ai:PublicChatEnabled=false ise hiç basılmaz. *@
+    @if (GioNextB2C.Web.Helpers.AiWidget.IsEnabled(Context))
+    {
+        @await Html.PartialAsync("_AiChatbotWidget")
+    }
 </body>
 </html>

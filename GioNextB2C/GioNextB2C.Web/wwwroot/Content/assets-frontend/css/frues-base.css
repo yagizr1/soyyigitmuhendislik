@@ -290,7 +290,7 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-lang-code { font-weight: 700; font-size: 0.75rem; letter-spacing: 0.5px; }
 .frues-lang-caret { font-size: 0.65rem; color: var(--text-secondary); transition: transform 0.2s ease; margin-left: 2px; }
 .frues-lang-switch.open .frues-lang-caret { transform: rotate(180deg); }
-.frues-lang-menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 200px; background: var(--surface); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.04); padding: 6px; list-style: none; margin: 0; opacity: 0; pointer-events: none; transform: translateY(-6px); transition: opacity 0.18s ease, transform 0.18s ease; z-index: 1500; backdrop-filter: saturate(160%) blur(12px); border: 1px solid #ecedef; }
+.frues-lang-menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 200px; background: var(--surface); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.04); padding: 6px; list-style: none; margin: 0; opacity: 0; pointer-events: none; transform: translateY(-6px); transition: opacity 0.18s ease, transform 0.18s ease; z-index: 1500; backdrop-filter: saturate(160%) blur(12px); border: 1px solid var(--border-color); }
 .frues-lang-switch.open .frues-lang-menu { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .frues-lang-menu li { padding: 0; margin: 0; }
 .frues-lang-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; text-decoration: none; color: var(--text-primary); font-size: 0.88rem; font-weight: 500; transition: background 0.12s, color 0.12s; }
@@ -1087,7 +1087,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 @media (max-width: 1200px) { .frues-cats-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 768px) { .frues-cats-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 480px) { .frues-cats-grid { grid-template-columns: 1fr; } }
-.frues-cat-card { display: flex; flex-direction: column; background: var(--surface); border-radius: 18px; overflow: hidden; text-decoration: none; color: var(--text-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid #ecedef; transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s; }
+.frues-cat-card { display: flex; flex-direction: column; background: var(--surface); border-radius: 18px; overflow: hidden; text-decoration: none; color: var(--text-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid var(--border-color); transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s; }
 .frues-cat-card:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgba(0,0,0,0.10); border-color: transparent; }
 .frues-cat-card-media { position: relative; height: 180px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--surface); }
 .frues-cat-card-media img { width: 100%; height: 100%; object-fit: contain; padding: 12px; transition: transform 0.5s ease; }
@@ -1114,35 +1114,53 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-toggle i { font-size: 0.92rem; }
 .frues-filter-badge { background: var(--primary); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; min-width: 22px; text-align: center; }
 .frues-category-toolbar-right { display: flex; align-items: center; gap: 14px; }
-.frues-sort-dropdown { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid #ecedef; border-radius: 999px; background: var(--surface); }
+.frues-sort-dropdown { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--surface); }
 .frues-sort-dropdown i { color: var(--text-secondary); font-size: 0.85rem; }
 .frues-sort-dropdown select { border: none; outline: none; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); background: transparent; cursor: pointer; padding-right: 4px; font-family: inherit; }
 
-.frues-category-grid-row { display: grid; grid-template-columns: 1fr; gap: 30px; transition: grid-template-columns 0.3s ease; }
+/* Kenar çubuğu masaüstünde sabit bir sütun; referans tasarımda da hep açık.
+   ≤991px'te aşağıdaki media query çekmeceye çeviriyor. */
+.frues-category-grid-row { display: grid; grid-template-columns: 260px 1fr; gap: 30px; transition: grid-template-columns 0.3s ease; }
 .frues-category-wrap.filter-open .frues-category-grid-row { grid-template-columns: 260px 1fr; }
-.frues-filter-sidebar { display: none; }
-.frues-category-wrap.filter-open .frues-filter-sidebar { display: block; }
-.frues-filter-sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 16px; border-bottom: 1px solid #ecedef; margin-bottom: 18px; }
+.frues-filter-sidebar { display: block; }
+.frues-filter-toggle { display: none; }  /* masaüstünde gereksiz: çubuk zaten açık */
+/* Masaüstünde gizli: "FİLTRELE" başlığı ve kapatma çarpısı yalnızca mobil
+   çekmecenin parçası; aşağıdaki media query onları geri açıyor. */
+.frues-filter-sidebar-head { display: none; align-items: center; justify-content: space-between; padding: 4px 4px 16px; border-bottom: 1px solid var(--border-color); margin-bottom: 18px; }
 .frues-filter-sidebar-title { font-size: 0.85rem; font-weight: 800; letter-spacing: 2px; color: var(--text-primary); }
 .frues-filter-close { background: transparent; border: none; cursor: pointer; color: var(--text-secondary); font-size: 1rem; width: 32px; height: 32px; border-radius: 50%; transition: background 0.15s; }
-.frues-filter-close:hover { background: #f0f1f4; color: var(--text-primary); }
+.frues-filter-close:hover { background: var(--surface-2); color: var(--text-primary); }
 .frues-filter-clearall { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #ef4444; text-decoration: none; margin-bottom: 18px; padding: 6px 10px; border-radius: 6px; transition: background 0.15s; }
 .frues-filter-clearall:hover { background: #fef2f2; }
 
-.frues-filter-block { margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #ecedef; }
+.frues-filter-block { margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border-color); }
 .frues-filter-block:last-child { border-bottom: none; }
-.frues-filter-block-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; color: var(--text-primary); margin: 0 0 14px; padding-left: 10px; border-left: 3px solid var(--primary); }
+.frues-filter-block-title { display: flex; align-items: center; gap: 12px; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-primary); margin: 0 0 14px; padding-left: 10px; border-left: 3px solid var(--primary); }
+/* Başlığın sağına uzanan ince ayraç — referans tasarımdaki çizgi. */
+.frues-filter-block-title::after { content: ''; flex: 1; height: 1px; background: var(--divider); }
 
 .frues-filter-cats { list-style: none; padding: 0; margin: 0; }
-.frues-filter-cat-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; color: var(--text-secondary); transition: background 0.12s, color 0.12s; }
+.frues-filter-cat-item { margin-bottom: 2px; }
+.frues-filter-cat-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; color: var(--text-secondary); transition: background 0.12s, color 0.12s; }
 .frues-filter-cat-row:hover { background: var(--surface-2); color: var(--text-primary); }
-.frues-filter-cat-row.active { background: var(--secondary); color: var(--primary); font-weight: 700; }
-.frues-filter-cat-row input { accent-color: var(--primary); }
+.frues-filter-cat-row.active { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 700; }
+.frues-filter-cat-name { flex: 1; min-width: 0; }
+/* Radyo düğmesi görünmüyor ama DOM'da duruyor: klavye ve ekran okuyucu için gerekli,
+   seçim görsel olarak onay işaretiyle anlatılıyor. */
+.frues-filter-cat-row input { position: absolute; opacity: 0; width: 0; height: 0; }
+.frues-filter-cat-tick { font-size: 17px; color: var(--primary); opacity: 0; transition: opacity 0.12s; flex-shrink: 0; }
+.frues-filter-cat-row.active .frues-filter-cat-tick { opacity: 1; }
+.frues-filter-cat-chevron { font-size: 0.72rem; color: var(--text-muted); flex-shrink: 0; transition: transform 0.15s; }
+.frues-filter-cats--child { margin: 2px 0 6px 14px; padding-left: 10px; border-left: 1px solid var(--divider); display: none; }
+.frues-filter-cats--child.open { display: block; }
+.frues-filter-cat-item:has(.frues-filter-cats--child.open) .frues-filter-cat-chevron { transform: rotate(180deg); }
 .frues-filter-cat-clear { display: block; padding: 7px 10px; font-size: 0.78rem; color: var(--text-secondary); text-decoration: none; }
 .frues-filter-cat-clear:hover { color: var(--primary); }
 
 .frues-filter-price { padding: 4px; }
 .frues-filter-price-range { position: relative; height: 40px; margin: 8px 0 12px; }
+.frues-filter-price-track { position: absolute; left: 0; right: 0; top: 18px; height: 4px; border-radius: 999px; background: var(--border-color); pointer-events: none; }
+.frues-filter-price-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); }
 .frues-filter-price-range input[type="range"] { position: absolute; top: 16px; left: 0; right: 0; width: 100%; appearance: none; -webkit-appearance: none; background: transparent; pointer-events: none; }
 .frues-filter-price-range input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: #e5e7eb; border-radius: 999px; }
 .frues-filter-price-range input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--text-primary); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; pointer-events: auto; margin-top: -8px; }
@@ -1186,7 +1204,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-clearall-btn:hover { background: var(--primary); }
 
 .frues-pagination { display: flex; justify-content: center; gap: 6px; margin-top: 40px; }
-.frues-page-link { padding: 9px 14px; min-width: 38px; text-align: center; background: var(--surface); border: 1px solid #ecedef; border-radius: 8px; color: var(--text-primary); text-decoration: none; font-weight: 600; font-size: 0.88rem; transition: all 0.15s; }
+.frues-page-link { padding: 9px 14px; min-width: 38px; text-align: center; background: var(--surface); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); text-decoration: none; font-weight: 600; font-size: 0.88rem; transition: all 0.15s; }
 .frues-page-link:hover { background: var(--secondary); border-color: var(--text-primary); }
 .frues-page-link.active { background: var(--text-primary); color: #fff; border-color: var(--text-primary); }
 
@@ -1249,3 +1267,82 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-pd-vhint.low { color: #c2410c; }
 .frues-pd-vhint.out { color: #b91c1c; font-weight: 600; }
 .frues-pd-vhint.warn { color: #b45309; font-weight: 600; }
+
+/* ── "Fiyat Alınız" ────────────────────────────────────────────────────────────
+   B2C satış fiyatı 0 olan üründe tutarın yerini alır. Rozet biçimi
+   .frues-quickview-save-badge'den geliyor; rengi indirim rozetinden ayrışsın diye
+   uyarı tonu kullanıyoruz — bu bir kampanya değil, "bize sorun" çağrısı.
+   Renkler token'lardan: koyu modda da doğru okunur.                            */
+.frues-price-request {
+    display: inline-block;
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    color: var(--warning);
+    border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+/* Kart üzerindeki hover aksiyonlarında sepet butonunun yerini alır; boyutu
+   .frues-card-action'dan gelir, burada yalnız renk verilir. */
+.frues-card-action.frues-price-request-btn {
+    color: var(--warning);
+}
+
+/* Ürün detayda tam genişlikte buton (.frues-pd-add ile birlikte kullanılır). */
+.frues-pd-add.frues-price-request-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+/* Sepet çekmecesindeki çapraz satış kartı */
+.frues-cart-crossell-add.frues-price-request-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+}
+
+/* Detay sayfasındaki büyük fiyat alanında rozet, tutar boyutunda durmasın.
+   Özgüllük notu: ProductDetail.cshtml kendi <style> bloğunda `.frues-pd-price`
+   için `color: var(--primary)` yazıyor ve bu dosyadan SONRA yükleniyor. Aynı
+   (0,1,0) özgüllükte olduğu için sonraki kazanırdı; iki sınıfı birlikte yazarak
+   (0,2,0) ile öne geçiyoruz — !important'a gerek yok. */
+.frues-pd-price.frues-price-request {
+    font-size: 0.9rem;
+    vertical-align: middle;
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+/* Aynı gerekçe: kart ve benzer ürün fiyatları da kendi renklerini dayatıyor. */
+.frues-card-price.frues-price-request,
+.frues-tricol-price.frues-price-request,
+.frues-suggest-price.frues-price-request,
+.frues-pd-related-price.frues-price-request,
+.frues-cart-crossell-price.frues-price-request {
+    color: var(--warning);
+}
+
+/* ── Filtre kenar çubuğu: mobil çekmece ───────────────────────────────────────
+   Masaüstünde çubuk sabit sütun; dar ekranda eski çekmece davranışına dönüyor.
+   Perde ve ESC ile kapanma eklendi — önceden kapatmanın tek yolu köşedeki X idi. */
+.frues-filter-backdrop { display: none; }
+@media (max-width: 991px) {
+    .frues-category-grid-row { grid-template-columns: 1fr; }
+    .frues-filter-sidebar { display: none; }
+    .frues-filter-toggle { display: inline-flex; }
+    .frues-category-wrap.filter-open .frues-filter-sidebar { display: block; }
+    .frues-filter-sidebar-head { display: flex; }
+    .frues-category-wrap.filter-open .frues-filter-backdrop {
+        display: block; position: fixed; inset: 0; z-index: 1099;
+        background: rgba(0,0,0,0.45);
+    }
+}

@@ -79,6 +79,20 @@ namespace GioNextB2C.Web.Controllers
         {
             decimal q2 = Convert.ToDecimal(quantity.Replace(@".", ","));
             var products = _productService.GetByID(productId);
+
+            // Ürün yoksa aşağıdaki B2CMaxMiktar okuması NullReferenceException veriyordu.
+            if (products == null)
+            {
+                return Json(new { isSuccess = false, message = "Ürün bulunamadı." });
+            }
+
+            // Fiyatı girilmemiş ürün vitrinde "Fiyat Alınız" olarak görünür; 0 TL'ye sepete
+            // girmemeli. Kontrol yalnızca görünümde kalsaydı bu uç doğrudan çağrılarak atlanırdı.
+            if (BasketValidator.ValidateSellablePrice(products.B2Csatisfiyati) == false)
+            {
+                return Json(new { isSuccess = false, message = "Bu ürün için fiyat alınız — sepete eklenemez." });
+            }
+
             var basket = _basketSessionService.GetBasket();
             var currentItem = basket.Basketlines.FirstOrDefault(x => x.ProductsBasket.ID == productId && x.ProductVariantId == variantId);
 
@@ -106,6 +120,13 @@ namespace GioNextB2C.Web.Controllers
                     decimal? variantPrice = variant.AbsolutePrice;
                     if (!variantPrice.HasValue && variant.PriceDelta.HasValue)
                         variantPrice = products.B2Csatisfiyati + variant.PriceDelta.Value;
+
+                    // Varyant kendi fiyatını dayatabiliyor (AbsolutePrice) ya da eksi PriceDelta
+                    // ile sıfıra indirebiliyor — üstteki genel kontrol bunu görmez.
+                    if (BasketValidator.ValidateSellablePrice(variantPrice ?? products.B2Csatisfiyati) == false)
+                    {
+                        return Json(new { isSuccess = false, message = "Bu seçenek için fiyat alınız — sepete eklenemez." });
+                    }
 
                     var productsCopy = new GioNextB2C.Db.Entities.Concrete.Products
                     {
@@ -273,6 +294,20 @@ namespace GioNextB2C.Web.Controllers
             return RedirectToAction("UserAdd", "Account");
         }
 
+        /// <summary>
+        /// Sepette "Fiyat Alınız" durumunda bir satır var mı.
+        ///
+        /// BasketAdd artık bunları reddediyor ama session sepeti kalıcı: kural devreye
+        /// girmeden önce eklenmiş satırlar hâlâ duruyor olabilir. 0 TL'lik bir satırla
+        /// sipariş oluşmasın diye ödeme adımlarının girişinde de kontrol ediyoruz.
+        /// </summary>
+        private bool SepetteFiyatsizSatirVar(GioNextB2C.Db.Entities.Concrete.Basket basket)
+        {
+            return basket?.Basketlines != null
+                && basket.Basketlines.Any(l => l.ProductsBasket != null
+                                            && BasketValidator.ValidateSellablePrice(l.ProductsBasket.B2Csatisfiyati) == false);
+        }
+
         [HttpGet]
         [Route("adres/{id?}")]
         public ActionResult Address(int id)
@@ -280,6 +315,12 @@ namespace GioNextB2C.Web.Controllers
             if (HttpContext.Session.GetString("userid") == null)
             {
                 return RedirectToAction("uyeol", "Account");
+            }
+
+            if (SepetteFiyatsizSatirVar(_basketSessionService.GetBasket()))
+            {
+                TempData["mesaj"] = "Sepetinizde fiyatı belirlenmemiş bir ürün var. Sipariş verebilmek için lütfen o ürünü sepetten çıkarın ya da fiyat için bizimle iletişime geçin.";
+                return RedirectToAction("CartList", "Basket");
             }
 
             var uye = id;
@@ -455,6 +496,12 @@ namespace GioNextB2C.Web.Controllers
         {
             try
             {
+                if (SepetteFiyatsizSatirVar(_basketSessionService.GetBasket()))
+                {
+                    TempData["mesaj"] = "Sepetinizde fiyatı belirlenmemiş bir ürün var. Sipariş oluşturulamadı.";
+                    return RedirectToAction("CartList", "Basket");
+                }
+
                 // ID kontrolü
                 if (id <= 0)
                 {
@@ -852,6 +899,13 @@ namespace GioNextB2C.Web.Controllers
         public ActionResult KapidaOde(int id, decimal cargoAmount)
         {
             var basket = _basketSessionService.GetBasket();
+
+            if (SepetteFiyatsizSatirVar(basket))
+            {
+                TempData["mesaj"] = "Sepetinizde fiyatı belirlenmemiş bir ürün var. Sipariş oluşturulamadı.";
+                return RedirectToAction("CartList", "Basket");
+            }
+
             CartSummaryViewModel cartSummary = new CartSummaryViewModel
             {
                 Basket = basket
@@ -1029,6 +1083,13 @@ namespace GioNextB2C.Web.Controllers
         public ActionResult HavaleOdeme(int id, decimal cargoAmount)
         {
             var basket = _basketSessionService.GetBasket();
+
+            if (SepetteFiyatsizSatirVar(basket))
+            {
+                TempData["mesaj"] = "Sepetinizde fiyatı belirlenmemiş bir ürün var. Sipariş oluşturulamadı.";
+                return RedirectToAction("CartList", "Basket");
+            }
+
             CartSummaryViewModel cartSummary = new CartSummaryViewModel
             {
                 Basket = basket

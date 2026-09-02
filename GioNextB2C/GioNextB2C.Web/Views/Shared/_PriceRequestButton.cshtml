@@ -1,0 +1,51 @@
+@model GioNextB2C.Db.Entities.Concrete.Products
+@using GioNextB2C.Web.Helpers
+@*
+    "Fiyat Alınız" / "Stok Tükendi" tetikleyicisi.
+
+    Önceden doğrudan bir WhatsApp bağlantısıydı; numara tanımlı değilse /iletisim sayfasına
+    düşüyordu ve müşteri hangi ürün için yazdığını kendi anlatmak zorunda kalıyordu. Artık
+    _PriceRequestModal penceresini açıyor: ürün görseli/adı/kodu pencerede görünüyor ve müşteri
+    WhatsApp ile teklif formu arasında seçim yapabiliyor.
+
+    href olduğu gibi duruyor: JavaScript kapalıysa eski davranışa (WhatsApp ya da iletişim
+    sayfası) düşer — data-quote-open dinleyicisi preventDefault ile devralır.
+
+    ViewData:
+      css       bağlantının sınıfı (varsayılan: frues-card-action)
+      iconOnly  yalnız ikon mu (varsayılan: true)
+      name      pencerede ve mesajda geçecek ürün adı
+      mode      "fiyat" (varsayılan) | "stok"
+*@
+@{
+    var _prbCss = ViewData["css"] as string ?? "frues-card-action";
+    var _prbIconOnly = (ViewData["iconOnly"] as bool?) ?? true;
+    var _prbMode = ViewData["mode"] as string ?? "fiyat";
+    var _prbStok = _prbMode == "stok";
+
+    var _prbName = ViewData["name"] as string;
+    if (string.IsNullOrWhiteSpace(_prbName)) { _prbName = Model?.StokAciklamaB2C ?? Model?.stokAciklamasi; }
+
+    var _prbLabel = _prbStok ? "Stok Tükendi" : PriceDisplay.RequestLabel;
+    var _prbUrl = PriceDisplay.ContactUrl(_prbName);
+    var _prbWa = PriceDisplay.ContactIsWhatsApp(_prbUrl);
+}
+<a href="@_prbUrl"
+   class="@_prbCss frues-price-request-btn"
+   data-quote-open
+   data-mode="@_prbMode"
+   data-product-id="@(Model?.ID)"
+   data-product-name="@_prbName"
+   data-product-code="@(Model?.stokKodu)"
+   data-product-image="@GioNextB2C.Web.Helpers.ProductMedia.Find(Model)"
+   data-tip="@_prbLabel"
+   title="@_prbLabel"
+   aria-label="@_prbLabel"
+   target="@(_prbWa ? "_blank" : null)"
+   rel="noopener">
+    <i class="@(_prbStok ? "fa-solid fa-box-open" : "fa-solid fa-tag")"></i>
+    @if (!_prbIconOnly)
+    {
+        <span>@_prbLabel.ToUpper(new System.Globalization.CultureInfo("tr-TR"))</span>
+    }
+</a>

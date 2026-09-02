@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using GioNextB2C.Web.Services.Ai;
 using Microsoft.AspNetCore.Http;
@@ -31,10 +32,29 @@ namespace GioNextB2C.Web.Controllers
         public IActionResult Status()
         {
             if (!IsAdmin()) return Unauthorized();
+            var st = _router.Status();
             return Json(new
             {
                 chatReady = _router.IsChatReady(),
-                embedReady = _router.IsEmbedReady()
+                embedReady = _router.IsEmbedReady(),
+                defaultProvider = st.DefaultProvider,
+                // Yalnızca hangi sağlayıcının hazır olduğu ve zincirdeki yeri —
+                // API anahtarları hiçbir zaman bu yanıta girmez.
+                providers = st.Providers.Select(p => new
+                {
+                    key = p.Key,
+                    name = p.Name,
+                    configured = p.Configured,
+                    embedding = p.SupportsEmbedding,
+                    order = p.Order
+                }),
+                quota = new
+                {
+                    tokensUsed = st.TokensUsed,
+                    tokenLimit = st.TokenLimit,
+                    imagesUsed = st.ImagesUsed,
+                    imageLimit = st.ImageLimit
+                }
             });
         }
 

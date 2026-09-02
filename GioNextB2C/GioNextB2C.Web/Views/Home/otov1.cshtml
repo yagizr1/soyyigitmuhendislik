@@ -197,9 +197,9 @@
                                     @{ var stok = item.stokKodu;}
                                     <a href="urun/@ReplaceName(@item.stokAciklamasi)/@item.ID">
                                         @{
-                                            if (item.ProductImages?.FirstOrDefault()?.ImageUrl != null && item.ProductImages.FirstOrDefault().ImageUrl.Contains(item.stokKodu))
+                                            if (!string.IsNullOrEmpty(GioNextB2C.Web.Helpers.ProductMedia.Find(item)))
                                             {
-                                                <img data-lazysrc="@item.ProductImages.FirstOrDefault().ImageUrl" alt="@item.stokKodu">
+                                                <img data-lazysrc="@GioNextB2C.Web.Helpers.ProductMedia.Find(item)" alt="@item.stokKodu">
                                             }
                                             else
                                             {
@@ -240,7 +240,7 @@
                                             <div class="product-card__prices" style="justify-content:center;">
                                                 <div class="product-card__price product-card__price--current anafiyat">
                                                     @{
-                                                        string para = string.Format("{0:C}", item.B2Csatisfiyati);
+                                                        string para = GioNextB2C.Web.Helpers.PriceDisplay.Text(item);
                                                         @para
                                                     }
                                                 </div>
@@ -253,7 +253,7 @@
                                                 @if (item.satisYap == 0)
                                                 {
                                                     var stok2 = item.StokBakiye;
-                                                    @if (stok2 >= 1)
+                                                    @if (stok2 >= 1 && !item.IsPriceOnRequest())
                                                     {
                                                         <button class="btn btn-primary anabtn" type="submit" id="@item.ID" onclick="formsepet(this.id)" aria-label="Sepete Ekle" style="font-size:12px">
                                                             Sepete Ekle
@@ -267,11 +267,17 @@
                                                             </svg>
                                                         </button>
                                                     }
-                                                    @if (stok2 <= 0)
+                                                    @if (stok2 <= 0 || item.IsPriceOnRequest())
                                                     {
                                                         <div style="text-align:center;">
                                                             <a class="btn btn-success"
                                                                aria-label="İletişime Geç"
+                                                                   data-quote-open
+                                                                   data-mode="@(item.IsPriceOnRequest() ? "fiyat" : "stok")"
+                                                                   data-product-id="@item.ID"
+                                                                   data-product-name="@(item.StokAciklamaB2C ?? item.stokAciklamasi)"
+                                                                   data-product-code="@item.stokKodu"
+                                                                   data-product-image="@GioNextB2C.Web.Helpers.ProductMedia.Find(item)"
                                                                style="font-size:12px; width:55%"
                                                                target="_blank"
                                                                href="https://api.whatsapp.com/send?phone=@ViewBag.wp">
@@ -342,7 +348,7 @@
 
 @foreach (var cat in Model.Categories.Where(x => x.Pr_parent == 0).Take(katlimiti).OrderByDescending(o => o.Sira))
 {
-    if (db.Products.Where(x => x.AnaID == cat.Pr_id).Count() >= 1)
+    if (db.Products.Where(x => x.AnaID == cat.ID).Count() >= 1)
     {
         <div class="block block-products-carousel" data-layout="grid-5">
             <div class="container">
@@ -373,7 +379,7 @@
                 <div class="block-products-carousel__carousel">
                     <div class="block-products-carousel__carousel-loader"></div>
                     <div class="owl-carousel">
-                        @foreach (var item in db.Products.Where(x => x.AnaID == cat.Pr_id).Take(15))
+                        @foreach (var item in db.Products.Where(x => x.AnaID == cat.ID).Take(15))
                         {
                             <div class="block-products-carousel__column">
                                 <div class="block-products-carousel__cell">
@@ -384,8 +390,8 @@
                                             @{ var stok = item.stokKodu;}
                                             <a href="urun/@ReplaceName(@item.stokAciklamasi)/@item.ID">
                                                 @{
-                                                    var imageUrl = item.ProductImages?.FirstOrDefault()?.ImageUrl;
-                                                    if (imageUrl != null && imageUrl.Contains(item.stokKodu))
+                                                    var imageUrl = GioNextB2C.Web.Helpers.ProductMedia.Find(item);
+                                                    if (!string.IsNullOrEmpty(imageUrl))
                                                     {
                                                         <img data-lazysrc="@imageUrl" alt="@item.StokAciklamaB2C">
                                                     }
@@ -426,7 +432,7 @@
                                                     <div class="product-card__prices" style="justify-content:center;">
                                                         <div class="product-card__price product-card__price--current anafiyat">
                                                             @{
-                                                                string para = string.Format("{0:C}", item.B2Csatisfiyati);
+                                                                string para = GioNextB2C.Web.Helpers.PriceDisplay.Text(item);
                                                                 @para
                                                             }
 
@@ -440,7 +446,7 @@
                                                         @if (item.satisYap == 0)
                                                         {
                                                             var stok2 = item.StokBakiye;
-                                                            @if (stok2 >= 1)
+                                                            @if (stok2 >= 1 && !item.IsPriceOnRequest())
                                                             {
                                                                 <button class="btn btn-primary anabtn" type="submit" id="@item.ID" onclick="formsepet(this.id)" aria-label="Sepete Ekle" style="font-size:12px">
                                                                     Sepete Ekle
@@ -454,11 +460,17 @@
                                                                     </svg>
                                                                 </button>
                                                             }
-                                                            @if (stok2 <= 0)
+                                                            @if (stok2 <= 0 || item.IsPriceOnRequest())
                                                             {
                                                                 <div style="text-align:center;">
                                                                     <a class="btn btn-success"
                                                                        aria-label="İletişime Geç"
+                                                                   data-quote-open
+                                                                   data-mode="@(item.IsPriceOnRequest() ? "fiyat" : "stok")"
+                                                                   data-product-id="@item.ID"
+                                                                   data-product-name="@(item.StokAciklamaB2C ?? item.stokAciklamasi)"
+                                                                   data-product-code="@item.stokKodu"
+                                                                   data-product-image="@GioNextB2C.Web.Helpers.ProductMedia.Find(item)"
                                                                        style="font-size:12px; width:55%"
                                                                        target="_blank"
                                                                        href="https://api.whatsapp.com/send?phone=@ViewBag.wp">

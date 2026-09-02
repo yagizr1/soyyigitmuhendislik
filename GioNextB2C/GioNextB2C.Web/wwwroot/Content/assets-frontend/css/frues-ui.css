@@ -479,3 +479,101 @@
     .fx-auth-id__ic { width: 38px; height: 38px; border-radius: 10px; font-size: .9rem; }
     .fx-auth__title { font-size: 1.25rem; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Teklif iste penceresi ("Fiyat Alınız" / "Stok Tükendi")
+
+   Neden frues-base.css'te değil: pencere hem Frues layout'una (_view-frues)
+   hem de eski layout'a (_view) ekleniyor, ama eski layout frues-base.css'i
+   yüklemiyor — orada stilsiz kalırdı. İki layout'un da yüklediği tek bileşen
+   dosyası burası. Kurallar bu dosyanınkilerle uyumlu: yalnız token, !important yok.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.frues-quote-modal { position: fixed; inset: 0; z-index: 2150; display: none; align-items: center; justify-content: center; padding: 20px; }
+.frues-quote-modal.open { display: flex; }
+.frues-quote-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.frues-quote-panel {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-radius: 16px;
+    box-shadow: var(--shadow-2);
+}
+
+.frues-quote-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border-color); }
+.frues-quote-title { margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--heading-color); }
+.frues-quote-close { width: 34px; height: 34px; border: none; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 1rem; }
+.frues-quote-close:hover { background: var(--surface-2); color: var(--text-primary); }
+
+/* Ürün şeridi — pencerenin varlık sebebi: hangi ürün olduğu her zaman görünsün. */
+.frues-quote-product { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; background: var(--surface-2); }
+.frues-quote-thumb { width: 76px; height: 76px; flex-shrink: 0; border-radius: 10px; background: var(--card-img-bg, var(--surface)); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.frues-quote-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.frues-quote-product-info { min-width: 0; }
+.frues-quote-product-name { font-weight: 800; font-size: 1rem; color: var(--text-primary); line-height: 1.25; }
+.frues-quote-product-code { margin-top: 3px; font-size: .78rem; color: var(--text-muted); font-family: monospace; }
+.frues-quote-lead { margin: 8px 0 0; font-size: .84rem; color: var(--text-secondary); line-height: 1.45; }
+
+.frues-quote-body { padding: 18px 20px 22px; }
+
+.frues-quote-choices { display: flex; gap: 10px; flex-wrap: wrap; }
+.frues-quote-choice {
+    flex: 1 1 190px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 16px;
+    border-radius: 10px;
+    font-weight: 700; font-size: .88rem;
+    cursor: pointer; text-decoration: none;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface); color: var(--text-primary);
+    transition: background .15s, color .15s, border-color .15s;
+}
+.frues-quote-choice:hover { border-color: var(--text-primary); }
+.frues-quote-choice--wa { border-color: color-mix(in srgb, var(--success) 45%, transparent); color: var(--success); }
+.frues-quote-choice--wa:hover { background: var(--success); color: var(--on-success, #fff); border-color: var(--success); }
+.frues-quote-choice--form:hover { background: var(--cta-bg); color: var(--cta-color); }
+
+.frues-quote-form { margin-top: 4px; }
+.frues-quote-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.frues-quote-field { display: block; }
+.frues-quote-field--full { display: block; margin-top: 12px; }
+.frues-quote-field > span { display: block; font-size: .78rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 5px; }
+.frues-quote-field > span b { color: var(--danger); }
+.frues-quote-field input,
+.frues-quote-field textarea {
+    width: 100%; box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border-color);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: var(--font); font-size: .9rem;
+}
+.frues-quote-field input:focus,
+.frues-quote-field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
+.frues-quote-field textarea { resize: vertical; min-height: 74px; }
+
+.frues-quote-note { min-height: 20px; margin: 12px 0 4px; font-size: .82rem; font-weight: 600; color: var(--text-secondary); }
+.frues-quote-note.is-error { color: var(--danger); }
+.frues-quote-note.is-ok { color: var(--success); }
+
+.frues-quote-submit {
+    width: 100%;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 18px;
+    border: none; border-radius: 10px;
+    background: var(--cta-bg); color: var(--cta-color);
+    font-weight: 800; font-size: .92rem; cursor: pointer;
+}
+.frues-quote-submit:disabled { opacity: .6; cursor: wait; }
+.frues-quote-fine { margin: 10px 0 0; font-size: .76rem; color: var(--text-muted); text-align: center; }
+
+@media (max-width: 560px) {
+    .frues-quote-grid { grid-template-columns: 1fr; }
+    .frues-quote-product { flex-direction: column; }
+    .frues-quote-thumb { width: 100%; height: 150px; }
+}
+

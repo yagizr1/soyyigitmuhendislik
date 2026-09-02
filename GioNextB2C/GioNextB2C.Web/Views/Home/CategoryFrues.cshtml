@@ -7,6 +7,7 @@
     int catId = (int)ViewBag.idc;
     string catName = (string)ViewBag.breaddcumb ?? "";
     string baseUrl = (string)ViewBag.url ?? "";
+    string searchKeyword = (string)ViewBag.SearchKeyword ?? "";
     var currentSort = (string)ViewBag.CurrentSort ?? "featured";
     decimal? currentPriceMin = ViewBag.CurrentPriceMin as decimal?;
     decimal? currentPriceMax = ViewBag.CurrentPriceMax as decimal?;
@@ -18,6 +19,7 @@
     decimal priceCeil = ViewBag.PriceCeil != null ? (decimal)ViewBag.PriceCeil : 0m;
     var availableBrands = ViewBag.AvailableBrands as List<string> ?? new List<string>();
     var subCategories = ViewBag.SubCategories as List<Category> ?? new List<Category>();
+    var childCategories = ViewBag.ChildCategories as Dictionary<int, List<Category>> ?? new Dictionary<int, List<Category>>();
     bool showCats = (bool)(ViewBag.FilterShowCategories ?? true);
     bool showPrice = (bool)(ViewBag.FilterShowPrice ?? true);
     bool showColor = (bool)(ViewBag.ColorVisible ?? false);
@@ -35,7 +37,9 @@
     string FormatTL(decimal v) => v.ToString("C0", trCulture);
     string Slug(string s) { if (string.IsNullOrEmpty(s)) return ""; return s.Replace(" ","-").Replace("ç","c").Replace("ı","i").Replace("ş","s").Replace("ö","o").Replace("ü","u").Replace("ğ","g").ToLower(); }
     int totalCount = Model.PaginationModel?.TotalItemCount ?? Model.ProductsList?.Count ?? 0;
-    int activeFilterCount = (currentPriceMin.HasValue ? 1 : 0) + (currentPriceMax.HasValue ? 1 : 0) + currentBrands.Length + currentColors.Length + currentTags.Length + (currentSubcat.HasValue ? 1 : 0);
+    // Renk ve etiket parametreleri controller'da henüz filtrelenmiyor; sayaca katılırlarsa
+    // kullanıcı "3 filtre aktif" görüp sonucun değişmediğini sanıyor. Uygulanan filtreler sayılıyor.
+    int activeFilterCount = (currentPriceMin.HasValue ? 1 : 0) + (currentPriceMax.HasValue ? 1 : 0) + currentBrands.Length + (currentSubcat.HasValue ? 1 : 0);
 }
 
 <section class="frues-category" data-filter-mode="@filterMode.ToLower()">
@@ -84,7 +88,16 @@
                 </div>
             </div>
 
+            @* Tarayıcı GET form gönderiminde action'ın query string'ini atar; arama kelimesi
+               gizli alan olmadan filtre uygulanınca kayboluyordu. *@
+            @if (!string.IsNullOrWhiteSpace(searchKeyword))
+            {
+                <input type="hidden" name="aranan" value="@searchKeyword" />
+            }
+
             <div class="frues-category-grid-row">
+                @* Mobil çekmece için arka plan perdesi — dışarı tıklayınca kapansın. *@
+                <div class="frues-filter-backdrop" id="fruesFilterBackdrop"></div>
                 <aside class="frues-filter-sidebar" id="fruesFilterSidebar">
                     <div class="frues-filter-sidebar-head">
                         <span class="frues-filter-sidebar-title">FİLTRELE</span>
@@ -99,21 +112,48 @@
                     @if (showCats && subCategories.Count > 0)
                     {
                         <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title">KATEGORİLER</h3>
+                            <h3 class="frues-filter-block-title"><span>KATEGORİLER</span></h3>
                             <ul class="frues-filter-cats">
                                 @foreach (var sc in subCategories)
                                 {
-                                    bool isActive = currentSubcat == sc.Pr_id;
-                                    <li>
+                                    @* Kimlik olarak ID: ürünlerin AnaID alanı bununla eşleşiyor.
+                                       Önceden Pr_id kullanılıyordu ama o kolon tüm kayıtlarda NULL,
+                                       yani kategori filtresi hiç çalışmıyordu. *@
+                                    var scId = sc.ID;
+                                    var kids = childCategories.ContainsKey(scId) ? childCategories[scId] : null;
+                                    bool isActive = currentSubcat == scId;
+                                    bool childActive = kids != null && currentSubcat.HasValue && kids.Any(k => k.ID == currentSubcat.Value);
+                                    <li class="frues-filter-cat-item">
                                         <label class="frues-filter-cat-row @(isActive ? "active" : "")">
-                                            <input type="radio" name="subcat" value="@sc.Pr_id" @(isActive ? "checked" : "") onchange="this.form.submit()" />
-                                            <span>@sc.Pr_name</span>
+                                            <input type="radio" name="subcat" value="@scId" @(isActive ? "checked" : "") onchange="this.form.submit()" />
+                                            <span class="frues-filter-cat-name">@sc.Pr_name</span>
+                                            <span class="material-icons frues-filter-cat-tick">check</span>
+                                            @if (kids != null && kids.Count > 0)
+                                            {
+                                                <i class="fa-solid fa-chevron-down frues-filter-cat-chevron"></i>
+                                            }
                                         </label>
+                                        @if (kids != null && kids.Count > 0)
+                                        {
+                                            <ul class="frues-filter-cats frues-filter-cats--child @((isActive || childActive) ? "open" : "")">
+                                                @foreach (var kid in kids)
+                                                {
+                                                    bool kidActive = currentSubcat == kid.ID;
+                                                    <li>
+                                                        <label class="frues-filter-cat-row @(kidActive ? "active" : "")">
+                                                            <input type="radio" name="subcat" value="@kid.ID" @(kidActive ? "checked" : "") onchange="this.form.submit()" />
+                                                            <span class="frues-filter-cat-name">@kid.Pr_name</span>
+                                                            <span class="material-icons frues-filter-cat-tick">check</span>
+                                                        </label>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
                                     </li>
                                 }
                                 @if (currentSubcat.HasValue)
                                 {
-                                    <li><a href="@baseUrl" class="frues-filter-cat-clear">↺ Tüm alt kategoriler</a></li>
+                                    <li><a href="@baseUrl" class="frues-filter-cat-clear">↺ Tüm kategoriler</a></li>
                                 }
                             </ul>
                         </section>
@@ -124,11 +164,14 @@
                         var min = currentPriceMin ?? priceFloor;
                         var max = currentPriceMax ?? priceCeil;
                         <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title">FİYAT</h3>
+                            <h3 class="frues-filter-block-title"><span>FİYAT</span></h3>
                             <div class="frues-filter-price">
                                 <div class="frues-filter-price-range">
-                                    <input type="range" name="priceMin" id="fruesPriceMin" min="@((int)priceFloor)" max="@((int)priceCeil)" value="@((int)min)" step="10" />
-                                    <input type="range" name="priceMax" id="fruesPriceMax" min="@((int)priceFloor)" max="@((int)priceCeil)" value="@((int)max)" step="10" />
+                                    @* Dolu bölüm: iki tutamak arasını boyayan şerit. Tarayıcının
+                                       varsayılan range görünümü tek raylı bir aralık göstermiyor. *@
+                                    <span class="frues-filter-price-track"><span class="frues-filter-price-fill" id="fruesPriceFill"></span></span>
+                                    <input type="range" name="priceMin" id="fruesPriceMin" min="@((int)priceFloor)" max="@((int)priceCeil)" value="@((int)min)" step="10" aria-label="En düşük fiyat" />
+                                    <input type="range" name="priceMax" id="fruesPriceMax" min="@((int)priceFloor)" max="@((int)priceCeil)" value="@((int)max)" step="10" aria-label="En yüksek fiyat" />
                                 </div>
                                 <div class="frues-filter-price-vals">
                                     <span>Fiyat:</span>
@@ -145,7 +188,7 @@
                     {
                         var colorOpts = new[] { ("Siyah", "#1a1a1a"), ("Beyaz", "#f5f5f5"), ("Yeşil", "#22c55e"), ("Turuncu", "#f97316"), ("Kırmızı", "#ef4444"), ("Sarı", "#eab308"), ("Mavi", "#3b82f6"), ("Pembe", "#ec4899") };
                         <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title">RENK</h3>
+                            <h3 class="frues-filter-block-title"><span>RENK</span></h3>
                             <div class="frues-filter-colors">
                                 @foreach (var (cname, chex) in colorOpts)
                                 {
@@ -163,7 +206,7 @@
                     {
                         var tagOpts = new[] { "Hot", "Yeni", "Trend", "İndirimli", "Çok Satan", "Premium" };
                         <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title">ETİKET</h3>
+                            <h3 class="frues-filter-block-title"><span>ETİKET</span></h3>
                             <div class="frues-filter-tags">
                                 @foreach (var t in tagOpts)
                                 {
@@ -180,7 +223,7 @@
                     @if (showBrand && availableBrands.Count > 0)
                     {
                         <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title">MARKA</h3>
+                            <h3 class="frues-filter-block-title"><span>MARKA</span></h3>
                             <ul class="frues-filter-brands">
                                 @foreach (var b in availableBrands)
                                 {
@@ -215,19 +258,16 @@
                         <div class="frues-pgrid">
                             @foreach (var p in Model.ProductsList)
                             {
-                                var img = p.ProductImages?.FirstOrDefault()?.ImageUrl;
-                                if (string.IsNullOrWhiteSpace(img) && !string.IsNullOrWhiteSpace(p.resim))
-                                {
-                                    img = p.resim.StartsWith("/") || p.resim.StartsWith("http") ? p.resim : "/" + p.resim.TrimStart('/');
-                                }
-                                if (string.IsNullOrWhiteSpace(img)) img = "/Content/assets-frontend/img/no-image.png";
+                                // Görsel zinciri (galeri → resim → GioWeb'in ImageUrl'i → placeholder)
+                                // ProductMedia'da; eski placeholder yolu (.../img/no-image.png) diskte yoktu.
+                                var img = GioNextB2C.Web.Helpers.ProductMedia.ImageOf(p);
                                 var _cfCulture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
                                 var _cfDesc = p.GetLocalizedDescription(_cfCulture);
                                 var _cfName = p.GetLocalizedName(_cfCulture);
                                 var name = !string.IsNullOrWhiteSpace(_cfDesc) ? _cfDesc : (!string.IsNullOrWhiteSpace(_cfName) ? _cfName : (p.stokAciklamasi ?? ""));
                                 var pUrl = "/urun/" + Slug(name ?? "") + "/" + p.ID;
-                                bool hasDiscount = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati;
-                                int discPct = hasDiscount ? (int)Math.Round((p.satisFiyati1 - p.B2Csatisfiyati) / p.satisFiyati1 * 100) : 0;
+                                bool hasDiscount = p.HasDiscount();
+                                int discPct = p.DiscountPercent();
                                 <article class="frues-product-card">
                                     <div class="frues-card-img-frame">
                                         <a href="@pUrl" class="frues-card-img-link">
@@ -235,11 +275,19 @@
                                             {
                                                 <span class="frues-card-sale-ribbon">%@discPct İndirim</span>
                                             }
-                                            <img src="@img" alt="@name" loading="lazy" />
+                                            @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
+                                            <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
                                         </a>
                                         <div class="frues-card-hover-actions">
                                             <button type="button" class="frues-card-action frues-card-fav" data-product-id="@p.ID" data-tip="Favorilere Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesToggleFavorite && window.fruesToggleFavorite(@p.ID, this); return false;"><i class="fa-regular fa-heart"></i></button>
-                                            <button type="button" class="frues-card-action" data-tip="Sepete Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;"><i class="fa-solid fa-bag-shopping"></i></button>
+                                            @if (p.IsPriceOnRequest())
+                                            {
+                                                @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "name", name } })
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="frues-card-action" data-tip="Sepete Ekle" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickAddToCart && window.fruesQuickAddToCart(@p.ID); return false;"><i class="fa-solid fa-bag-shopping"></i></button>
+                                            }
                                             <button type="button" class="frues-card-action" data-tip="Hızlı Bakış" onclick="event.preventDefault(); event.stopPropagation(); window.fruesQuickView && window.fruesQuickView(@p.ID); return false;"><i class="fa-solid fa-magnifying-glass"></i></button>
                                         </div>
                                         <a href="@pUrl" class="frues-card-discover-overlay">
@@ -249,11 +297,7 @@
                                     <div class="frues-card-body">
                                         <h3 class="frues-card-name"><a href="@pUrl">@name</a></h3>
                                         <div class="frues-card-price-row">
-                                            <span class="frues-card-price">@FormatTL(p.B2Csatisfiyati)</span>
-                                            @if (hasDiscount)
-                                            {
-                                                <span class="frues-card-old-price">@FormatTL(p.satisFiyati1)</span>
-                                            }
+                                            @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "kurussuz", true } })
                                         </div>
                                     </div>
                                 </article>
@@ -298,25 +342,68 @@
 
 <script>
     (function () {
-        var toggle = document.getElementById('fruesFilterToggle');
         var wrap = document.querySelector('.frues-category-wrap');
+        var toggle = document.getElementById('fruesFilterToggle');
+
+        function closeFilter() {
+            if (!wrap) return;
+            wrap.classList.remove('filter-open');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+            document.body.style.overflow = '';
+        }
+        window.fruesCloseFilter = closeFilter;
+
         if (toggle && wrap) {
             toggle.addEventListener('click', function () {
                 var open = wrap.classList.toggle('filter-open');
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                // Mobilde kenar çubuğu tam ekran çekmece; arkadaki liste kaymasın.
+                document.body.style.overflow = (open && window.innerWidth <= 991) ? 'hidden' : '';
             });
         }
+
+        // Çekmecenin dışına tıklayınca ve ESC ile kapansın — ikisi de yoktu, kapatmanın
+        // tek yolu köşedeki X idi.
+        var backdrop = document.getElementById('fruesFilterBackdrop');
+        if (backdrop) backdrop.addEventListener('click', closeFilter);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && wrap && wrap.classList.contains('filter-open')) closeFilter();
+        });
+
+        // ── Fiyat aralığı ──────────────────────────────────────────────────
         var minR = document.getElementById('fruesPriceMin');
         var maxR = document.getElementById('fruesPriceMax');
         var minL = document.getElementById('fruesPriceMinLabel');
         var maxL = document.getElementById('fruesPriceMaxLabel');
-        function fmt(n) { return Number(n).toLocaleString('tr-TR') + ' ₺'; }
+        var fill = document.getElementById('fruesPriceFill');
+        if (!minR || !maxR) return;
+
+        // Razor etiketleri "C0" ile basıyor; JS de aynı biçimi kullansın ki
+        // sürüklemeye başlayınca yazı biçimi değişmesin.
+        var fmtTL = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 });
+        function fmt(n) { return fmtTL.format(Number(n)); }
+
         function sync() {
-            if (!minR || !maxR) return;
             var a = parseInt(minR.value, 10), b = parseInt(maxR.value, 10);
-            if (a > b) { var t = a; a = b; b = t; }
-            minL.textContent = fmt(a); maxL.textContent = fmt(b);
+            // Değerleri gerçekten takas et: önceden yalnızca etiket takas ediliyordu,
+            // bu yüzden priceMin > priceMax gönderilip sonuç boş dönebiliyordu.
+            if (a > b) {
+                minR.value = b; maxR.value = a;
+                var t = a; a = b; b = t;
+            }
+            if (minL) minL.textContent = fmt(a);
+            if (maxL) maxL.textContent = fmt(b);
+
+            if (fill) {
+                var lo = parseInt(minR.min, 10), hi = parseInt(minR.max, 10);
+                var span = Math.max(1, hi - lo);
+                fill.style.left = ((a - lo) / span * 100) + '%';
+                fill.style.right = ((hi - b) / span * 100) + '%';
+            }
         }
-        if (minR && maxR) { minR.addEventListener('input', sync); maxR.addEventListener('input', sync); }
+
+        minR.addEventListener('input', sync);
+        maxR.addEventListener('input', sync);
+        sync();   // açılışta da çalışsın: dolu bölüm ve etiketler baştan doğru olsun
     })();
 </script>

@@ -1,32 +1,11 @@
 @model GioNextB2C.Web.ViewComponents.FruesTriColumnModel
-@functions {
-    string Norm(string s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return null;
-        var t = s.Trim();
-        if (t.StartsWith("http", StringComparison.OrdinalIgnoreCase) || t.StartsWith("/")) return t;
-        return "/" + t.TrimStart('/');
-    }
-
-    string PickImg(GioNextB2C.Db.Entities.Concrete.Products p)
-    {
-        // 1) ProductImages tablosundan
-        var fromTable = Norm(p?.ProductImages?.FirstOrDefault()?.ImageUrl);
-        if (!string.IsNullOrEmpty(fromTable)) return fromTable;
-        // 2) Legacy Products.resim kolonu
-        var legacy = Norm(p?.resim);
-        if (!string.IsNullOrEmpty(legacy)) return legacy;
-        // 3) Stok kodundan path tahmini
-        if (!string.IsNullOrWhiteSpace(p?.stokKodu)) return "/uploads/products/" + p.stokKodu + ".jpg";
-        return null;
-    }
-
-    string Money(decimal? v)
-    {
-        if (!v.HasValue) return "";
-        return v.Value.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " ₺";
-    }
-}
+@using GioNextB2C.Web.Helpers
+@*
+    Görsel ve fiyat mantığı ProductMedia/PriceDisplay'e taşındı. Buradaki eski PickImg
+    üçüncü adımda "/uploads/products/{stokKodu}.jpg" diye bir yol TAHMİN ediyordu; hiçbir
+    yükleyici stok koduyla dosya adlandırmadığı için (hepsi GUID) bu yol her zaman 404'tü
+    ve kartlarda kırık görsel bırakıyordu.
+*@
 
 @{
     if ((Model.Featured?.Count ?? 0) + (Model.TopRated?.Count ?? 0) + (Model.TopSale?.Count ?? 0) == 0) { return; }
@@ -49,9 +28,8 @@
                     <div class="frues-tricol-list">
                         @foreach (var p in col.items)
                         {
-                            var img = PickImg(p);
+                            var img = ProductMedia.Find(p);
                             var url = "/Home/ProductDetail/" + p.ID;
-                            var hasOld = p.satisFiyati1 > 0 && p.satisFiyati1 > p.B2Csatisfiyati;
                             <a class="frues-tricol-row" href="@url">
                                 @if (!string.IsNullOrEmpty(img))
                                 {
@@ -60,11 +38,7 @@
                                 <div class="frues-tricol-body">
                                     <div class="frues-tricol-name">@(p.StokAciklamaB2C ?? p.stokAciklamasi)</div>
                                     <div class="frues-tricol-price-row">
-                                        <span class="frues-tricol-price">@Money(p.B2Csatisfiyati)</span>
-                                        @if (hasOld)
-                                        {
-                                            <span class="frues-tricol-old-price">@Money(p.satisFiyati1)</span>
-                                        }
+                                        @await Html.PartialAsync("_PriceOrRequest", p, new ViewDataDictionary(ViewData) { { "priceCss", "frues-tricol-price" }, { "oldCss", "frues-tricol-old-price" } })
                                     </div>
                                 </div>
                             </a>

@@ -76,5 +76,6 @@ namespace GioNextB2C.Web.Controllers
 
         // Puan (sadakat) yönetimi
         [Route("admin/rewards")] public IActionResult Rewards() => View();
+        [Route("admin/teklifler")] public IActionResult Teklifler() => View();
     }
 }

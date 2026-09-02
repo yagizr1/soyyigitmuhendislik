@@ -86,7 +86,7 @@
            --primary / --theme-* gibi marka token'larını eski tema ezmeye devam eder,
            frues-tokens.css yalnızca eksik olan semantic token'ları doldurur. *@
         <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901a">
-        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260901a">
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902a">
         <!-- Tema Ayarları-->
 
         @{
@@ -2157,7 +2157,7 @@
                     var aramasonuc = $("#aramasonuc");
                     aramasonuc.empty();  $.each(result, function (i, item222) {
 
-                        aramasonuc.append($("<a class='suggestions__item suggestions__product' href='/urun/" + slugify(item222.StokAciklamaB2C) + "/" + item222.ID + "'><div class='suggestions__product-image'><img src='" + (item222.ImageUrl || '/Content/assets-frontend/images/image-not-available.png') + "' alt='' style='width:80px;height:80px'></div><div class='suggestions__product-info'><div class='suggestions__product-name'>" + (item222.StokAciklamaB2C || '') + "</div><div class='suggestions__product-badges'><span class='suggestions__badge suggestions__badge-code'>" + (item222.stokKodu || '') + "</span><span class='suggestions__badge suggestions__badge-brand'>" + (item222.marka || '') + "</span></div></div><div class='suggestions__product-price'>" + parseFloat(item222.B2Csatisfiyati.toString().replace(",", ".")).toFixed(2) + " ₺</div></a>"));
+                        aramasonuc.append($("<a class='suggestions__item suggestions__product' href='/urun/" + slugify(item222.StokAciklamaB2C) + "/" + item222.ID + "'><div class='suggestions__product-image'><img src='" + (item222.ImageUrl || '/Content/assets-frontend/images/image-not-available.png') + "' alt='' style='width:80px;height:80px'></div><div class='suggestions__product-info'><div class='suggestions__product-name'>" + (item222.StokAciklamaB2C || '') + "</div><div class='suggestions__product-badges'><span class='suggestions__badge suggestions__badge-code'>" + (item222.stokKodu || '') + "</span><span class='suggestions__badge suggestions__badge-brand'>" + (item222.marka || '') + "</span></div></div><div class='suggestions__product-price'>" + (item222.PriceOnRequest ? (item222.PriceText || 'Fiyat Alınız') : parseFloat(item222.B2Csatisfiyati.toString().replace(",", ".")).toFixed(2) + " ₺") + "</div></a>"));
                     });
                 }
 
@@ -2267,6 +2267,17 @@
         </noscript>
         <!-- End Facebook Pixel Code -->
         <script src="/js/flag-emoji.js"></script>
+
+    @* Müşteri AI asistanı. Partial yazılmıştı ama hiçbir layout'a eklenmemişti — backend uçları
+       çalışıyordu, vitrinde hiçbir AI görünmüyordu. Sağlayıcı yapılandırılmadıysa ya da
+       Ai:PublicChatEnabled=false ise hiç basılmaz. *@
+    @if (GioNextB2C.Web.Helpers.AiWidget.IsEnabled(Context))
+    {
+        @await Html.PartialAsync("_AiChatbotWidget")
+    }
+
+    @* Fiyat Alınız / Stok Tükendi penceresi — tek örnek, tetikleyiciler data-quote-open ile. *@
+    @await Html.PartialAsync("_PriceRequestModal")
     </body>
 
     /**/

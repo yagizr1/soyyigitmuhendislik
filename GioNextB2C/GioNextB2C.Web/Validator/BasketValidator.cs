@@ -28,6 +28,19 @@ namespace GioNextB2C.Web.Validator
         }
 
         /// <summary>
+        /// Ürünün satılabilir bir fiyatı var mı.
+        ///
+        /// B2C satış fiyatı 0 olan ürün vitrinde "Fiyat Alınız" olarak gösterilir; bu kontrol
+        /// olmadan aynı ürün <c>/basketadd</c> doğrudan çağrılarak 0 TL'ye sepete —
+        /// oradan da siparişe — girebiliyordu. Görünüm ve doğrulama aynı kuralı kullansın diye
+        /// eşiği tek yerde tutuyoruz (bkz. <c>PriceDisplay.IsPriceOnRequest</c>).
+        /// </summary>
+        public static bool ValidateSellablePrice(decimal price)
+        {
+            return price > 0;
+        }
+
+        /// <summary>
         /// Sipariş teslim tarihi geçmişe ait mi kontrolü yapar
         /// </summary>
         /// <param name="deliveryTime"></param>

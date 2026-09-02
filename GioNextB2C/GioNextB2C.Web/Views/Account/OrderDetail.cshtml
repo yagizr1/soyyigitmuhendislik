@@ -122,12 +122,13 @@
                     {
                         var item = db.Products.FirstOrDefault(c => c.ID == order.ProductID);
                         if (item == null) { continue; }
-                        var imageUrl = db.ProductImages.Where(x => x.StockCode == item.stokKodu)?.FirstOrDefault()?.ImageUrl;
+                        item.ProductImages = db.ProductImages.Where(x => x.StockCode == item.stokKodu).ToList();
+                        var imageUrl = GioNextB2C.Web.Helpers.ProductMedia.Find(item);
                         decimal toplaT = Convert.ToDecimal(order.Price) * Convert.ToDecimal(order.Quantiy);
                         string birim = (item.olcuBirimi1 == "KG" || item.olcuBirimi1 == "LT") ? item.olcuBirimi1.ToLower() : "adet";
 
                         <div class="fx-line">
-                            @if (!string.IsNullOrEmpty(imageUrl) && imageUrl.Contains(item.stokKodu))
+                            @if (!string.IsNullOrEmpty(imageUrl))
                             {
                                 <img src="@imageUrl" alt="@item.StokAciklamaB2C">
                             }

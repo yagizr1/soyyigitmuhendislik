@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace GioAnaWeb.Core.Media;
@@ -15,12 +18,13 @@ namespace GioAnaWeb.Core.Media;
 /// Çözüm kopyalamak değil: her uygulama kendi <c>wwwroot/uploads</c>'ını sunmaya
 /// devam eder, bulamadığında diğer uygulamanın klasörüne düşer. Kopya yok,
 /// senkron yok, hangi panelden yüklenirse yüklensin iki taraf da görür.
+///
+/// Bağın açık olup olmadığı <see cref="GioWebIntegration"/> ile belirlenir.
 /// </summary>
 public static class SharedUploads
 {
-    /// <summary>appsettings anahtarı. Değer, diğer uygulamanın uploads klasörünün
-    /// mutlak yolu (ör. <c>/Users/x/ProjectYZ/GioWeb/GioWeb/wwwroot/uploads</c>).</summary>
-    public const string ConfigKey = "SharedUploadsPath";
+    /// <summary>appsettings anahtarı (eski biçim). Yenisi: <c>GioWeb:UploadsPath</c>.</summary>
+    public const string ConfigKey = GioWebIntegration.LegacyUploadsKey;
 
     /// <summary>
     /// <c>/uploads</c> altında yedek bir statik dosya kaynağı bağlar.
@@ -29,8 +33,9 @@ public static class SharedUploads
     /// middleware'leri sırayla denenir; ilk bulan sunar. Böylece uygulamanın kendi
     /// dosyaları önceliğini korur, yalnızca bulunamayanlar için diğer klasöre bakılır.
     ///
-    /// Yol tanımlı değilse ya da klasör yoksa sessizce hiçbir şey yapmaz — yapılandırma
-    /// eksikse uygulama yine de açılır.
+    /// Bağ kapalıysa, yol tanımlı değilse ya da klasör yoksa hiçbir şey bağlanmaz —
+    /// yapılandırma eksikse uygulama yine de açılır. Klasörün bulunamaması sık yapılan
+    /// bir dağıtım hatası olduğu için çözülmüş mutlak yol da loglanır.
     /// </summary>
     public static IApplicationBuilder UseSharedUploads(
         this IApplicationBuilder app,
@@ -40,30 +45,59 @@ public static class SharedUploads
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var path = configuration[ConfigKey];
-        if (string.IsNullOrWhiteSpace(path))
-            return app;
-
-        var full = Path.GetFullPath(path);
-        if (!Directory.Exists(full))
+        if (!GioWebIntegration.IsEnabled(configuration))
         {
-            logger?.LogWarning(
-                "SharedUploadsPath tanımlı ama klasör yok: {Path} — paylaşılan görseller sunulmayacak.",
-                full);
+            logger?.LogInformation(
+                "GioWeb entegrasyonu kapalı (GioWeb:Enabled=false) — paylaşılan uploads klasörü bağlanmadı.");
             return app;
         }
 
-        app.UseStaticFiles(new StaticFileOptions
-        {
-            FileProvider = new PhysicalFileProvider(full),
-            RequestPath = "/uploads",
-            // Diğer uygulamanın yüklediği dosya tiplerini de tanı; bilinmeyen uzantı
-            // sunulmazsa görsel yine kırık çıkar.
-            ContentTypeProvider = new FileExtensionContentTypeProvider(),
-            ServeUnknownFileTypes = false
-        });
+        var contentRoot = app.ApplicationServices.GetService<IWebHostEnvironment>()?.ContentRootPath;
+        var candidates = GioWebIntegration.UploadPaths(configuration, contentRoot);
 
-        logger?.LogInformation("Paylaşılan uploads klasörü bağlandı: {Path}", full);
+        if (candidates.Count == 0)
+        {
+            logger?.LogInformation(
+                "GioWeb:UploadsPath (ya da {Legacy}) tanımlı değil — paylaşılan uploads klasörü bağlanmadı.",
+                GioWebIntegration.LegacyUploadsKey);
+            return app;
+        }
+
+        var mounted = 0;
+        var missing = new List<string>();
+
+        foreach (var full in candidates)
+        {
+            if (!Directory.Exists(full))
+            {
+                // Aday yollardan biri tutarsa diğerlerinin yokluğu normal — uyarıya gerek yok.
+                missing.Add(full);
+                continue;
+            }
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(full),
+                RequestPath = "/uploads",
+                // Diğer uygulamanın yüklediği dosya tiplerini de tanı; bilinmeyen uzantı
+                // sunulmazsa görsel yine kırık çıkar.
+                ContentTypeProvider = new FileExtensionContentTypeProvider(),
+                ServeUnknownFileTypes = false
+            });
+
+            mounted++;
+            logger?.LogInformation("Paylaşılan uploads klasörü bağlandı: {Path}", full);
+        }
+
+        if (mounted == 0)
+            logger?.LogWarning(
+                "GioWeb uploads için {Count} aday yol denendi, hiçbiri bulunamadı: {Paths}. " +
+                "Kurumsal siteden yüklenen görseller bu uygulamada 404 verecek — " +
+                "GioWeb:UploadsPath ayarını sunucudaki gerçek klasöre yöneltin.",
+                candidates.Count, string.Join(" | ", missing));
+        else if (missing.Count > 0)
+            logger?.LogDebug("Bulunamayan aday uploads yolları: {Paths}", string.Join(" | ", missing));
+
         return app;
     }
 }

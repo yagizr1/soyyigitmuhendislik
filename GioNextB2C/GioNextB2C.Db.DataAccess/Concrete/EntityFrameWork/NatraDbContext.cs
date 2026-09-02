@@ -199,6 +199,7 @@ namespace GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
         public DbSet<SearchKeyword> SearchKeyword { get; set; }
         public DbSet<SearchKeywordMap> SearchKeywordMap { get; set; }
         public DbSet<ProductImages> ProductImages { get; set; }
+        public DbSet<TeklifTalep> TeklifTalep { get; set; }
 
         // Faz 1.B — Dinamik içerik
         public DbSet<ThemeProfile> ThemeProfile { get; set; }

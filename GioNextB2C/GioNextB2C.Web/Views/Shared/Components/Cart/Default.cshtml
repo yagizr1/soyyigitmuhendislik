@@ -96,8 +96,10 @@
                     @foreach (var item in Model.Basket.Basketlines)
                     {
                         var _pid = item.ProductsBasket.ID;
-                        var _img = item.ProductsBasket.ProductImages?.FirstOrDefault()?.ImageUrl;
-                        var _hasImg = !string.IsNullOrEmpty(_img) && _img.Contains(item.ProductsBasket.stokKodu);
+                        // Eski koşul dosya adının stok kodunu içermesini şart koşuyordu; yükleyiciler
+                        // GUID ile adlandırdığı için sepette hep placeholder çıkıyordu.
+                        var _img = GioNextB2C.Web.Helpers.ProductMedia.Find(item.ProductsBasket);
+                        var _hasImg = !string.IsNullOrEmpty(_img);
                         var _ad = !string.IsNullOrEmpty(item.ProductsBasket.StokAciklamaB2C) && item.ProductsBasket.StokAciklamaB2C.Length >= 2
                                   ? item.ProductsBasket.StokAciklamaB2C : item.ProductsBasket.stokAciklamasi;
                         var _url = "/urun/" + ReplaceName(item.ProductsBasket.stokAciklamasi) + "/" + _pid;
@@ -120,7 +122,7 @@
                                 {
                                     <div class="fx-variant-pill"><i class="fa fa-tag" style="font-size:9px;"></i>@item.VariantSummary</div>
                                 }
-                                <div class="fx-line__meta">Birim: @GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.ProductsBasket.B2Csatisfiyati)</div>
+                                <div class="fx-line__meta">Birim: @GioNextB2C.Web.Helpers.PriceDisplay.Text(item.ProductsBasket)</div>
                             </div>
                             <div class="fx-line__end">
                                 <div class="fx-qty">
@@ -131,7 +133,7 @@
                                     <input type="hidden" name="Quantity" id="quantity2-@_pid" value="1" />
                                     <button type="button" id="@_pid" onclick="sepetarttir(this.id)" aria-label="Artır">+</button>
                                 </div>
-                                <span class="fx-line__price">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(_satirToplam)</span>
+                                <span class="fx-line__price">@(GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(item.ProductsBasket) ? GioNextB2C.Web.Helpers.PriceDisplay.RequestLabel : GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(_satirToplam))</span>
                                 <button type="button" class="fx-icon-btn" id="@_pid" onclick="sepetsil(this.id)" aria-label="Ürünü kaldır"><i class="fas fa-trash-alt"></i></button>
                             </div>
                         </div>
@@ -267,8 +269,23 @@
         function post(url) {
             return fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         }
+        // Sunucu reddettiğinde (fiyat alınız, max adet, stok) sayfa sessizce yenileniyor ve
+        // kullanıcı neden bir şey olmadığını anlamıyordu. Önce yanıtı okuyoruz.
+        function postThenReload(url) {
+            return post(url)
+                .then(function (r) { return r.json().catch(function () { return null; }); })
+                .then(function (res) {
+                    if (res && res.isSuccess === false) {
+                        if (window.fruesToast) window.fruesToast(res.message || 'İşlem yapılamadı', true);
+                        else alert(res.message || 'İşlem yapılamadı');
+                        return;
+                    }
+                    refreshAndReload();
+                })
+                .catch(refreshAndReload);
+        }
         if (typeof window.sepetarttir !== 'function') {
-            window.sepetarttir = function (id) { post('/basketadd?productId=' + id + '&quantity=1').then(refreshAndReload).catch(refreshAndReload); };
+            window.sepetarttir = function (id) { postThenReload('/basketadd?productId=' + id + '&quantity=1'); };
         }
         if (typeof window.sepetazalt !== 'function') {
             window.sepetazalt = function (id) { post('/basketazalt?productId=' + id + '&quantity=1').then(refreshAndReload).catch(refreshAndReload); };

@@ -36,22 +36,23 @@ namespace GioNextB2C.Web.ViewComponents
             var coverByCatId = new Dictionary<int, string>();
             foreach (var c in categories)
             {
-                string cover = c.BannerPath;
-                if (string.IsNullOrWhiteSpace(cover) && c.Pr_id.HasValue)
+                // ImagePath: BannerPath > GioWeb'in ImageUrl'i (paylaşılan tablo)
+                string cover = c.ImagePath;
+                // AnaID, categories.ID ile eşleşiyor; Pr_id kolonu tüm kayıtlarda NULL olduğu
+                // için buradaki koşul hiç sağlanmıyordu ve kapak görseli aranmıyordu bile.
+                if (string.IsNullOrWhiteSpace(cover))
                 {
-                    var catId = c.Pr_id.Value;
+                    var catId = c.ID;
                     var firstProduct = db.Products
                         .Where(p => (p.AnaID == catId || p.AnaID2 == catId || p.AnaID3 == catId) && p.B2C == true)
                         .OrderByDescending(p => p.ID)
                         .FirstOrDefault();
                     if (firstProduct != null)
                     {
-                        cover = firstProduct.resim;
-                        if (string.IsNullOrWhiteSpace(cover))
-                        {
-                            var img = db.ProductImages.FirstOrDefault(i => i.StockCode == firstProduct.stokKodu && i.IsActive);
-                            if (img != null) cover = img.ImageUrl;
-                        }
+                        firstProduct.ProductImages = db.ProductImages
+                            .Where(i => i.StockCode == firstProduct.stokKodu && i.IsActive)
+                            .ToList();
+                        cover = GioNextB2C.Web.Helpers.ProductMedia.Find(firstProduct);
                     }
                 }
                 if (!string.IsNullOrWhiteSpace(cover)) coverByCatId[c.ID] = cover;

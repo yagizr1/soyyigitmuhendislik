@@ -5,6 +5,8 @@
 @inject NatraDbContext Db
 @inject NotificationService NotificationService
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
 
 <style>
     .gw-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
@@ -92,8 +94,9 @@ else if (viewMode == "list")
             <div class="gw-row">
                 <div class="id-cell">@p.ID</div>
                 <div>
-                    @if (!string.IsNullOrEmpty(p.resim))
-                    { <img src="@(p.resim.StartsWith("/") ? p.resim : "/" + p.resim.TrimStart('/'))" class="gw-thumb" alt="@p.stokAciklamasi" /> }
+                    @* ImagePath: kendi `resim` alanı, yoksa GioWeb'in yazdığı `ImageUrl` *@
+                    @if (!string.IsNullOrEmpty(p.ImagePath))
+                    { <img src="@p.ImagePath" class="gw-thumb" alt="@p.stokAciklamasi" /> }
                     else
                     { <div class="gw-thumb gw-thumb-empty"><span class="material-icons">image</span></div> }
                 </div>
@@ -130,8 +133,8 @@ else
         @foreach (var p in pageItems)
         {
             <div class="gw-card">
-                @if (!string.IsNullOrEmpty(p.resim))
-                { <img src="@(p.resim.StartsWith("/") ? p.resim : "/" + p.resim.TrimStart('/'))" class="gw-card-img" alt="@p.stokAciklamasi" /> }
+                @if (!string.IsNullOrEmpty(p.ImagePath))
+                { <img src="@p.ImagePath" class="gw-card-img" alt="@p.stokAciklamasi" /> }
                 else
                 { <div class="gw-card-img" style="display:flex;align-items:center;justify-content:center;color:#ced4da;"><span class="material-icons" style="font-size:3rem;">image</span></div> }
                 <div class="gw-card-body">
@@ -358,6 +361,14 @@ else
                             ["Description"] = (l, v) => SetProductDescLang(l, v)
                         })"
                         OnComplete="StateHasChanged" />
+
+                    @* Çeviri düğmesinin yanına açıklama üretimi: /admin/ai/describe-product ucu
+                       ve servisi vardı ama hiçbir arayüzden çağrılmıyordu. *@
+                    <AiDescribeProductButton ProductId="@editing.ID"
+                                             Keywords="@($"{editing.marka} {editing.KategoriAdi}".Trim())"
+                                             OnApplyShort="@(v => { editing.StokAciklamaB2C = Kirp(v, 150); StateHasChanged(); })"
+                                             OnApplyLong="@(v => { editing.Aciklama = v; StateHasChanged(); })"
+                                             OnApplySeo="@(v => { editing.MetaDescription = Kirp(v, 300); StateHasChanged(); })" />
                 </div>
                 <div style="display:flex;gap:8px;">
                     <button class="gn-btn gn-btn-light" @onclick="CloseDialog">İptal</button>
@@ -679,6 +690,9 @@ else
         }
         try
         {
+            // Değiştirilen görselin eski yolu — kayıttan sonra öksüz dosyayı silmek için.
+            string eskiResim = null;
+
             // Slug otomatik
             if (string.IsNullOrWhiteSpace(editing.Slug) && !string.IsNullOrEmpty(editing.stokAciklamasi))
                 editing.Slug = SlugifyName(editing.stokAciklamasi);
@@ -733,6 +747,9 @@ else
                     entity.ShowOnWeb = editing.ShowOnWeb;
                     entity.Vitrinurun = editing.Vitrinurun;
                     entity.IsFeatured = editing.IsFeatured;
+                    // Görsel değiştirildiyse/kaldırıldıysa eskisi öksüz kalır. Bağ kapalıyken
+                    // mağaza kendi dosyalarının sahibi; aşağıda diskten de siliyoruz.
+                    eskiResim = entity.resim;
                     entity.resim = editing.resim;
                     entity.Slug = editing.Slug;
                     entity.MetaTitle = editing.MetaTitle;
@@ -742,6 +759,7 @@ else
                 }
             }
             await Db.SaveChangesAsync();
+            SilOksuzGorsel(eskiResim, editing.resim);
             // Add sonrası SaveChanges ID'yi doldurur; ondan önce eşleme çalıştırılamaz.
             var conn = Db.Database.GetDbConnection();
             if (editing.B2C) GioAnaWeb.Core.Catalog.ChannelPublish.ProductToB2C(conn, editing.ID);
@@ -757,6 +775,31 @@ else
         {
             NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
         }
+    }
+
+    /// <summary>Kolon sınırını aşan AI metnini kelimeyi bölmeden kısaltır.</summary>
+    private static string Kirp(string text, int max)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length <= max) return text;
+        var cut = text.Substring(0, max);
+        var lastSpace = cut.LastIndexOf(' ');
+        return (lastSpace > max / 2 ? cut.Substring(0, lastSpace) : cut).TrimEnd() + "…";
+    }
+
+    /// <summary>
+    /// Değiştirilen/kaldırılan görselin dosyasını, artık hiçbir kayıt göstermiyorsa siler.
+    /// GioWeb bağı açıkken dosya karşı siteye ait olabileceği için silme yapılmaz —
+    /// karar GioAnaWeb.Core.Media.LocalUploads'ta.
+    /// </summary>
+    private void SilOksuzGorsel(string eski, string yeni)
+    {
+        if (string.IsNullOrWhiteSpace(eski) || string.Equals(eski, yeni, StringComparison.OrdinalIgnoreCase)) return;
+        if (!GioAnaWeb.Core.Media.LocalUploads.CanDelete(Config)) return;
+
+        // Aynı dosyayı gösteren başka bir kayıt varsa dokunma.
+        if (Db.Products.Any(x => x.resim == eski) || Db.Categories.Any(x => x.BannerPath == eski)) return;
+
+        GioAnaWeb.Core.Media.LocalUploads.TryDelete(Config, Env.WebRootPath, eski, out _);
     }
 
     // Kanal eşlemesi de Slug üretiyor; iki yerde farklı kural olursa aynı ürün
