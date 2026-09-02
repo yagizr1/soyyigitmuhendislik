@@ -8,6 +8,8 @@
     var theme = (ViewData["FruesTheme"] as string) ?? _fset?.Theme ?? "frues1-classic";
     var variant = ViewData["FruesVariant"] as int? ?? 1;
     var tooltipStyle = string.IsNullOrWhiteSpace(_fset?.TooltipStyle) ? "classic" : _fset.TooltipStyle;
+    // Kart hover efekti: boşsa "both" — bugünkü davranış, ayar girilmemiş sitelerde değişiklik olmasın.
+    var cardHover = string.IsNullOrWhiteSpace(_fset?.CardHoverEffect) ? "both" : _fset.CardHoverEffect;
     // Aktif profil: önizleme override → Settings.ActiveThemeProfileId → Settings.Theme==Code.
     // Önceden yalnızca ViewBag.PreviewThemeProfile okunuyordu, bu yüzden normal
     // trafikte hiçbir tema rengi uygulanmıyordu.
@@ -75,7 +77,7 @@
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260901b">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902t">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260902u">
     <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902b">
     @if (_hasThemeCss)
     {
@@ -271,7 +273,7 @@
         };
     </script>
 </head>
-<body class="frues-site frues-active" data-theme="@theme" data-tooltip-style="@tooltipStyle">
+<body class="frues-site frues-active" data-theme="@theme" data-tooltip-style="@tooltipStyle" data-card-hover="@cardHover">
     @* Admin'den yönetilen duyuru bandı — Frues temasında hiç render edilmiyordu
        (yalnızca legacy temaların _DynamicHomeBlocks zincirinde vardı). *@
     @await Component.InvokeAsync("AnnouncementBar", new { displayLocation = 0 })

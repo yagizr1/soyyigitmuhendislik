@@ -337,6 +337,7 @@ namespace GioNextB2C.Web
                 EnsureColumn(cs, "Settings", "LogoSmall", "TEXT NULL", logger);
                 EnsureColumn(cs, "Settings", "AboutText", "TEXT NULL", logger);
                 EnsureColumn(cs, "Settings", "TooltipStyle", "VARCHAR(20) NULL", logger);
+                EnsureColumn(cs, "Settings", "CardHoverEffect", "VARCHAR(20) NULL", logger);
                 EnsureColumn(cs, "Settings", "HeroAlign", "VARCHAR(10) NULL", logger);
                 EnsureColumn(cs, "Settings", "FeaturesVisible", "TINYINT(1) NULL", logger);
                 EnsureColumn(cs, "Settings", "CategoryShowcaseCount", "INT NULL", logger);

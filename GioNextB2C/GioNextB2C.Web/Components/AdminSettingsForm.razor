@@ -2,6 +2,8 @@
 @using GioNextB2C.Db.Entities.Concrete
 @using GioNextB2C.Web.Components
 @using GioNextB2C.Web.Components.Shared
+@using GioNextB2C.Web.Helpers
+@using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Hosting
 @inject NatraDbContext Db
@@ -338,6 +340,68 @@
                             </div>
                         </label>
                     </div>
+                </div>
+            </div>
+
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">preview</span></div>
+                    <div><h4>Ürün Kartı Hover Efekti</h4><p>Müşteri ürün kartının üzerine gelince ne olsun? İkinci görsel için ürüne en az iki görsel eklenmiş olmalı.</p></div>
+                </div>
+                <div class="fs-body">
+                    <style>
+                        /* Önizleme kutuları vitrindeki efekti birebir taklit eder; seçim
+                           ikondan değil, gözle yapılabilsin diye. Efekt kutunun kendi
+                           :hover'ına bağlı — body[data-card-hover] burada geçerli değil. */
+                        .ch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+                        .ch-opt { cursor: pointer; border: 2px solid #e5e7eb; border-radius: 16px; padding: 12px; background: #fff; transition: border-color .18s, box-shadow .18s, background .18s; position: relative; display: block; }
+                        .ch-opt:hover { border-color: #c4b5fd; }
+                        .ch-opt.on { border-color: #7c3aed; background: #faf5ff; box-shadow: 0 6px 18px rgba(124,58,237,.12); }
+                        .ch-opt input { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; accent-color: #7c3aed; z-index: 3; }
+                        .ch-prev { position: relative; overflow: hidden; border-radius: 11px; background: #f6f7f9; aspect-ratio: 4 / 3; border: 1px solid #eef0f3; }
+                        .ch-prev img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px; transition: transform .45s ease, opacity .35s ease; }
+                        .ch-prev .b { opacity: 0; }
+                        .ch-hint { position: absolute; left: 8px; bottom: 8px; background: rgba(17,17,17,.78); color: #fff; font-size: .64rem; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; opacity: 0; transition: opacity .25s; }
+                        .ch-opt:hover .ch-hint { opacity: 1; }
+
+                        /* zoom */
+                        .ch-opt.zoom:hover .ch-prev .a { transform: scale(1.12); }
+                        /* swap */
+                        .ch-opt.swap:hover .ch-prev .a { opacity: 0; }
+                        .ch-opt.swap:hover .ch-prev .b { opacity: 1; }
+                        /* both */
+                        .ch-opt.both:hover .ch-prev .a { opacity: 0; transform: scale(1.12); }
+                        .ch-opt.both:hover .ch-prev .b { opacity: 1; transform: scale(1.12); }
+
+                        .ch-name { font-weight: 700; color: #111; font-size: .95rem; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+                        .ch-name .material-icons { font-size: 1.05rem; color: #7c3aed; }
+                        .ch-desc { font-size: .78rem; color: #6b7280; margin-top: 3px; line-height: 1.35; }
+                    </style>
+
+                    <div class="ch-grid">
+                        @{
+                            var currentCh = string.IsNullOrWhiteSpace(settings.CardHoverEffect) ? "both" : settings.CardHoverEffect;
+                        }
+                        @foreach (var h in CardHoverPresets)
+                        {
+                            var chCode = h.Code;
+                            var chActive = currentCh == chCode;
+                            <label class="ch-opt @chCode @(chActive ? "on" : "")">
+                                <input type="radio" name="cardhover" value="@chCode" checked="@chActive" @onchange="@(() => settings.CardHoverEffect = chCode)" />
+                                <div class="ch-prev">
+                                    <img class="a" src="@prevImgA" alt="" />
+                                    <img class="b" src="@prevImgB" alt="" />
+                                    <span class="ch-hint">@h.Hint</span>
+                                </div>
+                                <div class="ch-name"><span class="material-icons">@h.Icon</span> @h.Name</div>
+                                <div class="ch-desc">@h.Desc</div>
+                            </label>
+                        }
+                    </div>
+                    <p style="margin:12px 2px 0;font-size:.78rem;color:#6b7280;">
+                        <span class="material-icons" style="font-size:.95rem;vertical-align:-2px;">info</span>
+                        Kutuların üzerine gelin — efekt burada da aynen çalışır. "İkinci görsel" için ürünün en az iki fotoğrafı olmalı; yoksa o üründe yalnız yakınlaşma görünür.
+                    </p>
                 </div>
             </div>
 
@@ -994,6 +1058,43 @@
         public string PreviewExtra { get; set; } = "";
     }
 
+    private class CardHoverPreset { public string Code; public string Name; public string Desc; public string Icon; public string Hint; }
+
+    private static readonly CardHoverPreset[] CardHoverPresets = new[]
+    {
+        new CardHoverPreset { Code = "both", Name = "İkisi birden", Desc = "Görsel hem büyür hem ikinci fotoğrafa geçer — varsayılan", Icon = "auto_awesome", Hint = "BÜYÜR + DEĞİŞİR" },
+        new CardHoverPreset { Code = "zoom", Name = "Görsel büyüsün", Desc = "Yalnız yakınlaşma — eski davranış", Icon = "zoom_in", Hint = "BÜYÜR" },
+        new CardHoverPreset { Code = "swap", Name = "İkinci görsel", Desc = "Ürünün ikinci fotoğrafına yumuşakça geçer", Icon = "flip", Hint = "DEĞİŞİR" },
+        new CardHoverPreset { Code = "none", Name = "Hareket yok", Desc = "Görsel sabit kalır, yalnız butonlar çıkar", Icon = "block", Hint = "SABİT" }
+    };
+
+    // Önizlemede gerçek mağaza görselleri kullanılıyor; soyut bir kutu yerine
+    // kullanıcının kendi ürünleri üzerinde nasıl duracağı görünsün diye.
+    private string prevImgA = ProductMedia.Placeholder;
+    private string prevImgB = ProductMedia.Placeholder;
+
+    private void OnizlemeGorselleriniYukle()
+    {
+        try
+        {
+            var yollar = Db.Products.AsNoTracking()
+                .Where(p => p.resim != null && p.resim != "" && p.resim != "null")
+                .OrderByDescending(p => p.ID)
+                .Select(p => p.resim)
+                .Take(8).ToList()
+                .Select(r => GioAnaWeb.Core.Media.MediaPath.Normalize(r))
+                .Where(r => !string.IsNullOrEmpty(r))
+                .Distinct().ToList();
+
+            if (yollar.Count > 0) prevImgA = yollar[0];
+            if (yollar.Count > 1) prevImgB = yollar[1];
+        }
+        catch
+        {
+            // Görsel bulunamazsa önizleme yer tutucuyla çizilir; ayar ekranı yüzünden panel açılmasın diye yutuluyor.
+        }
+    }
+
     private static readonly TooltipPreset[] TooltipStyles = new[]
     {
         new TooltipPreset { Code = "classic",  Name = "Klasik",   Desc = "Koyu kutu, üstte ok (varsayılan)",        PreviewBg = "#1a1a1a", PreviewColor = "#fff", PreviewBorder = "8px" },
@@ -1018,6 +1119,7 @@
         ucretsizKargoStr = settings.UcretsizKargo.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         if (string.IsNullOrWhiteSpace(settings.FilterMode)) settings.FilterMode = "Toggle";
         if (string.IsNullOrWhiteSpace(settings.FilterSortOptions)) settings.FilterSortOptions = "featured,price_asc,price_desc,newest";
+        await Task.Run(OnizlemeGorselleriniYukle);
     }
 
     private string logoUploadMsg = "";
@@ -1239,6 +1341,12 @@
         if (decimal.TryParse(ucretsizKargoStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d)) settings.UcretsizKargo = d;
         if (settings.id == 0) Db.Settings.Add(settings);
         await Db.SaveChangesAsync();
+
+        // Vitrin Settings'i 60 sn önbellekliyor (ThemeHelper). Önbellek düşürülmezse
+        // panelden yapılan değişiklik bir dakika boyunca sitede görünmüyor ve
+        // "kaydettim ama olmadı" izlenimi veriyordu.
+        GioNextB2C.Web.Helpers.ThemeHelper.InvalidateCache();
+
         NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Kaydedildi", Detail = "Site ayarları güncellendi", Duration = 2500 });
     }
 }

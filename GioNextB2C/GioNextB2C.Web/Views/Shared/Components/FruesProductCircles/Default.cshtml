@@ -1,6 +1,9 @@
 @using GioNextB2C.Web.Helpers
 @model GioNextB2C.Web.ViewComponents.FruesProductCirclesModel
 @{
+    // Kart hover efekti ayarı (Ayarlar → Tema): zoom | swap | both | none.
+    var _cardHoverMode = GioNextB2C.Web.Helpers.ThemeHelper.GetSettings()?.CardHoverEffect;
+    if (string.IsNullOrWhiteSpace(_cardHoverMode)) { _cardHoverMode = "both"; }
     string ReplaceName(string name)
     {
         if (string.IsNullOrEmpty(name)) return "";
@@ -55,6 +58,8 @@
                     // Galeride ikinci görsel varsa kart üzerine gelince ona geçilir.
                     var _gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
                     var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
+                    // Ayar "zoom" ya da "none" ise ikinci görsel hiç basılmıyor; boşuna indirilmesin.
+                    if (_cardHoverMode != "swap" && _cardHoverMode != "both") { _altImg = null; }
                     var href = "/urun/" + ReplaceName(p.stokAciklamasi ?? name) + "/" + p.ID;
                     var hasDiscount = GioNextB2C.Web.Helpers.PriceDisplay.HasDiscount(p);
                     <div class="frues-product-card">

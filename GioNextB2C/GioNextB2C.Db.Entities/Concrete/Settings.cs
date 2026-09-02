@@ -150,6 +150,13 @@ namespace GioNextB2C.Db.Entities.Concrete
         // Frontend tooltip şablonu: classic | shopify | glass | gradient | outline
         public string TooltipStyle { get; set; }
 
+        /// <summary>
+        /// Ürün kartında fareyle üzerine gelince ne olacağı:
+        /// zoom (görsel yakınlaşır) | swap (ikinci görsele geçer) | both | none.
+        /// Boşsa "both" kabul edilir — mevcut davranış.
+        /// </summary>
+        public string CardHoverEffect { get; set; }
+
         // Frues3 Hero hizalama: left | right (varsayılan: left)
         public string HeroAlign { get; set; }
 

@@ -8,6 +8,9 @@
     string catName = (string)ViewBag.breaddcumb ?? "";
     string baseUrl = (string)ViewBag.url ?? "";
     string searchKeyword = (string)ViewBag.SearchKeyword ?? "";
+    // Kart hover efekti ayarı (Ayarlar → Tema): zoom | swap | both | none.
+    var _cardHoverMode = GioNextB2C.Web.Helpers.ThemeHelper.GetSettings()?.CardHoverEffect;
+    if (string.IsNullOrWhiteSpace(_cardHoverMode)) { _cardHoverMode = "both"; }
     var currentSort = (string)ViewBag.CurrentSort ?? "featured";
     decimal? currentPriceMin = ViewBag.CurrentPriceMin as decimal?;
     decimal? currentPriceMax = ViewBag.CurrentPriceMax as decimal?;
@@ -285,6 +288,8 @@
                                 // Galeride ikinci bir görsel varsa kart üzerine gelince ona geçilir.
                                 var _gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
                                 var _altImg = _gallery.Count > 1 ? _gallery[1] : null;
+                                // Ayar "zoom" ya da "none" ise ikinci görsel hiç basılmıyor; boşuna indirilmesin.
+                                if (_cardHoverMode != "swap" && _cardHoverMode != "both") { _altImg = null; }
                                 // Görsel zinciri (galeri → resim → GioWeb'in ImageUrl'i → placeholder)
                                 // ProductMedia'da; eski placeholder yolu (.../img/no-image.png) diskte yoktu.
                                 var img = GioNextB2C.Web.Helpers.ProductMedia.ImageOf(p);

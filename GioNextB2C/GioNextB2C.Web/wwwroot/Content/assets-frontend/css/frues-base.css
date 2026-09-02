@@ -896,9 +896,14 @@ body.frues-cart-drawer-open { overflow: hidden; }
 /* Galeride ikinci görsel varsa kart üzerine gelince yumuşakça ona geçilir.
    Yoksa markup'a hiç basılmıyor, dolayısıyla ek istek de olmuyor. */
 .frues-card-img-alt { position: absolute; inset: 0; opacity: 0; }
-.frues-product-card:hover .frues-card-img-alt { opacity: 1; }
-.frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt) { opacity: 0; }
-.frues-product-card:hover .frues-card-img-frame img { transform: scale(1.06); }
+body[data-card-hover="swap"] .frues-product-card:hover .frues-card-img-alt,
+body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-alt { opacity: 1; }
+body[data-card-hover="swap"] .frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt),
+body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-link > img:not(.frues-card-img-alt) { opacity: 0; }
+/* Kart hover efekti yönetim panelinden seçiliyor (Ayarlar → Tema).
+   body[data-card-hover] = zoom | swap | both | none. Ayar yoksa "both". */
+body[data-card-hover="zoom"] .frues-product-card:hover .frues-card-img-frame img,
+body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-frame img { transform: scale(1.06); }
 
 /* Hover actions overlay (siyah daire iconlar) — Discover bar üstünde dururlar */
 /* Sol-üst favori kalp — hover'da görünür, demo birebir */
