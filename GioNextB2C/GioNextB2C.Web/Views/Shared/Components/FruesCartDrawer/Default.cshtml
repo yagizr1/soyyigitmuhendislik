@@ -119,7 +119,11 @@
                             </div>
                             <div class="frues-cart-crossell-info">
                                 <div class="frues-cart-crossell-name">@(string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C)</div>
-                                <div class="frues-cart-crossell-price@(GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p) ? " frues-price-request" : "")">@GioNextB2C.Web.Helpers.PriceDisplay.Text(p)</div>
+                                @* Altındaki düğme zaten "FİYAT ALINIZ" diyor; tekrar yazmıyoruz. *@
+                                @if (!GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p))
+                                {
+                                    <div class="frues-cart-crossell-price">@GioNextB2C.Web.Helpers.PriceDisplay.Text(p)</div>
+                                }
                                 @if (GioNextB2C.Web.Helpers.PriceDisplay.IsPriceOnRequest(p))
                                 {
                                     @await Html.PartialAsync("_PriceRequestButton", p, new ViewDataDictionary(ViewData) { { "css", "frues-cart-crossell-add" }, { "iconOnly", false } })

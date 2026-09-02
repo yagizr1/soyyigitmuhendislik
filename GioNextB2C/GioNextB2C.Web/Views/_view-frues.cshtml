@@ -328,11 +328,11 @@
                 document.getElementById('fruesQvImg').alt = d.name;
                 document.getElementById('fruesQvTitle').textContent = d.name;
                 var priceEl = document.getElementById('fruesQvPrice');
-                // priceOnRequest: fiyatı girilmemiş ürün "₺0" değil "Fiyat Alınız" gösterir
-                // ve sepet butonu yerini iletişim bağlantısına bırakır.
-                priceEl.textContent = d.priceOnRequest ? (d.priceText || 'Fiyat Alınız')
-                    : (d.price || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
-                priceEl.classList.toggle('frues-price-request', !!d.priceOnRequest);
+                // Fiyatı girilmemiş üründe fiyat satırı hiç gösterilmiyor: alttaki düğme
+                // zaten "FİYAT ALINIZ" diyor, ikisi birden tekrar oluyordu.
+                var priceRow = priceEl.closest('.frues-quickview-price-row');
+                if (priceRow) priceRow.style.display = d.priceOnRequest ? 'none' : '';
+                priceEl.textContent = (d.price || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
                 var addBtn = document.getElementById('fruesQvAddBtn');
                 var contactEl = document.getElementById('fruesQvContact');
                 if (addBtn) addBtn.style.display = d.priceOnRequest ? 'none' : '';

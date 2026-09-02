@@ -116,7 +116,10 @@
                     }
                 </div>
                 <div class="frues-pd-price-row">
-                    <span class="frues-pd-price@(priceOnRequest ? " frues-price-request" : "")" id="fruesPdPrice" data-base-price="@price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-price-on-request="@(priceOnRequest ? "1" : "0")">@p.Text()</span>
+                    @* Fiyat yoksa rozet basılmıyor: hemen altındaki düğme zaten "FİYAT ALINIZ"
+                       diyor, ikisi birden tekrar oluyordu. Öğe DOM'da kalıyor çünkü varyant
+                       seçimi fiyatı buraya yazıyor — fiyatlı bir varyant seçilirse görünür olur. *@
+                    <span class="frues-pd-price@(priceOnRequest ? " frues-price-request" : "")" id="fruesPdPrice" data-base-price="@price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-price-on-request="@(priceOnRequest ? "1" : "0")" hidden="@priceOnRequest">@p.Text()</span>
                     @if (hasDiscount)
                     {
                         <span class="frues-pd-old-price">@FormatTL(oldPrice)</span>
@@ -415,7 +418,11 @@
 
             // Fiyat
             var priceEl = document.getElementById('fruesPdPrice');
-            if (priceEl && v.price != null) priceEl.textContent = fmtTRY(v.price);
+            if (priceEl && v.price != null) {
+                priceEl.textContent = fmtTRY(v.price);
+                // Ana ürünün fiyatı yokken gizlenmişti; fiyatlı varyant seçilince göster.
+                if (v.price > 0) { priceEl.hidden = false; priceEl.classList.remove('frues-price-request'); }
+            }
 
             // Görsel
             if (v.image) {
