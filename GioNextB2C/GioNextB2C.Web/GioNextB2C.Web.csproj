@@ -267,4 +267,13 @@
     <WCFMetadata Include="Connected Services" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Kullanıcı yüklemeleri yayın çıktısına GİRMESİN.
+         2026-09-03: shop.proffice.com.tr'ye yayın atıldığında yayın klasöründeki
+         geliştirme kopyası (4 ürün görseli) sunucudaki gerçek klasörü ezdi ve
+         kategori/ürün görselleri kayboldu. Bu dosyalar panelden yükleniyor,
+         kaynak kodun parçası değil; sunucuda kalmalılar. -->
+    <Content Update="wwwroot/uploads/**" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>
