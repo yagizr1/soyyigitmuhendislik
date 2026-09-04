@@ -2,6 +2,7 @@ using GioNextB2C.Core.Entities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -53,5 +54,17 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// Son düzenlenme tarihi
         /// </summary>
         public DateTime? ModifyDate { get; set; }
+
+        /// <summary>
+        /// Bu satır bu tablodan değil, kurumsal sitenin paylaşılan <c>product_images</c>
+        /// tablosundan geldi (bkz. <c>ProductImagesManager.GetByStockCode</c>).
+        ///
+        /// Görüntüleme tarafı için fark etmez; yazma tarafı için eder: böyle bir satırın
+        /// <see cref="Id"/>'si bu tabloda bir karşılığı olmadığı için <b>0</b> bırakılır ve
+        /// güncelleme/silme yapılmamalıdır. Kurumsal galeri <c>IWebProductImageDal</c>
+        /// üzerinden yönetilir.
+        /// </summary>
+        [NotMapped]
+        public bool FromWeb { get; set; }
     }
 }

@@ -19,13 +19,23 @@ namespace GioNextB2C.Web.Helpers
         public const string Placeholder = "/Content/assets-frontend/images/image-not-available.png";
 
         /// <summary>
-        /// Ürünün görseli; sırayla galeri (ERP'nin yazdığı <c>ProductImages</c>),
-        /// mağazanın kendi <c>resim</c> alanı, kurumsal sitenin <c>ImageUrl</c> alanı.
-        /// Hiçbiri yoksa <c>null</c> — çağıran isterse kendi boş durumunu çizer.
+        /// Ürünün kapak görseli; sırayla <c>resim</c>, kurumsal sitenin <c>ImageUrl</c>'i,
+        /// sonra galerinin ilk kullanılabilir karesi. Hiçbiri yoksa <c>null</c> —
+        /// çağıran isterse kendi boş durumunu çizer.
         /// </summary>
+        /// <remarks>
+        /// Sıra bilinçli olarak <b>kapak önce</b>: galeri uzun süre boş olduğu için bu metot
+        /// fiilen hep kapağa düşüyordu. Mağaza kurumsal sitenin galerisini de okumaya
+        /// başlayınca (bkz. <c>ProductImagesManager.GetByStockCode</c>) galeri-önce sıralama
+        /// 145 ürünün kart görselini sessizce değiştirirdi. Kurumsal sitenin kendi sırası da
+        /// kapak-önce (<c>GioWeb/.../ProductDetail.razor</c>, <c>allImages</c> kurulumu).
+        /// </remarks>
         public static string Find(Products p)
         {
             if (p == null) return null;
+
+            var cover = MediaPath.FirstUsable(p.resim, p.ImageUrl);
+            if (cover != null) return cover;
 
             // SeqNumber'a göre sıralanmalı: panelden "kapak yap" denince sıra numarası
             // değişiyor, EF'in döndürdüğü ham sıra değil. Sıralanmazsa kapak seçimi
@@ -42,7 +52,7 @@ namespace GioNextB2C.Web.Helpers
                 if (normalized != null) return normalized;
             }
 
-            return MediaPath.FirstUsable(p.resim, p.ImageUrl);
+            return null;
         }
 
         /// <summary>Doğrudan <c>src</c>'ye yazılabilir; görsel yoksa placeholder döner.</summary>
@@ -60,16 +70,18 @@ namespace GioNextB2C.Web.Helpers
             var list = new List<string>();
             if (p == null) return list;
 
-            foreach (var candidate in (p.ProductImages ?? new List<ProductImages>())
-                         .Where(i => i != null)
-                         .OrderBy(i => i.SeqNumber).ThenBy(i => i.Id)
-                         .Select(i => i.ImageUrl))
+            // Kapak başta — <see cref="Find"/> ile aynı sıra; kartın gösterdiği görsel
+            // galerinin de ilk karesi olsun.
+            foreach (var candidate in new[] { p.resim, p.ImageUrl })
             {
                 var normalized = MediaPath.Normalize(candidate);
                 if (normalized != null && !list.Contains(normalized)) list.Add(normalized);
             }
 
-            foreach (var candidate in new[] { p.resim, p.ImageUrl })
+            foreach (var candidate in (p.ProductImages ?? new List<ProductImages>())
+                         .Where(i => i != null)
+                         .OrderBy(i => i.SeqNumber).ThenBy(i => i.Id)
+                         .Select(i => i.ImageUrl))
             {
                 var normalized = MediaPath.Normalize(candidate);
                 if (normalized != null && !list.Contains(normalized)) list.Add(normalized);

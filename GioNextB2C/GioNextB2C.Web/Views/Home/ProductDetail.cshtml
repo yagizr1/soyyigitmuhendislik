@@ -9,9 +9,11 @@
     var _localizedName = p.GetLocalizedName(_culture);
     string name = !string.IsNullOrEmpty(_localizedDesc) ? _localizedDesc : (!string.IsNullOrEmpty(_localizedName) ? _localizedName : "Ürün");
     string aciklama = (p.Aciklama ?? "").Trim();
-    var images = p.ProductImages?.Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl)).ToList() ?? new List<GioNextB2C.Db.Entities.Concrete.ProductImages>();
-    // Galeri → resim → GioWeb'in ImageUrl'i → placeholder; zincir ProductMedia'da.
-    string firstImg = GioNextB2C.Web.Helpers.ProductMedia.ImageOf(p);
+    // Galeri tek kaynaktan: kapak başta, ardından tekrar etmeyen diğerleri. Önceden ana
+    // görsel ProductMedia'dan, küçük görseller ham ProductImages listesinden geliyordu ve
+    // ikisi farklı sıralıyordu; şerit ile ana görsel birbirini tutmuyordu.
+    var gallery = GioNextB2C.Web.Helpers.ProductMedia.Gallery(p);
+    string firstImg = gallery.Count > 0 ? gallery[0] : GioNextB2C.Web.Helpers.ProductMedia.Placeholder;
     decimal price = p.B2Csatisfiyati;
     decimal oldPrice = p.satisFiyati1;
     bool priceOnRequest = p.IsPriceOnRequest();
@@ -158,19 +160,41 @@
                     {
                         <div class="frues-pd-sale-ribbon">@L["CardSaleRibbon"]</div>
                     }
+                    @* Kalp sağ üstte — indirim şeridi sol üstte, çakışmıyor. Sınıf
+                       "frues-card-fav" ŞART: favori senkronu yalnız o seçiciyi tarıyor.
+                       İkon <i> olmalı: JS dolu/boş kalbi yalnız <i> üzerinden değiştiriyor. *@
+                    <button type="button" class="frues-pd-fav frues-card-fav" data-product-id="@p.ID"
+                            aria-label="Favorilere Ekle" title="Favorilere Ekle"
+                            onclick="event.preventDefault(); window.fruesToggleFavorite &amp;&amp; window.fruesToggleFavorite(@p.ID, this); return false;">
+                        <i class="fa-regular fa-heart"></i>
+                    </button>
                     <img id="fruesPdMainImg" src="@firstImg" alt="@name" onerror="this.onerror=null;this.src='@GioNextB2C.Web.Helpers.ProductMedia.Placeholder'" />
+                    @if (gallery.Count > 1)
+                    {
+                        <button type="button" class="frues-pd-img-nav is-prev" aria-label="Önceki görsel" onclick="fruesPdStep(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" class="frues-pd-img-nav is-next" aria-label="Sonraki görsel" onclick="fruesPdStep(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    }
+                    <button type="button" class="frues-pd-zoom" aria-label="Görseli büyüt" title="Görseli büyüt" onclick="fruesPdLightbox(true)">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    </button>
                 </div>
-                @if (images.Count > 1)
+                @if (gallery.Count > 1)
                 {
-                    <div class="frues-pd-thumbs">
-                        @foreach (var img in images.Take(6))
-                        {
-                            var url = img.ImageUrl;
-                            if (!string.IsNullOrWhiteSpace(url) && !url.StartsWith("http") && !url.StartsWith("/")) url = "/" + url.TrimStart('/');
-                            <button type="button" class="frues-pd-thumb" onclick="document.getElementById('fruesPdMainImg').src='@url'">
-                                <img src="@url" alt="" />
-                            </button>
-                        }
+                    <div class="frues-pd-thumbs-wrap">
+                        <div class="frues-pd-thumbs" id="fruesPdThumbs">
+                            @for (var gi = 0; gi < gallery.Count; gi++)
+                            {
+                                var url = gallery[gi];
+                                <button type="button" class="frues-pd-thumb@(gi == 0 ? " is-active" : "")" data-index="@gi" onclick="fruesPdShow(@gi)">
+                                    <img src="@url" alt="" loading="lazy" />
+                                </button>
+                            }
+                        </div>
+                        @* Oklar yalnız şerit taşıyorsa görünür; az görselli üründe gizlenir. *@
+                        <div class="frues-pd-thumbs-nav" id="fruesPdThumbsNav" hidden>
+                            <button type="button" class="frues-cart-crossell-arrow" aria-label="Önceki" onclick="fruesPdThumbScroll(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" class="frues-cart-crossell-arrow" aria-label="Sonraki" onclick="fruesPdThumbScroll(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
                     </div>
                 }
 
@@ -368,13 +392,13 @@
                         <div class="frues-pd-ai-btns">
                             @if (aiTryOn)
                             {
-                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openTryOn('@aiImg', '@name.Replace("'", "\'")')">
+                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openTryOn(fruesPdCurrentImg(), '@name.Replace("'", "\'")')">
                                     <span class="material-icons-outlined">checkroom</span> Sanal Olarak Dene
                                 </button>
                             }
                             @if (aiRoom)
                             {
-                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openRoomPlacement('@aiImg')">
+                                <button type="button" class="frues-pd-ai-btn" onclick="window.aiVision.openRoomPlacement(fruesPdCurrentImg())">
                                     <span class="material-icons-outlined">chair</span> Odanızda Görün
                                 </button>
                             }
@@ -499,6 +523,30 @@
 </section>
 
 @*
+    Görsel büyütme katmanı. Kütüphane kullanılmadı: PhotoSwipe diskte duruyor ve CSS'i
+    düzende yüklü ama JS'i yüklü değil, zorunlu .pswp kök DOM'u da depodan silinmiş —
+    eski temalardaki entegrasyon tümüyle ölü. Kurumsal sitedeki gibi el yazımı katman
+    iki yeni script bağımlılığından daha az riskli.
+    z-index 2200: hızlı bakış (2100) ve alta sabit sepet çubuğunun (1900) üstünde.
+*@
+@if (gallery.Count > 0)
+{
+    <div class="frues-pd-lightbox" id="fruesPdLightbox" hidden onclick="if (event.target === this) fruesPdLightbox(false);">
+        <button type="button" class="frues-pd-lb-close" aria-label="Kapat" onclick="fruesPdLightbox(false)"><i class="fa-solid fa-xmark"></i></button>
+        @if (gallery.Count > 1)
+        {
+            <button type="button" class="frues-pd-lb-nav is-prev" aria-label="Önceki görsel" onclick="fruesPdStep(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+            <button type="button" class="frues-pd-lb-nav is-next" aria-label="Sonraki görsel" onclick="fruesPdStep(1)"><i class="fa-solid fa-chevron-right"></i></button>
+        }
+        <img id="fruesPdLightboxImg" src="" alt="@name" />
+        @if (gallery.Count > 1)
+        {
+            <div class="frues-pd-lb-counter"><span id="fruesPdLightboxCounter">1 / @gallery.Count</span></div>
+        }
+    </div>
+}
+
+@*
     Alta sabit sepet çubuğu — sayfanın altındayken yukarı çıkmadan sepete eklenebilsin diye.
     Asıl aksiyon alanı görüş dışına çıkınca beliriyor (IntersectionObserver).
     Buton üç durumu yukarıdaki .frues-pd-actions ile BİREBİR aynalar: fiyat yoksa teklif,
@@ -541,6 +589,103 @@
 </div>
 
 <script>
+    /* ---- Ürün galerisi -----------------------------------------------------
+       Tek durum: fruesPdIndex. Önceden ana görselin src'sini üç ayrı yer birbirinden
+       habersiz yazıyordu (sunucu ilk değeri, küçük görselin satır içi onclick'i,
+       varyant seçimi) ve hiçbiri "kaçıncı görseldeyiz" bilgisini tutmuyordu. */
+    var fruesPdGallery = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gallery));
+    var fruesPdPlaceholder = '@GioNextB2C.Web.Helpers.ProductMedia.Placeholder';
+    var fruesPdIndex = 0;
+
+    function fruesPdSetSrc(el, url) {
+        if (!el) return;
+        // onerror kendini iptal ediyor (this.onerror=null); her src yazışında yeniden
+        // bağlanmazsa ikinci kırık görselde placeholder'a düşülmez.
+        el.onerror = function () { this.onerror = null; this.src = fruesPdPlaceholder; };
+        el.src = url;
+    }
+
+    function fruesPdShow(i) {
+        if (!fruesPdGallery.length) return;
+        fruesPdIndex = ((i % fruesPdGallery.length) + fruesPdGallery.length) % fruesPdGallery.length;
+        var url = fruesPdGallery[fruesPdIndex];
+        fruesPdSetSrc(document.getElementById('fruesPdMainImg'), url);
+        fruesPdSetSrc(document.getElementById('fruesPdLightboxImg'), url);
+        var sayac = document.getElementById('fruesPdLightboxCounter');
+        if (sayac) sayac.textContent = (fruesPdIndex + 1) + ' / ' + fruesPdGallery.length;
+        document.querySelectorAll('.frues-pd-thumb').forEach(function (b) {
+            var aktif = parseInt(b.dataset.index, 10) === fruesPdIndex;
+            b.classList.toggle('is-active', aktif);
+            if (aktif && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+        fruesPdThumbNav();
+    }
+
+    /* Varyant görseli galeride olmayabilir; o durumda index -1 olur ve ilk ok basışı
+       galerinin başına döner (yoksa "kaçıncıdayız" yanlış olurdu). */
+    function fruesPdStep(dir) {
+        if (fruesPdIndex < 0) { fruesPdShow(dir > 0 ? 0 : fruesPdGallery.length - 1); return; }
+        fruesPdShow(fruesPdIndex + dir);
+    }
+
+    function fruesPdLightbox(ac) {
+        var lb = document.getElementById('fruesPdLightbox');
+        if (!lb) return;
+        if (ac) {
+            var mevcut = document.getElementById('fruesPdMainImg');
+            // Varyant görseli gibi galeride olmayan bir kare açıksa onu göster.
+            fruesPdSetSrc(document.getElementById('fruesPdLightboxImg'), mevcut ? mevcut.src : fruesPdGallery[0]);
+            lb.hidden = false;
+            document.body.style.overflow = 'hidden';
+        } else {
+            lb.hidden = true;
+            document.body.style.overflow = '';
+        }
+    }
+
+    /* AI düğmeleri için: ekranda duran görsel. Önceden sunucuda hesaplanan ilk görsel
+       gömülüydü, galeride gezilse de hep o gidiyordu. */
+    function fruesPdCurrentImg() {
+        var el = document.getElementById('fruesPdMainImg');
+        return el ? el.getAttribute('src') : (fruesPdGallery[0] || '');
+    }
+
+    /* Şerit okları yalnız şerit taşıyorsa görünür. Ayrı bir fonksiyon: hem sayfa
+       yüklenince hem pencere boyutu değişince hem de kullanıcı görsel değiştirince
+       yeniden ölçülüyor — tek bir gözlemciye bel bağlanmıyor. */
+    function fruesPdThumbNav() {
+        var t = document.getElementById('fruesPdThumbs');
+        var nav = document.getElementById('fruesPdThumbsNav');
+        if (!t || !nav) return;
+        nav.hidden = !(t.scrollWidth - t.clientWidth > 4);
+    }
+
+    function fruesPdThumbScroll(dir) {
+        var t = document.getElementById('fruesPdThumbs');
+        if (!t) return;
+        t.scrollBy({ left: dir * Math.max(160, t.clientWidth * 0.8), behavior: 'smooth' });
+    }
+
+    (function () {
+        document.addEventListener('keydown', function (e) {
+            var lb = document.getElementById('fruesPdLightbox');
+            if (!lb || lb.hidden) return;
+            if (e.key === 'Escape') fruesPdLightbox(false);
+            else if (e.key === 'ArrowLeft') fruesPdStep(-1);
+            else if (e.key === 'ArrowRight') fruesPdStep(1);
+        });
+
+        var t = document.getElementById('fruesPdThumbs');
+        if (!t) return;
+        // Bu script sayfanın <style> bloğundan ÖNCE çalışıyor; hemen ölçülürse şerit henüz
+        // biçimlenmemiş olur, scrollWidth = clientWidth çıkar ve oklar hep gizli kalırdı.
+        document.addEventListener('DOMContentLoaded', fruesPdThumbNav);
+        window.addEventListener('load', fruesPdThumbNav);
+        window.addEventListener('resize', fruesPdThumbNav);
+        setTimeout(fruesPdThumbNav, 0);
+        if (window.ResizeObserver) new ResizeObserver(fruesPdThumbNav).observe(t);
+    })();
+
     function fruesPdTab(key) {
         document.querySelectorAll('.frues-pd-tab-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === key); });
         document.querySelectorAll('.frues-pd-tab-body').forEach(function (p) { p.hidden = p.dataset.tabPanel !== key; });
@@ -693,10 +838,17 @@
                 if (v.price > 0) { priceEl.hidden = false; priceEl.classList.remove('frues-price-request'); }
             }
 
-            // Görsel
+            // Görsel — varyantınki galeride yer almayabilir. O yüzden galeri konumunu
+            // geçersiz kılıyoruz; ok'a basılınca galerinin başına dönülür.
             if (v.image) {
-                var main = document.getElementById('fruesPdMainImg');
-                if (main) main.src = v.image;
+                var yer = fruesPdGallery.indexOf(v.image);
+                if (yer >= 0) {
+                    fruesPdShow(yer);
+                } else {
+                    fruesPdIndex = -1;
+                    fruesPdSetSrc(document.getElementById('fruesPdMainImg'), v.image);
+                    document.querySelectorAll('.frues-pd-thumb').forEach(function (b) { b.classList.remove('is-active'); });
+                }
             }
 
             // Stok ipucu
@@ -794,10 +946,42 @@
     .frues-pd-main-img { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden; background: var(--secondary); display: flex; align-items: center; justify-content: center; }
     .frues-pd-main-img img { max-width: 90%; max-height: 90%; object-fit: contain; }
     .frues-pd-sale-ribbon { position: absolute; top: 0; left: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 88%, #fff), var(--danger)); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; padding: 8px 18px 8px 12px; z-index: 5; box-shadow: 0 4px 12px rgba(192,57,43,0.3); clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%); padding-right: 22px; }
-    .frues-pd-thumbs { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-    .frues-pd-thumb { width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--border-color); background: var(--secondary); cursor: pointer; padding: 4px; transition: border-color 0.18s; }
+    /* Şerit sarmıyor, kayıyor: galeri 19 göresele kadar çıkabiliyor ve sarmalı dizilim
+       sağdaki bilgi kolonunu aşağı itiyordu. */
+    .frues-pd-thumbs-wrap { position: relative; margin-top: 14px; }
+    .frues-pd-thumbs { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding-bottom: 4px; scrollbar-width: none; -ms-overflow-style: none; }
+    .frues-pd-thumbs::-webkit-scrollbar { display: none; }
+    .frues-pd-thumb { flex: 0 0 70px; scroll-snap-align: start; width: 70px; height: 70px; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--border-color); background: var(--surface-2); cursor: pointer; padding: 4px; transition: border-color 0.18s; }
     .frues-pd-thumb:hover { border-color: var(--primary); }
+    .frues-pd-thumb.is-active { border-color: var(--primary); border-width: 2px; padding: 3px; }
     .frues-pd-thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .frues-pd-thumbs-nav { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+
+    /* Ana görsel üstündeki denetimler. Konumlandırma hero slider'dan, renkler
+       .frues-cart-crossell-arrow jetonlarından. İndirim şeridi sol üstte olduğu için
+       kalp sağ üstte — kurumsal sitede de orada. */
+    .frues-pd-img-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--border-color); color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 6; box-shadow: 0 4px 14px rgba(0,0,0,.12); transition: background 0.18s, color 0.18s, border-color 0.18s; }
+    .frues-pd-img-nav:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .frues-pd-img-nav.is-prev { left: 12px; }
+    .frues-pd-img-nav.is-next { right: 12px; }
+    .frues-pd-zoom, .frues-pd-fav { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--border-color); color: var(--text-primary); cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 6; box-shadow: 0 4px 14px rgba(0,0,0,.12); transition: background 0.18s, color 0.18s, transform 0.18s; }
+    .frues-pd-zoom { right: 14px; bottom: 14px; }
+    .frues-pd-zoom:hover { background: var(--primary); color: #fff; transform: scale(1.08); }
+    .frues-pd-fav { right: 14px; top: 14px; }
+    .frues-pd-fav:hover { background: #e02d3c; color: #fff; transform: scale(1.08); }
+    .frues-pd-fav.is-fav { background: #e02d3c; border-color: #e02d3c; }
+    .frues-pd-fav.is-fav i { color: #fff; }
+
+    /* Büyütme katmanı — hızlı bakış (2100) ve alt sepet çubuğunun (1900) üstünde. */
+    .frues-pd-lightbox { position: fixed; inset: 0; z-index: 2200; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 40px 70px; }
+    .frues-pd-lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .frues-pd-lb-close, .frues-pd-lb-nav { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.14); border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; transition: background 0.18s, transform 0.18s; }
+    .frues-pd-lb-close:hover, .frues-pd-lb-nav:hover { background: rgba(255,255,255,.3); transform: scale(1.08); }
+    .frues-pd-lb-close { top: 20px; right: 20px; }
+    .frues-pd-lb-nav { top: 50%; margin-top: -23px; }
+    .frues-pd-lb-nav.is-prev { left: 16px; }
+    .frues-pd-lb-nav.is-next { right: 16px; }
+    .frues-pd-lb-counter { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.5px; background: rgba(255,255,255,.14); padding: 6px 14px; border-radius: 999px; }
 
     /* Opsiyonlar ve Modeller — galerinin altındaki aile şeridi.
        Kutucuk genişliği sabit (110px), şerit taşınca yatay kayıyor; ürün kartıyla
@@ -911,6 +1095,11 @@
         .frues-pd-title { font-size: 1.6rem; }
         .frues-pd-price { font-size: 1.6rem; }
         .frues-pd-rel-item { flex: 0 0 calc((100% - 24px) / 2); }
+        /* Dar ekranda büyütme katmanı kenarlara yapışmasın ama oklara da yer kalsın. */
+        .frues-pd-lightbox { padding: 64px 12px 64px; }
+        .frues-pd-lb-nav.is-prev { left: 6px; }
+        .frues-pd-lb-nav.is-next { right: 6px; }
+        .frues-pd-img-nav { width: 34px; height: 34px; }
     }
 
     /* Alta sabit sepet çubuğu. z-index temanın merdivenine göre: sepet çekmecesi 2000 ve

@@ -104,6 +104,9 @@ namespace GioNextB2C.Web
             services.AddScoped<ISearchKeywordMapDal, EfSearchKeywordMapDal>();
             services.AddScoped<IProductImagesService, ProductImagesManager>();
             services.AddScoped<IProductImagesDal, EfProductImagesDal>();
+            // Kurumsal sitenin galerisi (paylaşılan product_images) — ProductImagesManager
+            // okuma anında bununla birleştiriyor, böylece tek düzeltme her çağırana yayılıyor.
+            services.AddScoped<IWebProductImageDal, EfWebProductImageDal>();
 
             // 2026_05 — Yeni entity'ler için DI kayıtları (Faz 1)
             services.AddScoped<IThemeProfileDal, EfThemeProfileDal>();

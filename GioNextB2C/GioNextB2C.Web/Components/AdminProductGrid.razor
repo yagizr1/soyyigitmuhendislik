@@ -185,6 +185,7 @@ else
                     <button class="lang-tab @(activeTab == "general" ? "active" : "")" @onclick='@(() => activeTab = "general")'><span class="material-icons" style="font-size:16px;">tune</span> Genel</button>
                     <button class="lang-tab @(activeTab == "lang" ? "active" : "")" @onclick='@(() => activeTab = "lang")'><span class="material-icons" style="font-size:16px;">language</span> Çoklu Dil</button>
                     <button class="lang-tab @(activeTab == "media" ? "active" : "")" @onclick='@(() => activeTab = "media")'><span class="material-icons" style="font-size:16px;">image</span> Görsel & Stok</button>
+                    <button class="lang-tab @(activeTab == "gallery" ? "active" : "")" @onclick='@(() => activeTab = "gallery")'><span class="material-icons" style="font-size:16px;">photo_library</span> Görseller (@(productWebImages?.Count ?? 0))</button>
                     <button class="lang-tab @(activeTab == "variants" ? "active" : "")" @onclick='@(() => activeTab = "variants")'><span class="material-icons" style="font-size:16px;">tune</span> Varyantlar (@(productVariants?.Count ?? 0))</button>
                     <button class="lang-tab @(activeTab == "related" ? "active" : "")" @onclick='@(() => activeTab = "related")'><span class="material-icons" style="font-size:16px;">view_module</span> Opsiyonlar ve Modeller (@(selectedAlternativeIds?.Count ?? 0))</button>
                     <button class="lang-tab @(activeTab == "seo" ? "active" : "")" @onclick='@(() => activeTab = "seo")'><span class="material-icons" style="font-size:16px;">search</span> SEO</button>
@@ -292,10 +293,70 @@ else
                 @if (activeTab == "media")
                 {
                     <div><label>Ana Ürün Görseli</label><ImagePicker @bind-Value="editing.resim" Folder="products" Aspect="1:1" /></div>
-                    <div style="background:#fff8e1;border-left:3px solid #f39c12;padding:10px 12px;border-radius:4px;font-size:.82rem;margin-top:14px;">
-                        ℹ️ <strong>Galeri:</strong> Birden fazla görseli `ProductImages` tablosuna eklemek için ürün kaydedildikten sonra `/admin/products` listesinde edit'i tekrar açın. (Faz 13.B'de inline galeri düzenleyici eklenecek.)
+                    <div style="background:#e3f2fd;border-left:3px solid #2196f3;padding:10px 12px;border-radius:4px;font-size:.82rem;margin-top:14px;">
+                        ℹ️ Ürün sayfasındaki görsel şeridi için <strong>Görseller</strong> sekmesini kullanın. Buradaki ana görsel her zaman ilk sırada gösterilir.
                     </div>
                     <div style="margin-top:14px;"><label>İndirim (%)</label><input type="number" step="0.01" @bind="editing.satisIskonto" placeholder="0 = indirim yok" /></div>
+                }
+
+                @* Ürün sayfasındaki görsel şeridi. Satırlar kurumsal siteyle PAYLAŞILAN
+                   product_images tablosuna yazılır — buradan eklenen görsel iki sitede de
+                   görünür. Mağazanın kendi ProductImages tablosu ERP'ye ait, ona dokunulmuyor. *@
+                @if (activeTab == "gallery")
+                {
+                    @if (editing.ID == 0)
+                    {
+                        <div style="background:#e3f2fd;border-left:3px solid #2196f3;padding:14px 18px;border-radius:6px;font-size:.88rem;">
+                            ℹ️ Galeri görseli eklemek için önce ürünü kaydedin. Kaydettikten sonra bu sekmeden görselleri ekleyebilirsiniz.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="background:#fff8e1;border-left:3px solid #ffb300;padding:10px 14px;border-radius:6px;font-size:.82rem;margin-bottom:12px;">
+                            Buradaki görseller ürün sayfasında ana görselin altında şerit olarak çıkar. Şeridin <strong>ilk karesi her zaman ana görseldir</strong>; buraya onu tekrar eklemeyin.
+                            Görseller kurumsal siteyle ortaktır — burada yaptığınız değişiklik <strong>iki sitede birden</strong> görünür.
+                        </div>
+
+                        <div><label>Galeriye görsel ekle</label><ImagePicker Value="@newGalleryImage" ValueChanged="OnGalleryImagePicked" Folder="products" Aspect="1:1" /></div>
+
+                        <div style="margin-top:16px;">
+                            <strong style="font-size:.95rem;">Galeri görselleri (@(productWebImages?.Count ?? 0))</strong>
+                        </div>
+
+                        @if (productWebImages == null || productWebImages.Count == 0)
+                        {
+                            <div style="text-align:center;padding:26px;color:#94a3b8;background:#f8f9fa;border-radius:8px;margin-top:10px;">Henüz galeri görseli yok. Yukarıdan ekleyin.</div>
+                        }
+                        else
+                        {
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px;">
+                                @for (var gi = 0; gi < productWebImages.Count; gi++)
+                                {
+                                    var img = productWebImages[gi];
+                                    var idx = gi;
+                                    <div style="background:#fff;border:1px solid #e9ecef;border-radius:8px;padding:8px;">
+                                        <div style="height:110px;display:flex;align-items:center;justify-content:center;background:#f8f9fa;border-radius:6px;overflow:hidden;">
+                                            <img src="@img.ImageUrl" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+                                        </div>
+                                        <div style="display:flex;gap:5px;margin-top:8px;">
+                                            <button type="button" title="Yukarı" disabled="@(idx == 0)" @onclick="@(() => MoveGalleryImage(idx, -1))"
+                                                    style="flex:1;padding:5px;border:1px solid #dee2e6;background:#fff;border-radius:4px;cursor:pointer;">
+                                                <span class="material-icons" style="font-size:15px;">arrow_upward</span>
+                                            </button>
+                                            <button type="button" title="Aşağı" disabled="@(idx == productWebImages.Count - 1)" @onclick="@(() => MoveGalleryImage(idx, 1))"
+                                                    style="flex:1;padding:5px;border:1px solid #dee2e6;background:#fff;border-radius:4px;cursor:pointer;">
+                                                <span class="material-icons" style="font-size:15px;">arrow_downward</span>
+                                            </button>
+                                            <button type="button" title="Sil" @onclick="@(() => DeleteGalleryImage(img))"
+                                                    style="flex:1;padding:5px;border:none;background:#fdecea;color:#c0392b;border-radius:4px;cursor:pointer;">
+                                                <span class="material-icons" style="font-size:15px;">delete</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
                 }
 
                 @if (activeTab == "variants")
@@ -577,6 +638,11 @@ else
     private List<int> selectedAlternativeIds = new();
     private string altSearch = "";
 
+    // Ürün galerisi — kurumsal siteyle paylaşılan product_images tablosu.
+    // Mağazanın kendi ProductImages tablosu ERP'nin; oraya panelden yazılmıyor.
+    private List<WebProductImage> productWebImages = new();
+    private string newGalleryImage = "";
+
     // Variant dialog state
     private bool variantDialogOpen = false;
     private ProductVariant editingVariant = new();
@@ -743,6 +809,8 @@ else
         productVariants = new List<ProductVariant>();
         selectedAlternativeIds = new List<int>();
         altSearch = "";
+        productWebImages = new List<WebProductImage>();
+        newGalleryImage = "";
         activeTab = "general";
         activeLang = "Tr";
         dialogOpen = true;
@@ -761,6 +829,8 @@ else
             .Distinct()
             .ToListAsync();
         altSearch = "";
+        await LoadGalleryImages();
+        newGalleryImage = "";
         activeTab = "general";
         activeLang = "Tr";
         dialogOpen = true;
@@ -866,6 +936,80 @@ else
         {
             NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
         }
+    }
+
+    // ---- Galeri (paylaşılan product_images) --------------------------------------
+
+    private async Task LoadGalleryImages()
+    {
+        productWebImages = editing.ID <= 0
+            ? new List<WebProductImage>()
+            : await Db.WebProductImage.Where(x => x.ProductId == editing.ID)
+                      .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
+                      .ToListAsync();
+    }
+
+    /// <summary>
+    /// Görsel seçicisinden bir yol gelince galeriye ekler. Ürün zaten kayıtlı olduğu için
+    /// (sekme ID==0 iken kapalı) satır anında yazılır — varyant sekmesindeki desenin aynısı.
+    /// </summary>
+    private async Task OnGalleryImagePicked(string url)
+    {
+        newGalleryImage = "";
+        if (string.IsNullOrWhiteSpace(url) || editing.ID <= 0) return;
+
+        var normalized = GioAnaWeb.Core.Media.MediaPath.Normalize(url);
+        if (normalized == null) return;
+
+        if (productWebImages.Any(x => string.Equals(x.ImageUrl, normalized, StringComparison.OrdinalIgnoreCase)))
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "Zaten var", Detail = "Bu görsel galeride bulunuyor.", Duration = 2500 });
+            return;
+        }
+
+        var siradaki = productWebImages.Count == 0 ? 1 : productWebImages.Max(x => x.SortOrder) + 1;
+        Db.WebProductImage.Add(new WebProductImage { ProductId = editing.ID, ImageUrl = normalized, SortOrder = siradaki });
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+        await LoadGalleryImages();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Eklendi", Duration = 2000 });
+    }
+
+    /// <summary>
+    /// Sırayı bir basamak kaydırır. Yalnız iki komşunun <c>SortOrder</c>'ı takas edilmiyor —
+    /// eski kayıtlarda aynı sıra numarasından birden fazla olabildiği için tüm liste
+    /// baştan 1..N numaralanıyor; böylece sıra her durumda kararlı kalıyor.
+    /// </summary>
+    private async Task MoveGalleryImage(int index, int dir)
+    {
+        var hedef = index + dir;
+        if (index < 0 || index >= productWebImages.Count || hedef < 0 || hedef >= productWebImages.Count) return;
+
+        var sirali = productWebImages.ToList();
+        (sirali[index], sirali[hedef]) = (sirali[hedef], sirali[index]);
+
+        for (var i = 0; i < sirali.Count; i++)
+        {
+            var entity = await Db.WebProductImage.FindAsync(sirali[i].Id);
+            if (entity != null) entity.SortOrder = i + 1;
+        }
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+        await LoadGalleryImages();
+    }
+
+    private async Task DeleteGalleryImage(WebProductImage img)
+    {
+        if (img == null || img.Id <= 0) return;
+        var entity = await Db.WebProductImage.FindAsync(img.Id);
+        if (entity != null)
+        {
+            Db.WebProductImage.Remove(entity);
+            await Db.SaveChangesAsync();
+            Db.ChangeTracker.Clear();
+        }
+        await LoadGalleryImages();
+        NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Silindi", Duration = 2000 });
     }
 
     /// <summary>

@@ -249,6 +249,10 @@ namespace GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
         // Yukarıdaki `Alternatif` ile karıştırılmamalı: o, ERP'nin OEM/muadil parça tablosu.
         public DbSet<ProductAlternative> ProductAlternative { get; set; }
 
+        // Kurumsal sitenin ürün galerisi — paylaşılan product_images. Mağazanın kendi
+        // ProductImages tablosundan AYRI: bu ürün kimliğiyle, o stok koduyla bağlanır.
+        public DbSet<WebProductImage> WebProductImage { get; set; }
+
         // Faz 13 — Sanal POS / ödeme sağlayıcısı yönetimi
         public DbSet<PaymentProvider> PaymentProvider { get; set; }
 
