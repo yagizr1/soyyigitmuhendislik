@@ -136,6 +136,7 @@ namespace GioNextB2C.Web.Migration
                 new _2026_09_01_MergeWebAndB2CCatalog(),
                 new _2026_09_01_MapWebCategoriesToB2C(),
                 new _2026_09_02_CreateTeklifTalepTable(),
+                new _2026_09_04_CreateProductAlternativesTable(),
             };
         }
     }

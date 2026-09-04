@@ -245,6 +245,10 @@ namespace GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
         public DbSet<ColorSwatchGroup> ColorSwatchGroup { get; set; }
         public DbSet<ColorSwatch> ColorSwatch { get; set; }
 
+        // Ürün ailesi ("Opsiyonlar ve Modeller") — GioWeb ile paylaşılan product_alternatives.
+        // Yukarıdaki `Alternatif` ile karıştırılmamalı: o, ERP'nin OEM/muadil parça tablosu.
+        public DbSet<ProductAlternative> ProductAlternative { get; set; }
+
         // Faz 13 — Sanal POS / ödeme sağlayıcısı yönetimi
         public DbSet<PaymentProvider> PaymentProvider { get; set; }
 

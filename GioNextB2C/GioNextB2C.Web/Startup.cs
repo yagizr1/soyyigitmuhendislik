@@ -352,6 +352,7 @@ namespace GioNextB2C.Web
                 // tutar, sınıra neredeyse hiç yüklenmez — AboutText de aynı sebeple TEXT.
                 EnsureColumn(cs, "Settings", "RibbonRequestText", "TEXT NULL", logger);
                 EnsureColumn(cs, "Settings", "RibbonRequestColor", "VARCHAR(20) NULL", logger);
+                EnsureColumn(cs, "Settings", "ProductOptionsSection", "TINYINT(1) NULL", logger);
                 EnsureColumn(cs, "Order", "ProductVariantId", "INT NULL", logger);
                 EnsureColumn(cs, "Order", "VariantSummary", "VARCHAR(255) NULL", logger);
                 foreach (var l in new[] { "En", "Ar", "De", "Fr", "Ru", "Es", "It" })

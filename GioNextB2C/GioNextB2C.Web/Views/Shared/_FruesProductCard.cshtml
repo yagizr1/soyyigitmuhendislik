@@ -35,14 +35,8 @@
     var _locName = !string.IsNullOrEmpty(_desc) ? _desc : p.GetLocalizedName(_culture);
     var name = !string.IsNullOrEmpty(_locName) ? _locName : (p.stokAciklamasi ?? "");
 
-    string Slug(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return "";
-        return s.Replace(" ", "-").Replace("ç", "c").Replace("ı", "i").Replace("ş", "s")
-                .Replace("ö", "o").Replace("ü", "u").Replace("ğ", "g")
-                .Replace(",", "-").Replace("'", "-").Replace(".", "-").Replace("/", "-").ToLower();
-    }
-    var href = "/urun/" + Slug(p.stokAciklamasi ?? name) + "/" + p.ID;
+    // Bağlantı üretimi ProductUrl'e taşındı; ürün ailesi şeridi de aynı yolu kullanıyor.
+    var href = ProductUrl.For(p, name);
 
     var img = ProductMedia.ImageOf(p);
     // Galeride ikinci görsel varsa kart üzerine gelince ona geçilir.

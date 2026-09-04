@@ -319,6 +319,28 @@
                 </div>
             </div>
 
+            <div class="fs-section blue">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">view_module</span></div>
+                    <div><h4>Opsiyonlar ve Modeller</h4><p>Ürün sayfasında görselin altında, aynı ailenin diğer gövdeleri (makam / misafir / toplantı koltuğu gibi) yan yana gösterilsin mi?</p></div>
+                </div>
+                <div class="fs-body">
+                    <div style="display:flex;align-items:center;gap:14px;padding:8px 0;">
+                        @{
+                            var optSecOn = settings.ProductOptionsSection != false;
+                        }
+                        <button @onclick="@(() => settings.ProductOptionsSection = !optSecOn)" style="@($"width:48px;height:26px;background:{(optSecOn ? "#16a34a" : "#ced4da")};border-radius:999px;border:none;position:relative;cursor:pointer;transition:background .2s;")">
+                            <span style="@($"position:absolute;top:3px;left:{(optSecOn ? 25 : 3)}px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;display:block;")"></span>
+                        </button>
+                        <span style="@($"font-size:.95rem;font-weight:600;color:{(optSecOn ? "#16a34a" : "#6b7280")};")">@(optSecOn ? "Açık" : "Kapalı")</span>
+                    </div>
+                    <p style="margin:6px 2px 0;font-size:.78rem;color:#6b7280;">
+                        <span class="material-icons" style="font-size:.95rem;vertical-align:-2px;">info</span>
+                        Aile bağı <b>Ürünler → ürünü düzenle → Opsiyonlar ve Modeller</b> sekmesinden kurulur ve kurumsal siteyle ortaktır. Bölüm yalnız ailesi olan üründe çıkar; mağazada yayında olmayan üye listelenmez.
+                    </p>
+                </div>
+            </div>
+
             <div class="fs-section orange">
                 <div class="fs-head">
                     <div class="fs-head-ico"><span class="material-icons">verified</span></div>

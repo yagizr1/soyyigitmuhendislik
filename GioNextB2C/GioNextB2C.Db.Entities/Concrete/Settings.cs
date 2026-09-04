@@ -196,5 +196,11 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// ayar girilmemiş kurulumlarda davranış değişmesin.
         /// </summary>
         public string CategoryMegaMenu { get; set; }
+
+        /// <summary>
+        /// Ürün detayında "Opsiyonlar ve Modeller" bölümü görünsün mü. Boş = görünsün.
+        /// Bölüm zaten yalnız ailesi olan üründe çıkıyor; anahtar tümünü birden kapatmak için.
+        /// </summary>
+        public bool? ProductOptionsSection { get; set; }
     }
 }

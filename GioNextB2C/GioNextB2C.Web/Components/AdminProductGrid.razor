@@ -186,6 +186,7 @@ else
                     <button class="lang-tab @(activeTab == "lang" ? "active" : "")" @onclick='@(() => activeTab = "lang")'><span class="material-icons" style="font-size:16px;">language</span> Çoklu Dil</button>
                     <button class="lang-tab @(activeTab == "media" ? "active" : "")" @onclick='@(() => activeTab = "media")'><span class="material-icons" style="font-size:16px;">image</span> Görsel & Stok</button>
                     <button class="lang-tab @(activeTab == "variants" ? "active" : "")" @onclick='@(() => activeTab = "variants")'><span class="material-icons" style="font-size:16px;">tune</span> Varyantlar (@(productVariants?.Count ?? 0))</button>
+                    <button class="lang-tab @(activeTab == "related" ? "active" : "")" @onclick='@(() => activeTab = "related")'><span class="material-icons" style="font-size:16px;">view_module</span> Opsiyonlar ve Modeller (@(selectedAlternativeIds?.Count ?? 0))</button>
                     <button class="lang-tab @(activeTab == "seo" ? "active" : "")" @onclick='@(() => activeTab = "seo")'><span class="material-icons" style="font-size:16px;">search</span> SEO</button>
                 </div>
 
@@ -339,6 +340,80 @@ else
                                 }
                             </div>
                         }
+                    }
+                }
+
+                @* Opsiyonlar ve Modeller — aynı ailenin gövdeleri (makam / misafir / toplantı gibi).
+                   Bağ, kurumsal siteyle paylaşılan product_alternatives tablosunda; buradan
+                   yapılan değişiklik iki sitede birden görünür. *@
+                @if (activeTab == "related")
+                {
+                    @if (editing.ID == 0)
+                    {
+                        <div style="background:#e3f2fd;border-left:3px solid #2196f3;padding:14px 18px;border-radius:6px;font-size:.88rem;">
+                            ℹ️ İlişkili ürün eklemek için önce ürünü kaydedin. Kaydettikten sonra bu sekmeden aileyi kurabilirsiniz.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="background:#fff8e1;border-left:3px solid #ffb300;padding:10px 14px;border-radius:6px;font-size:.82rem;margin-bottom:12px;">
+                            Buraya eklenen ürünler ürün sayfasında <strong>"Opsiyonlar ve Modeller"</strong> başlığı altında yan yana çıkar.
+                            Bağ çift yönlüdür: A'ya B eklerseniz B'nin sayfasında da A görünür. Mağazada yayında olmayan üye vitrinde listelenmez.
+                        </div>
+
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <strong style="font-size:.95rem;">Seçili aile üyeleri (@selectedAlternativeIds.Count)</strong>
+                        </div>
+
+                        @if (selectedAlternativeIds.Count == 0)
+                        {
+                            <div style="text-align:center;padding:22px;color:#94a3b8;background:#f8f9fa;border-radius:8px;margin-bottom:14px;">Henüz ilişkili ürün yok. Aşağıdan arayıp ekleyin.</div>
+                        }
+                        else
+                        {
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+                                @foreach (var sel in SelectedAlternatives())
+                                {
+                                    <div style="display:flex;align-items:center;gap:8px;border:1px solid #e9ecef;border-radius:8px;padding:5px 8px 5px 5px;background:#fff;">
+                                        <img src="@(sel.P == null ? GioNextB2C.Web.Helpers.ProductMedia.Placeholder : GioNextB2C.Web.Helpers.ProductMedia.ImageOf(sel.P))"
+                                             style="width:38px;height:38px;object-fit:contain;border-radius:5px;background:#f8f9fa;" alt="" />
+                                        <div style="font-size:.8rem;line-height:1.25;max-width:190px;">
+                                            <div style="font-weight:700;color:#1e293b;">@(sel.P?.stokAciklamasi ?? ("#" + sel.Id))</div>
+                                            <div style="color:#94a3b8;">@(sel.P?.stokKodu ?? "listede yok")</div>
+                                        </div>
+                                        <button type="button" title="Kaldır" @onclick="@(() => RemoveAlternative(sel.Id))"
+                                                style="border:none;background:#fdecea;color:#c0392b;border-radius:5px;cursor:pointer;padding:4px 6px;display:flex;">
+                                            <span class="material-icons" style="font-size:16px;">close</span>
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <div><label>Ürün ara (ad ya da stok kodu)</label><input @bind="altSearch" @bind:event="oninput" placeholder="örn. NOVA MİSAFİR" /></div>
+
+                        <div style="max-height:280px;overflow-y:auto;border:1px solid #e9ecef;border-radius:8px;margin-top:8px;">
+                            @{ var altCands = AlternativeCandidates().ToList(); }
+                            @if (altCands.Count == 0)
+                            {
+                                <div style="padding:18px;text-align:center;color:#94a3b8;font-size:.85rem;">Eşleşen ürün yok.</div>
+                            }
+                            else
+                            {
+                                @foreach (var c in altCands)
+                                {
+                                    <div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid #f1f3f5;">
+                                        <img src="@GioNextB2C.Web.Helpers.ProductMedia.ImageOf(c)" style="width:34px;height:34px;object-fit:contain;border-radius:5px;background:#f8f9fa;" alt="" />
+                                        <div style="flex:1;min-width:0;font-size:.82rem;line-height:1.25;">
+                                            <div style="font-weight:600;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@c.stokAciklamasi</div>
+                                            <div style="color:#94a3b8;">@c.stokKodu @(c.B2C ? "" : "· mağazada yayında değil")</div>
+                                        </div>
+                                        <button type="button" class="gn-btn" @onclick="@(() => AddAlternative(c.ID))"
+                                                style="padding:4px 10px;font-size:.78rem;">Ekle</button>
+                                    </div>
+                                }
+                            }
+                        </div>
                     }
                 }
 
@@ -496,6 +571,11 @@ else
     private List<Branding> brands;
     private List<Category> categories;
     private List<ProductVariant> productVariants;
+
+    // Opsiyonlar ve Modeller (product_alternatives) — GioWeb ile paylaşılan ürün ailesi.
+    // Adaylar `all` listesinden süzülüyor; ikinci bir 2000 satırlık sorgu açılmıyor.
+    private List<int> selectedAlternativeIds = new();
+    private string altSearch = "";
 
     // Variant dialog state
     private bool variantDialogOpen = false;
@@ -661,6 +741,8 @@ else
             mrecdate = DateTime.Now
         };
         productVariants = new List<ProductVariant>();
+        selectedAlternativeIds = new List<int>();
+        altSearch = "";
         activeTab = "general";
         activeLang = "Tr";
         dialogOpen = true;
@@ -673,6 +755,12 @@ else
         // Tracking-free clone — direct entity'i editing'e atayıp Db'de takip etmesin
         editing = await Db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.ID == p.ID) ?? new Products();
         productVariants = await Db.ProductVariant.Where(v => v.ProductId == editing.ID).OrderBy(v => v.SortOrder).ToListAsync();
+        selectedAlternativeIds = await Db.ProductAlternative
+            .Where(x => x.ProductId == editing.ID)
+            .Select(x => x.AlternativeProductId)
+            .Distinct()
+            .ToListAsync();
+        altSearch = "";
         activeTab = "general";
         activeLang = "Tr";
         dialogOpen = true;
@@ -759,6 +847,9 @@ else
                 }
             }
             await Db.SaveChangesAsync();
+            // Aile bağları: yeni üründe ID ancak buradan sonra dolu, ChangeTracker.Clear()
+            // öncesinde yazılmalı.
+            await SyncAlternatives(editing.ID);
             SilOksuzGorsel(eskiResim, editing.resim);
             // Add sonrası SaveChanges ID'yi doldurur; ondan önce eşleme çalıştırılamaz.
             var conn = Db.Database.GetDbConnection();
@@ -776,6 +867,91 @@ else
             NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Hata", Detail = ex.Message, Duration = 4000 });
         }
     }
+
+    /// <summary>
+    /// Ürün ailesini (<c>product_alternatives</c>) çift yönlü ve tam ağ olarak yazar:
+    /// A'ya B ve C eklenirse B↔C de kurulur, böylece hangi üyenin sayfası açılırsa
+    /// açılsın aile eksiksiz görünür.
+    ///
+    /// Mantık GioWeb'in ürün düzenleme ekranındaki senkronun birebir karşılığı
+    /// (<c>GioWeb/Components/Pages/Admin/ProductEdit.razor</c>). İki panel aynı tabloyu
+    /// yazıyor; biri farklı bir desen uygularsa ötekinin kurduğu ağı yarım bırakır.
+    /// </summary>
+    private async Task SyncAlternatives(int productId)
+    {
+        if (productId <= 0) return;
+
+        var newAltIds = (selectedAlternativeIds ?? new List<int>())
+            .Where(x => x > 0 && x != productId).Distinct().ToList();
+
+        var oldAltIds = await Db.ProductAlternative
+            .Where(pa => pa.ProductId == productId)
+            .Select(pa => pa.AlternativeProductId)
+            .ToListAsync();
+
+        var removedIds = oldAltIds.Except(newAltIds).ToList();
+        var groupIds = newAltIds.Union(new[] { productId }).Distinct().ToList();
+
+        if (removedIds.Any())
+        {
+            var relationsToRemove = await Db.ProductAlternative
+                .Where(pa =>
+                    (removedIds.Contains(pa.ProductId) && groupIds.Contains(pa.AlternativeProductId)) ||
+                    (groupIds.Contains(pa.ProductId) && removedIds.Contains(pa.AlternativeProductId)))
+                .ToListAsync();
+            Db.ProductAlternative.RemoveRange(relationsToRemove);
+        }
+
+        var activeRelations = await Db.ProductAlternative
+            .Where(pa => groupIds.Contains(pa.ProductId) && groupIds.Contains(pa.AlternativeProductId))
+            .ToListAsync();
+
+        foreach (var p1 in groupIds)
+        {
+            foreach (var p2 in groupIds)
+            {
+                if (p1 == p2) continue;
+                if (activeRelations.Any(x => x.ProductId == p1 && x.AlternativeProductId == p2)) continue;
+                var rel = new ProductAlternative { ProductId = p1, AlternativeProductId = p2 };
+                Db.ProductAlternative.Add(rel);
+                activeRelations.Add(rel);
+            }
+        }
+
+        await Db.SaveChangesAsync();
+    }
+
+    /// <summary>Aday listesi: arama kutusuna göre süzülmüş, kendisi ve seçilmişler hariç.</summary>
+    private IEnumerable<Products> AlternativeCandidates()
+    {
+        if (all == null) return Enumerable.Empty<Products>();
+        var q = all.Where(x => x.ID != editing.ID && !selectedAlternativeIds.Contains(x.ID));
+        if (!string.IsNullOrWhiteSpace(altSearch))
+        {
+            var s = altSearch.Trim();
+            q = q.Where(x => (x.stokAciklamasi ?? "").Contains(s, StringComparison.OrdinalIgnoreCase)
+                          || (x.stokKodu ?? "").Contains(s, StringComparison.OrdinalIgnoreCase));
+        }
+        // Arama yokken uzun bir liste basmak modalı şişiriyor; ilk 30 yeter, gerisi aramayla.
+        return q.OrderBy(x => x.stokAciklamasi).Take(30);
+    }
+
+    /// <summary>
+    /// Seçili aile üyeleri. Ürün <c>all</c> listesinde bulunamayabilir (liste ilk 2000
+    /// kayıtla sınırlı) — o zaman kimlikle gösterilir ki seçim sessizce kaybolmasın.
+    /// </summary>
+    private List<(int Id, Products P)> SelectedAlternatives()
+        => selectedAlternativeIds
+            .Select(id => (Id: id, P: all?.FirstOrDefault(x => x.ID == id)))
+            .OrderBy(t => t.P?.stokAciklamasi ?? ("#" + t.Id))
+            .ToList();
+
+    private void AddAlternative(int id)
+    {
+        if (!selectedAlternativeIds.Contains(id)) selectedAlternativeIds.Add(id);
+    }
+
+    private void RemoveAlternative(int id) => selectedAlternativeIds.Remove(id);
 
     /// <summary>Kolon sınırını aşan AI metnini kelimeyi bölmeden kısaltır.</summary>
     private static string Kirp(string text, int max)

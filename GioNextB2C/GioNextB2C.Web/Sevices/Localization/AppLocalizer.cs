@@ -124,6 +124,10 @@ namespace GioNextB2C.Web.Sevices.Localization
             ["CardSaleRibbon"] = D("İNDİRİM", "SALE", "تخفيض", "ANGEBOT", "SOLDES", "СКИДКА", "OFERTA", "SALDI"),
             // Fiyatı olan ama indirimi olmayan üründe çıkan rozet.
             ["CardOnSaleRibbon"] = D("SATIŞ", "ON SALE", "للبيع", "IM ANGEBOT", "EN VENTE", "В ПРОДАЖЕ", "EN VENTA", "IN VENDITA"),
+            // Ürün detayı — aynı ailenin diğer gövdeleri. Karşılıklar GioWeb'in
+            // LocalizationService'inden alındı ki iki sitede aynı başlık yazsın; orada
+            // Rusça yok, yalnız o burada yazıldı.
+            ["OptionsAndModels"] = D("Opsiyonlar ve Modeller", "Options and Models", "الخيارات والموديلات", "Optionen und Modelle", "Options et modèles", "Опции и модели", "Opciones y modelos", "Opzioni e modelli"),
             // Yüzde işaretinin yeri dile göre değişiyor; bu yüzden şablon.
             ["SaveBadgeTpl"]   = D("%{0} İNDİRİM", "{0}% OFF", "خصم {0}%", "{0}% RABATT", "-{0}%", "СКИДКА {0}%", "{0}% DTO.", "-{0}%"),
 
