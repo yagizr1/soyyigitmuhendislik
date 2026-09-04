@@ -202,5 +202,13 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// Bölüm zaten yalnız ailesi olan üründe çıkıyor; anahtar tümünü birden kapatmak için.
         /// </summary>
         public bool? ProductOptionsSection { get; set; }
+
+        /// <summary>
+        /// Ürün sayfasındaki küçük galeri görsellerinin yeri: bottom | left | right.
+        /// Boşsa "bottom" kabul edilir — mevcut davranış.
+        /// Dar ekranda (991px altı) seçim ne olursa olsun alta düşer.
+        /// Kolon TEXT: Settings satırı 65535 baytlık sınıra dayandığı için VARCHAR eklenemiyor.
+        /// </summary>
+        public string ProductThumbsPosition { get; set; }
     }
 }

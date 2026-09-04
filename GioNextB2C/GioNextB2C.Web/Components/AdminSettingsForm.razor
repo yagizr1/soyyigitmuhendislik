@@ -341,6 +341,64 @@
                 </div>
             </div>
 
+            <div class="fs-section purple">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">view_carousel</span></div>
+                    <div><h4>Galeri Küçük Görselleri</h4><p>Ürün sayfasında küçük görsel şeridi nerede dursun? Kutuların üzerine gelin — düzeni gösteriyorlar.</p></div>
+                </div>
+                <div class="fs-body">
+                    <style>
+                        /* Önizleme: koyu blok ana görsel, açık kareler küçük görseller.
+                           Seçim ikondan değil, düzenin kendisinden yapılabilsin diye. */
+                        .tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+                        .tp-opt { cursor: pointer; border: 2px solid #e5e7eb; border-radius: 16px; padding: 12px; background: #fff; transition: border-color .18s, box-shadow .18s, background .18s; position: relative; display: block; }
+                        .tp-opt:hover { border-color: #c4b5fd; }
+                        .tp-opt.on { border-color: #7c3aed; background: #faf5ff; box-shadow: 0 6px 18px rgba(124,58,237,.12); }
+                        .tp-opt input { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; accent-color: #7c3aed; z-index: 3; }
+                        .tp-prev { display: flex; gap: 6px; aspect-ratio: 4 / 3; background: #f6f7f9; border: 1px solid #eef0f3; border-radius: 11px; padding: 8px; }
+                        .tp-main { flex: 1; background: #d5d9e0; border-radius: 7px; }
+                        .tp-strip { display: flex; gap: 5px; }
+                        .tp-strip span { background: #fff; border: 1px solid #d5d9e0; border-radius: 4px; display: block; }
+                        /* alt: sütun akış, şerit yatay */
+                        .tp-prev.bottom { flex-direction: column; }
+                        .tp-prev.bottom .tp-strip { flex-direction: row; height: 22px; }
+                        .tp-prev.bottom .tp-strip span { width: 22px; }
+                        /* sol / sağ: satır akış, şerit dikey */
+                        .tp-prev.left { flex-direction: row; }
+                        .tp-prev.right { flex-direction: row-reverse; }
+                        .tp-prev.left .tp-strip, .tp-prev.right .tp-strip { flex-direction: column; width: 22px; }
+                        .tp-prev.left .tp-strip span, .tp-prev.right .tp-strip span { height: 22px; }
+                        .tp-name { font-weight: 700; color: #111; font-size: .95rem; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+                        .tp-name .material-icons { font-size: 1.05rem; color: #7c3aed; }
+                        .tp-desc { font-size: .78rem; color: #6b7280; margin-top: 3px; line-height: 1.35; }
+                    </style>
+
+                    <div class="tp-grid">
+                        @{
+                            var currentTp = string.IsNullOrWhiteSpace(settings.ProductThumbsPosition) ? "bottom" : settings.ProductThumbsPosition;
+                        }
+                        @foreach (var t in ThumbsPositionPresets)
+                        {
+                            var tpCode = t.Code;
+                            var tpActive = currentTp == tpCode;
+                            <label class="tp-opt @(tpActive ? "on" : "")">
+                                <input type="radio" name="pdthumbs" value="@tpCode" checked="@tpActive" @onchange="@(() => settings.ProductThumbsPosition = tpCode)" />
+                                <div class="tp-prev @tpCode">
+                                    <div class="tp-main"></div>
+                                    <div class="tp-strip"><span></span><span></span><span></span><span></span></div>
+                                </div>
+                                <div class="tp-name"><span class="material-icons">@t.Icon</span> @t.Name</div>
+                                <div class="tp-desc">@t.Desc</div>
+                            </label>
+                        }
+                    </div>
+                    <p style="margin:12px 2px 0;font-size:.78rem;color:#6b7280;">
+                        <span class="material-icons" style="font-size:.95rem;vertical-align:-2px;">info</span>
+                        Telefon ve dar ekranlarda seçim ne olursa olsun şerit <b>alta</b> düşer; 70 piksellik bir sütun orada ana görseli ezerdi.
+                    </p>
+                </div>
+            </div>
+
             <div class="fs-section orange">
                 <div class="fs-head">
                     <div class="fs-head-ico"><span class="material-icons">verified</span></div>
@@ -1187,6 +1245,15 @@
         new CardHoverPreset { Code = "zoom", Name = "Görsel büyüsün", Desc = "Yalnız yakınlaşma — eski davranış", Icon = "zoom_in", Hint = "BÜYÜR" },
         new CardHoverPreset { Code = "swap", Name = "İkinci görsel", Desc = "Ürünün ikinci fotoğrafına yumuşakça geçer", Icon = "flip", Hint = "DEĞİŞİR" },
         new CardHoverPreset { Code = "none", Name = "Hareket yok", Desc = "Görsel sabit kalır, yalnız butonlar çıkar", Icon = "block", Hint = "SABİT" }
+    };
+
+    private class ThumbsPositionPreset { public string Code; public string Name; public string Desc; public string Icon; }
+
+    private static readonly ThumbsPositionPreset[] ThumbsPositionPresets = new[]
+    {
+        new ThumbsPositionPreset { Code = "bottom", Name = "Altta", Desc = "Şerit ana görselin altında, yatay — varsayılan", Icon = "view_agenda" },
+        new ThumbsPositionPreset { Code = "left",   Name = "Solda",  Desc = "Şerit solda dikey sütun; ana görsel sağda kalır", Icon = "view_sidebar" },
+        new ThumbsPositionPreset { Code = "right",  Name = "Sağda",  Desc = "Şerit sağda dikey sütun; kurumsal demodaki düzen", Icon = "view_quilt" }
     };
 
     // Önizlemede gerçek mağaza görselleri kullanılıyor; soyut bir kutu yerine
