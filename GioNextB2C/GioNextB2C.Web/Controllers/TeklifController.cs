@@ -61,8 +61,10 @@ namespace GioNextB2C.Web.Controllers
                 return Json(new { isSuccess = false, message = "E-posta adresi geçerli görünmüyor." });
 
             // Ürün bilgisi sunucudan; istemciden gelen ada/koda güvenilmez.
+            // Görünürlük de burada kontrol ediliyor: vitrinde olmayan (kanal bayrağı
+            // kapalı ya da markası pasife alınmış) bir ürün için teklif toplanmamalı.
             var product = _db.Products.FirstOrDefault(p => p.ID == productId);
-            if (product == null)
+            if (product == null || !GioNextB2C.Web.Helpers.ProductVisibility.IsVisible(product, _db))
                 return Json(new { isSuccess = false, message = "Ürün bulunamadı." });
 
             var urunAd = string.IsNullOrWhiteSpace(product.StokAciklamaB2C)

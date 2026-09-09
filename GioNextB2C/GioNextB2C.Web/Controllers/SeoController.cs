@@ -4,6 +4,8 @@ using System.Text;
 using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
 using Microsoft.AspNetCore.Mvc;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.Controllers
 {
     /// <summary>
@@ -27,7 +29,9 @@ namespace GioNextB2C.Web.Controllers
             // Ürünler
             try
             {
-                var products = db.Products.Where(p => p.B2C).Select(p => new { p.ID, p.stokKodu, p.Slug, p.mrecdate }).Take(5000).ToList();
+                // Site haritası da vitrin kuralına uyuyor: markası pasife alınmış ürünün
+                // adresi arama motorlarına verilmemeli (sayfası zaten 404 dönüyor).
+                var products = db.Products.Visible(db).Select(p => new { p.ID, p.stokKodu, p.Slug, p.mrecdate }).Take(5000).ToList();
                 foreach (var p in products)
                 {
                     var slug = !string.IsNullOrWhiteSpace(p.Slug) ? p.Slug : p.stokKodu;

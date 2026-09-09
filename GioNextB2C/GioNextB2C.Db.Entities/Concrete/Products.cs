@@ -80,6 +80,18 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// </summary>
         public bool ShowOnWeb { get; set; }
 
+        /// <summary>
+        /// Kurumsal sitenin (GioWeb) marka bağı — paylaşılan <c>brands</c> tablosuna
+        /// işaret eder. Yazan taraf GioWeb paneli; mağaza yalnız OKUR: markası pasife
+        /// alınmış ürün mağazada da görünmesin diye
+        /// (bkz. <c>Helpers/ProductVisibility.cs</c>).
+        ///
+        /// Mağazanın kendi <see cref="marka"/> alanıyla karıştırılmamalı — o, ERP'den
+        /// gelen serbest metin ve bu kolonla hiçbir bağı yok.
+        /// Nullable: markası olmayan ürün kuraldan etkilenmez.
+        /// </summary>
+        public int? BrandId { get; set; }
+
         public int? Vitrinurun { get; set; }
         public decimal B2Csatisfiyati { get; set; }
         public decimal StokBakiye { get; set; }

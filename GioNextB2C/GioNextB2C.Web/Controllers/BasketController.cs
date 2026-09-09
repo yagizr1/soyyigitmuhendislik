@@ -86,6 +86,14 @@ namespace GioNextB2C.Web.Controllers
                 return Json(new { isSuccess = false, message = "Ürün bulunamadı." });
             }
 
+            // Ürün vitrinde görünmüyorsa (kanal bayrağı kapalı ya da markası pasif)
+            // sepete de girmemeli. Bu uçta bugüne kadar HİÇBİR kanal kontrolü yoktu:
+            // pasif bir ürünün kimliği bilinerek doğrudan çağrılabiliyordu.
+            if (!ProductVisibility.IsVisible(products, db))
+            {
+                return Json(new { isSuccess = false, message = "Bu ürün şu anda satışta değil." });
+            }
+
             // Fiyatı girilmemiş ürün vitrinde "Fiyat Alınız" olarak görünür; 0 TL'ye sepete
             // girmemeli. Kontrol yalnızca görünümde kalsaydı bu uç doğrudan çağrılarak atlanırdı.
             if (BasketValidator.ValidateSellablePrice(products.B2Csatisfiyati) == false)
@@ -308,6 +316,35 @@ namespace GioNextB2C.Web.Controllers
                                             && BasketValidator.ValidateSellablePrice(l.ProductsBasket.B2Csatisfiyati) == false);
         }
 
+        /// <summary>
+        /// Sepette artık vitrinde OLMAYAN bir satır var mı (kanal bayrağı kapatılmış ya da
+        /// markası pasife alınmış).
+        ///
+        /// Sepet oturumda serileşmiş bir ürün kopyası tutuyor ve satır bir daha
+        /// veritabanından okunmuyor; yani müşteri sepete koyduktan sonra marka pasife
+        /// alınırsa satır yerinde kalır. Satırı sessizce silmek de sessizce sipariş almak
+        /// da yanlış — ödeme adımında açık bir uyarıyla durduruluyor.
+        /// </summary>
+        private bool SepetteGorunmeyenSatirVar(GioNextB2C.Db.Entities.Concrete.Basket basket)
+        {
+            if (basket?.Basketlines == null || basket.Basketlines.Count == 0) return false;
+
+            var ids = basket.Basketlines
+                .Where(l => l.ProductsBasket != null)
+                .Select(l => l.ProductsBasket.ID)
+                .Distinct()
+                .ToList();
+            if (ids.Count == 0) return false;
+
+            // Tek sorguda: görünür olanların kimlikleri
+            var gorunur = db.Products.Visible(db)
+                .Where(p => ids.Contains(p.ID))
+                .Select(p => p.ID)
+                .ToList();
+
+            return ids.Any(id => !gorunur.Contains(id));
+        }
+
         [HttpGet]
         [Route("adres/{id?}")]
         public ActionResult Address(int id)
@@ -320,6 +357,13 @@ namespace GioNextB2C.Web.Controllers
             if (SepetteFiyatsizSatirVar(_basketSessionService.GetBasket()))
             {
                 TempData["mesaj"] = "Sepetinizde fiyatı belirlenmemiş bir ürün var. Sipariş verebilmek için lütfen o ürünü sepetten çıkarın ya da fiyat için bizimle iletişime geçin.";
+                return RedirectToAction("CartList", "Basket");
+            }
+
+            // Sepete girdikten sonra satıştan çekilmiş (ya da markası pasife alınmış) satır
+            if (SepetteGorunmeyenSatirVar(_basketSessionService.GetBasket()))
+            {
+                TempData["mesaj"] = "Sepetinizdeki bir ürün şu anda satışta değil. Sipariş verebilmek için lütfen o ürünü sepetten çıkarın.";
                 return RedirectToAction("CartList", "Basket");
             }
 

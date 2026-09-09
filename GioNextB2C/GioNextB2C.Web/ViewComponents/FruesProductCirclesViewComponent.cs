@@ -5,6 +5,8 @@ using GioNextB2C.Db.Entities.Concrete;
 using GioNextB2C.Db.Bussiness.Abstract;
 using Microsoft.AspNetCore.Mvc;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     /// <summary>
@@ -23,7 +25,7 @@ namespace GioNextB2C.Web.ViewComponents
         {
             using var db = new NatraDbContext();
             var settings = db.Settings.FirstOrDefault();
-            var products = db.Products.Where(x => x.B2C == true && x.Vitrinurun == 1).OrderByDescending(x => x.ID).Take(take).ToList();
+            var products = db.Products.BrandActive(db).Where(x => x.B2C == true && x.Vitrinurun == 1).OrderByDescending(x => x.ID).Take(take).ToList();
             foreach (var p in products)
             {
                 p.ProductImages = _productImages.GetByStockCode(p.stokKodu);

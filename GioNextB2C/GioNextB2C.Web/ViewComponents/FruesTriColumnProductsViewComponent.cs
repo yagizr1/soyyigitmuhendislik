@@ -6,6 +6,8 @@ using GioNextB2C.Db.Bussiness.Abstract;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     /// <summary>
@@ -20,7 +22,7 @@ namespace GioNextB2C.Web.ViewComponents
         public IViewComponentResult Invoke(int perColumn = 3)
         {
             using var db = new NatraDbContext();
-            var b2cActive = db.Products.AsNoTracking().Where(p => p.B2C == true);
+            var b2cActive = db.Products.AsNoTracking().BrandActive(db).Where(p => p.B2C == true);
 
             var featured = SafeList(b2cActive.Where(p => p.Vitrinurun == 1).OrderByDescending(p => p.ID).Take(perColumn));
             var topRated = SafeList(b2cActive.OrderByDescending(p => p.ID).Skip(perColumn).Take(perColumn));

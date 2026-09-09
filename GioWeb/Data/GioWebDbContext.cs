@@ -65,7 +65,29 @@ public class GioWebDbContext : DbContext
         // çalıştırılırsa bu iki kolon için AddColumn üretecektir — üretilen migration
         // elle boşaltılmalı, aksi halde var olan kolonu tekrar eklemeye çalışır.
         // Admin ekranları ve içe aktarma servisi .IgnoreQueryFilters() kullanır.
-        modelBuilder.Entity<Product>().HasQueryFilter(p => p.ShowOnWeb);
+        //
+        // ---- Marka koşulu ----
+        // Bir marka pasife alındığında (brands.IsActive = 0) o markanın ÜRÜNLERİ de
+        // sitede görünmez. Ürün satırına dokunulmuyor: kural okuma anında işliyor, yani
+        // marka geri açıldığında ürünler aynen döner ve ERP senkronu kararı geri alamaz.
+        //
+        // Neden global filtre, neden çağırma yerlerinde değil: ürün detayı ailesini
+        // (`Opsiyonlar ve Modeller`) `Include(p => p.ProductAlternatives)
+        // .ThenInclude(pa => pa.AlternativeProduct)` ile çekiyor. Include ile gelen
+        // entity'leri IQueryable üzerine yazılan bir yüklem süzemez — yalnız global
+        // filtre süzer. Aksi hâlde pasif markanın ürünü aile şeridinde görünmeye
+        // devam ederdi.
+        //
+        // OLUMSUZ yazıldı ("pasif markası OLMAYAN"), olumlu değil: BrandId ham DDL ile
+        // açıldı ve yabancı anahtar kısıtı yok (Program.cs), yani boşta kalan bir id
+        // taşıyabilir. Olumlu form (`Any(b => b.Id == p.BrandId && b.IsActive)`) böyle
+        // bir satırı siteden tümüyle silerdi; olumsuz form emin olmadığında GÖSTERİR.
+        //
+        // "Markayı Gizle" (IsHidden) BİLİNÇLİ olarak burada yok — o anahtar yalnız marka
+        // adını/logosunu gizler, panelin kendi açıklaması da bunu söylüyor.
+        modelBuilder.Entity<Product>().HasQueryFilter(p =>
+            p.ShowOnWeb &&
+            (p.BrandId == null || !Set<Brand>().Any(b => b.Id == p.BrandId && !b.IsActive)));
         modelBuilder.Entity<Category>().HasQueryFilter(c => c.ShowOnWeb);
 
         // Category self-referencing (Parent ↔ Children)

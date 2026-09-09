@@ -505,7 +505,18 @@
             using var db = await DbFactory.CreateDbContextAsync();
             _categories = await db.Categories.IgnoreQueryFilters().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync();
             _topCategories = _categories.Where(c => c.ParentId == null).ToList();
-            _brands = await db.Brands.Where(b => b.IsActive).OrderBy(b => b.SortOrder).ToListAsync();
+            // Pasif markalar da listeye giriyor. Önceden yalnız aktifler yükleniyordu:
+            // pasif bir markanın ürününü düzenlemeye açtığında marka alanı BOŞ görünüyor,
+            // kaydedince BrandId sessizce NULL'a düşüyordu. Marka pasife alındığında
+            // ürünlerinin görünürlüğü de buna bağlı olduğu için bu veri kaybı ciddi.
+            // Adın yanına "(pasif)" yazılıyor ki yönetici durumu görsün.
+            // AsNoTracking ŞART: aşağıda etiketi süslemek için Name'i değiştiriyoruz;
+            // izlenen bir varlıkta bunu yapmak markanın adını veritabanına yazma riski taşır.
+            _brands = await db.Brands.AsNoTracking().OrderBy(b => b.SortOrder).ToListAsync();
+            foreach (var b in _brands.Where(b => !b.IsActive))
+            {
+                b.Name = (b.Name ?? "") + "  (pasif)";
+            }
             _collections = await db.Collections.Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync();
             _colorGroups = await db.ColorSwatchGroups.Include(g => g.Swatches).Where(g => g.IsActive).OrderBy(g => g.MaterialType).ThenBy(g => g.SortOrder).ToListAsync();
             

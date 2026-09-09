@@ -5,6 +5,8 @@ using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
 using GioNextB2C.Db.Entities.Concrete;
 using Microsoft.AspNetCore.Mvc;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     /// <summary>
@@ -55,7 +57,7 @@ namespace GioNextB2C.Web.ViewComponents
                 {
                     var catId = c.ID;
                     var firstProduct = db.Products
-                        .Where(p => (p.AnaID == catId || p.AnaID2 == catId || p.AnaID3 == catId) && p.B2C == true)
+                        .BrandActive(db).Where(p => (p.AnaID == catId || p.AnaID2 == catId || p.AnaID3 == catId) && p.B2C == true)
                         .OrderByDescending(p => p.ID)
                         .FirstOrDefault();
                     if (firstProduct != null)

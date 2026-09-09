@@ -147,6 +147,7 @@
                                                     @{
                                                         // Markaları tekrarsız olarak al - sadece ürünü olan markaları göster
                                                         var uniqueBrands = db.Products
+                                                            .Visible(db)
                                                             .Where(x => !string.IsNullOrWhiteSpace(x.marka))
                                                             .GroupBy(x => x.marka)
                                                             .Select(g => g.Key)

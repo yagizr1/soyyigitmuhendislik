@@ -5,6 +5,8 @@ using GioNextB2C.Db.Entities.Concrete;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.Controllers
 {
     /// <summary>
@@ -53,8 +55,10 @@ namespace GioNextB2C.Web.Controllers
         {
             var uid = CurrentUserId();
             if (uid == null) return RedirectToAction("Login", "Account");
+            // Vitrinde görünmeyen ürün favoriler listesinde de görünmez. Wishlist SATIRI
+            // silinmiyor: marka yarın geri açılabilir ve müşterinin listesi aynen dönmeli.
             var items = (from w in _db.Wishlist
-                         join p in _db.Products on w.ProductId equals p.ID
+                         join p in _db.Products.Visible(_db) on w.ProductId equals p.ID
                          where w.UserId == uid.Value
                          orderby w.AddedDate descending
                          select p).ToList();

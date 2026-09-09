@@ -144,9 +144,13 @@
     private async Task LoadStats()
     {
         using var db = await DbFactory.CreateDbContextAsync();
-        // Global filtre (ShowOnWeb) bilinçli olarak KAPATILMIYOR: `products` mağaza ile
-        // ortak, IgnoreQueryFilters kullanmak panele mağazaya özel ürünleri de saydırırdı.
-        _productCount = await db.Products.CountAsync();
+        // `products` mağaza ile ortak, o yüzden sayaç yalnız KURUMSAL siteye ait
+        // kayıtları saymalı — düz IgnoreQueryFilters mağaza ürünlerini de saydırırdı.
+        // Ama global filtre artık markanın aktifliğine de bakıyor; onu olduğu gibi
+        // bırakmak, bir marka pasife alındığında sayacın düşmesine yol açardı
+        // (Baccata örneğinde 256 yerine 175). Yönetici kaç ürünü olduğunu görmeli.
+        // Çözüm: filtreyi kapat, kanal koşulunu elle yaz.
+        _productCount = await db.Products.IgnoreQueryFilters().CountAsync(p => p.ShowOnWeb);
         _messageCount = await db.ContactMessages.CountAsync();
         _quoteCount = await db.QuoteRequests.CountAsync();
         _projectCount = await db.Projects.CountAsync();

@@ -253,6 +253,11 @@ namespace GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork
         // ProductImages tablosundan AYRI: bu ürün kimliğiyle, o stok koduyla bağlanır.
         public DbSet<WebProductImage> WebProductImage { get; set; }
 
+        // Kurumsal sitenin marka tablosu — paylaşılan brands. Mağaza yalnız OKUR:
+        // markası pasife alınan ürün burada da görünmesin diye
+        // (Helpers/ProductVisibility.cs). Mağazanın kendi Branding tablosundan AYRI.
+        public DbSet<WebBrand> WebBrand { get; set; }
+
         // Faz 13 — Sanal POS / ödeme sağlayıcısı yönetimi
         public DbSet<PaymentProvider> PaymentProvider { get; set; }
 

@@ -167,8 +167,22 @@ else
                 </RadzenColumn>
                 <RadzenColumn Size="6">
                     <div class="form-group mt-4">
-                        <RadzenSwitch @bind-Value="_edit.IsActive" />
-                        <RadzenLabel Text="@L["IsActive"]" Style="margin-left:8px;" />
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <RadzenSwitch @bind-Value="_edit.IsActive" />
+                            <RadzenLabel Text="@L["IsActive"]" />
+                        </div>
+                        @* Sürprizin olduğu yer burası: anahtar kapandığında yalnız marka
+                           değil, ÜRÜNLERİ de sitede ve mağazada görünmez oluyor. *@
+                        <div style="font-size:0.8rem; color:#64748b; margin-top:6px; line-height:1.4;">
+                            Kapatıldığında bu markanın <b>ürünleri de</b> kurumsal sitede ve mağazada görünmez.
+                            Ürünler silinmez; markayı geri açtığınızda aynen döner.
+                            @if (!_isNew && _editProductCount > 0)
+                            {
+                                <span style="display:block; margin-top:4px; color:#92400e;">
+                                    Bu markaya bağlı <b>@_editProductCount ürün</b> var.
+                                </span>
+                            }
+                        </div>
                     </div>
                 </RadzenColumn>
             </RadzenRow>
@@ -234,8 +248,11 @@ else
         _items = await db.Brands.OrderBy(r => r.SortOrder).ToListAsync();
     }
 
-    private void OnAdd() { _edit = new Brand { IsActive = true, SortOrder = _items.Count + 1 }; _isNew = true; _showDialog = true; }
-    private void OnEdit(Brand b) {
+    /// <summary>Düzenlenen markaya bağlı ürün sayısı — "Aktif" anahtarının altında gösteriliyor.</summary>
+    private int _editProductCount;
+
+    private void OnAdd() { _edit = new Brand { IsActive = true, SortOrder = _items.Count + 1 }; _isNew = true; _editProductCount = 0; _showDialog = true; }
+    private async Task OnEdit(Brand b) {
         _edit = new Brand {
             Id = b.Id,
             Name = b.Name,
@@ -250,6 +267,16 @@ else
             ClickAction = b.ClickAction
         };
         _isNew = false; _showDialog = true;
+
+        // Bağlı ürün sayısı. IgnoreQueryFilters: marka zaten pasifse global filtre
+        // ürünlerini süzer ve sayı 0 görünürdü — yöneticinin görmesi gereken sayı
+        // ham sayı.
+        try
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            _editProductCount = await db.Products.IgnoreQueryFilters().CountAsync(p => p.BrandId == b.Id);
+        }
+        catch { _editProductCount = 0; }
     }
 
     private async Task OnSave()

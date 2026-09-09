@@ -2,6 +2,8 @@ using System.Linq;
 using GioNextB2C.Db.DataAccess.Concrete.EntityFrameWork;
 using Microsoft.AspNetCore.Mvc;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     /// <summary>
@@ -13,7 +15,7 @@ namespace GioNextB2C.Web.ViewComponents
         {
             using var db = new NatraDbContext();
             var items = db.Products
-                .Where(p => p.B2C && p.IsFeatured)
+                .BrandActive(db).Where(p => p.B2C && p.IsFeatured)
                 .OrderByDescending(p => p.ID)
                 .Take(count)
                 .ToList();

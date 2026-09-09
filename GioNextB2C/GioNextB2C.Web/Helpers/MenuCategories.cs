@@ -66,7 +66,7 @@ namespace GioNextB2C.Web.Helpers
                 // SelectMany SQL'e çevrilemediği için dört sütun projeksiyonla çekilip
                 // bellekte düzleştiriliyor; satır başına yalnız dört int taşınır.
                 var doluIdler = db.Products
-                    .Where(p => p.B2C)
+                    .Visible(db)
                     .Select(p => new { p.AnaID, p.AnaID2, p.AnaID3, p.AnaID4 })
                     .ToList()
                     .SelectMany(x => new[] { x.AnaID, x.AnaID2, x.AnaID3, x.AnaID4 })

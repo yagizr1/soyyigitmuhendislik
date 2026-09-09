@@ -41,6 +41,15 @@ public static class SharedCatalogSchema
         // Products.ImageUrl eşlemesi her iki tarafta da çalışsın diye eklenir.
         // categories.ImageUrl için aynısı MergeWebAndB2CCatalog'da yapılmıştı.
         ("products",   "ImageUrl",                   "varchar(500) NULL"),
+        // Marka bağı. GioWeb'in `brands` tablosuna işaret eder ve GioWeb tarafından
+        // yazılır, ama MAĞAZA da okuyor: bir marka pasife alındığında o markanın
+        // ürünleri iki sitede de görünmez oluyor, mağaza bu kararı bu kolon üzerinden
+        // veriyor. Nullable — markası olmayan ürün kuraldan etkilenmez ve ERP'nin
+        // kolonu bilmeyen INSERT'i strict modda reddedilmez.
+        // Yabancı anahtar KISITI yok (GioWeb de ham DDL ile açıyor): kolon boşta kalan
+        // bir id taşıyabilir, o yüzden görünürlük kuralı "markası pasif OLMAYAN" diye
+        // olumsuz yazıldı — kayıp marka satırı ürünü sitede yok etmesin.
+        ("products",   "BrandId",                    "int NULL"),
     };
 
     /// <summary>

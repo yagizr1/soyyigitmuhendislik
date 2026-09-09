@@ -6,6 +6,8 @@ using GioNextB2C.Web.Sevices;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     /// <summary>
@@ -27,7 +29,7 @@ namespace GioNextB2C.Web.ViewComponents
                 .Select(l => l.ProductsBasket.ID)
                 .ToHashSet() ?? new HashSet<int>();
             var crossSell = db.Products
-                .Where(p => p.B2C == true && p.Vitrinurun == 1 && !basketProductIds.Contains(p.ID))
+                .BrandActive(db).Where(p => p.B2C == true && p.Vitrinurun == 1 && !basketProductIds.Contains(p.ID))
                 .OrderByDescending(p => p.ID)
                 .Take(8)
                 .ToList();
@@ -50,44 +52,12 @@ namespace GioNextB2C.Web.ViewComponents
             // Hesap sepet sayfasıyla ortak: iki yerde farklı yuvarlama olmasın.
             var shipping = GioNextB2C.Web.Helpers.ShippingProgress.From(
                 settings?.UcretsizKargo ?? 0m, total);
-            // Uygulanan kupon (varsa) Session'dan oku + indirimi hesapla
-            string couponCode = null;
-            decimal couponDiscount = 0m;
-            try
-            {
-                var session = HttpContext.Session;
-                var json = session.GetString("applied_coupon");
-                if (!string.IsNullOrWhiteSpace(json))
-                {
-                    var snap = Newtonsoft.Json.JsonConvert.DeserializeObject<dynamic>(json);
-                    string code = snap?.Code;
-                    if (!string.IsNullOrWhiteSpace(code))
-                    {
-                        // Kuponu DB'den tekrar valide et (süresi dolmuş olabilir)
-                        var c = db.Coupon.FirstOrDefault(x => x.Code.ToLower() == code.ToLower() && x.IsActive);
-                        var now = System.DateTime.Now;
-                        bool valid = c != null
-                            && (c.ValidFrom == default || c.ValidFrom <= now)
-                            && (c.ValidUntil == default || c.ValidUntil >= now)
-                            && (c.UsageLimit == 0 || c.UsedCount < c.UsageLimit)
-                            && total >= c.MinBasketTotal;
-                        if (valid)
-                        {
-                            decimal disc = (c.DiscountType == 0) ? total * (c.DiscountValue / 100m) : c.DiscountValue;
-                            if (c.MaxDiscount > 0 && disc > c.MaxDiscount) disc = c.MaxDiscount;
-                            if (disc > total) disc = total;
-                            couponCode = c.Code;
-                            couponDiscount = disc;
-                        }
-                        else
-                        {
-                            // Geçersizse Session'dan kaldır
-                            session.Remove("applied_coupon");
-                        }
-                    }
-                }
-            }
-            catch { }
+            // Uygulanan kupon: mantık CouponState'e taşındı, çünkü sepet SAYFASI da
+            // aynı hesabı yapmak zorunda ve burada gömülü kaldığı sürece o sayfa
+            // kuponu hiç göremiyordu.
+            var _coupon = GioNextB2C.Web.Helpers.CouponState.Resolve(HttpContext.Session, db, total);
+            string couponCode = _coupon.Code;
+            decimal couponDiscount = _coupon.Discount;
             decimal finalTotal = total - couponDiscount;
             return View(new FruesCartDrawerModel
             {

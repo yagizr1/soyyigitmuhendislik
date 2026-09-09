@@ -9,6 +9,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using GioNextB2C.Web.Sevices;
 
+using GioNextB2C.Web.Helpers;
+
 namespace GioNextB2C.Web.ViewComponents
 {
     public class CategoryListViewComponent : ViewComponent
@@ -25,7 +27,8 @@ namespace GioNextB2C.Web.ViewComponents
         {
             CategoryViewsModel mv = new CategoryViewsModel();
             mv.Categories = (from i in db.Categories.OrderByDescending(x => x.ID) select i).ToList();
-            mv.ProductsList = (from p in db.Products select p).ToList();
+            // Vitrin kuralı: burada hiçbir filtre yoktu, tüm tablo çekiliyordu.
+            mv.ProductsList = (from p in db.Products.Visible(db) select p).ToList();
             return View(mv);
         }
     }

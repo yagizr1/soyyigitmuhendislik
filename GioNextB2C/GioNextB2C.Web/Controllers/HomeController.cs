@@ -144,7 +144,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -240,7 +240,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -287,7 +287,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -331,7 +331,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true select x).ToList();
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -374,7 +374,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
 
             try
             {
@@ -401,7 +401,9 @@ namespace GioNextB2C.Web.Controllers
         public JsonResult QuickView(int id)
         {
             var p = db.Products.FirstOrDefault(x => x.ID == id);
-            if (p == null) return Json(new { success = false });
+            // Görünürlük kontrolü: burada HİÇ kontrol yoktu, yani pasif bir ürünün
+            // fiyatı ve sepete ekleme verisi hızlı bakıştan dönüyordu.
+            if (p == null || !ProductVisibility.IsVisible(p, db)) return Json(new { success = false });
             var images = _productImagesService.GetByStockCode(p.stokKodu);
             p.ProductImages = images?.ToList();
             string slug(string s) { if (string.IsNullOrEmpty(s)) return ""; return s.Replace(" ","-").Replace("ç","c").Replace("ı","i").Replace("ş","s").Replace("ö","o").Replace("ü","u").Replace("ğ","g").ToLower(); }
@@ -453,7 +455,7 @@ namespace GioNextB2C.Web.Controllers
             var normalized = Helpers.StringHelper.NormalizeForSearch(q).Trim();
             string slug(string s) { if (string.IsNullOrEmpty(s)) return ""; return s.Replace(" ", "-").Replace("ç", "c").Replace("ı", "i").Replace("ş", "s").Replace("ö", "o").Replace("ü", "u").Replace("ğ", "g").ToLower(); }
 
-            var rows = (from p in db.Products
+            var rows = (from p in db.Products.BrandActive(db)
                         where p.B2C &&
                               (p.stokKodu.Contains(normalized) ||
                                p.stokAciklamasi.Contains(normalized) ||
@@ -556,7 +558,7 @@ namespace GioNextB2C.Web.Controllers
             }
             catch { mv.BrandingList = new List<GioNextB2C.Db.Entities.Concrete.Branding>(); }
             mv.ModelList = (from z in db.Modeller select z).ToList();
-            mv.ProductsList = (from x in db.Products.OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
+            mv.ProductsList = (from x in db.Products.BrandActive(db).OrderByDescending(x => x.ID) where x.B2C == true && x.Vitrinurun == 1 select x).ToList();
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -716,6 +718,19 @@ namespace GioNextB2C.Web.Controllers
             ProductAddViewsModel mv = new ProductAddViewsModel();
             mv.ProductsList = (from x in db.Products where x.ID == id select x).ToList();
 
+            // Olmayan ürün: aşağıdaki sorgular boş listenin ilk elemanını okuduğu için
+            // ArgumentOutOfRangeException atıyor ve sayfa 500 dönüyordu (canlıda
+            // /urun/olmayan-urun/999999 → 500, gövde yok). Doğru yanıt 404; markalı
+            // hata sayfasını status-code middleware'i basıyor.
+            //
+            // GÖRÜNMEYEN ürün de 404: kanal bayrağı kapalı ya da markası pasif olan bir
+            // ürünün sayfası bugüne kadar sorunsuz açılıyor ve satın alınabiliyordu —
+            // listelerde görünmemesi tek başına koruma değil.
+            if (mv.ProductsList.Count == 0 || !ProductVisibility.IsVisible(mv.ProductsList[0], db))
+            {
+                return NotFound();
+            }
+
             // Settings ViewBag — view'larda ihtiyaç var (UcretsizKargo, SEO, vb.)
             var _pdSet = db.Settings.FirstOrDefault();
             ViewBag.UcretsizKargo = _pdSet?.UcretsizKargo ?? 0m;
@@ -817,6 +832,12 @@ namespace GioNextB2C.Web.Controllers
             ProductAddViewsModel mv = new ProductAddViewsModel();
             mv.ProductsList = (from x in db.Products where x.ID == id select x).ToList();
 
+            // GET karşılığıyla aynı: olmayan ya da görünmeyen ürün 404, 500 değil.
+            if (mv.ProductsList.Count == 0 || !ProductVisibility.IsVisible(mv.ProductsList[0], db))
+            {
+                return NotFound();
+            }
+
             foreach (var item in mv.ProductsList)
             {
                 item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
@@ -905,7 +926,10 @@ namespace GioNextB2C.Web.Controllers
             if (take < 1) take = 24;
             if (page <= 0) page = 1;
 
-            var query = db.Products.Where(x => x.B2C);
+            // Vitrin görünürlüğü tek yerden: kanal bayrağı + markası pasif olmayan
+            // (Helpers/ProductVisibility.cs). /urunler, /search ve marka listeleme
+            // hepsi bu sorgudan besleniyor.
+            var query = db.Products.Visible(db);
             if (!string.IsNullOrWhiteSpace(searchKeyword))
             {
                 var k = Helpers.StringHelper.NormalizeForSearch(searchKeyword).Trim();
@@ -975,7 +999,7 @@ namespace GioNextB2C.Web.Controllers
             ViewBag.FilterColorCategoryIds = settingsFirst?.FilterColorCategoryIds ?? "";
             ViewBag.FilterSortOptions = string.IsNullOrWhiteSpace(settingsFirst?.FilterSortOptions) ? "featured,price_asc,price_desc,newest" : settingsFirst.FilterSortOptions;
 
-            var baseAll = db.Products.Where(x => x.B2C);
+            var baseAll = db.Products.Visible(db);
             ViewBag.AvailableBrands = baseAll.Where(x => !string.IsNullOrEmpty(x.marka)).Select(x => x.marka).Distinct().OrderBy(b => b).Take(50).ToList();
             decimal priceFloor = 0, priceCeil = 0;
             if (baseAll.Any())
@@ -1046,93 +1070,21 @@ namespace GioNextB2C.Web.Controllers
             return Redirect("/urunler?subcat=" + id + (string.IsNullOrWhiteSpace(sort) ? "" : "&sort=" + Uri.EscapeDataString(sort)));
         }
 
+        // Eski arama rotasının sayfalı biçimi. Gövdesi 85 satır sorgu kuruyor ve sonunda
+        // `View(mv)` çağırıyordu — ama `Views/Home/Search.cshtml` hiç yazılmamış, yani bu
+        // uç yalnızca HTTP 500 üretebiliyordu (ölçüldü: /ara/1?arama=koltuk → 500).
+        // Eski tema layout'u (_view.cshtml) ve MobileHeader hâlâ bu adrese form
+        // gönderiyor, o yüzden silmek yerine çalışan aramaya yönlendiriliyor —
+        // aşağıdaki /ara aşırı yüklemesinde zaten aynı desen var.
         [Route("ara/{page=1}")]
         [Route("ara2/{page=1}")]
         public ActionResult Search(string stokKodu, string marka, string model, string yakit, string vites, string kasa, string yil, string beygir, string ad, string arama, int page)
         {
-            ProductAddViewsModel mv = new ProductAddViewsModel();
-            List<Products> urunler = new List<Products>();
-            IQueryable<Alternatif> oemAlternatives = new List<Alternatif>().AsQueryable();
-            IQueryable<Alternatif> alternatives = new List<Alternatif>().AsQueryable();
-
-            if (arama == null)
-            {
-                arama = string.Empty;
-            }
-            if (marka == null)
-            {
-                marka = string.Empty;
-            }
-
-            arama = Helpers.StringHelper.ReplaceTrToEn(arama);
-            List<string> keys = arama.Split(" ").ToList();
-
-            var query = db.Products.AsQueryable();
-
-            var predicate = PredicateBuilder.New<Products>(x => true);
-            foreach (string key in keys)
-            {
-                var searchKeywordMapItems = _searchKeywordMapService.GetAll(x => x.SearchKeywordValue == key).GroupBy(x => x.SearchKeywordKey).Select(x => x.Key);
-                if (searchKeywordMapItems.Any())
-                {
-                    foreach (var keyItem in searchKeywordMapItems)
-                    {
-                        string keyItemReplaceTrToEn = Helpers.StringHelper.ReplaceTrToEn(keyItem);
-                        predicate = predicate.And(x => x.StokAciklamaB2CEn.Contains(keyItemReplaceTrToEn) || x.stokKodu.Contains(keyItemReplaceTrToEn));
-                    }
-                }
-                else
-                {
-                    predicate = predicate.And(x => x.StokAciklamaB2CEn.Contains(key) || x.stokKodu.Contains(key));
-                }
-            }
-
-            query = query.Where(predicate);
-
-            if (string.IsNullOrEmpty(marka) == false)
-            {
-                query = query.Where(x => db.Alternatif.Where(y => y.Marka == marka).Any(y => y.StokKodu == x.stokKodu));
-            }
-
-            //TODO açılacak
-            //if (keys.Count() == 1)
-            //{
-            //    oemAlternatives = db.Alternatif.Where(x => x.OEMNo.Contains(keys[0]));
-            //}
-            //TODO açılacak
-
-            var items = query.Skip(page - 1).Take(16).ToList();
-            int totalCount = query.Count();
-            mv.ProductsList = items;
-            foreach (var item in mv.ProductsList)
-            {
-                item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
-            }
-
-            mv.Categories = (from c in db.Categories where c.Pr_parent == 0 select c).ToList();
-            mv.Categories4 = mv.Categories;
-            mv.Categories2 = (from c in db.Categories select c).ToList();
-            mv.Categories3 = mv.Categories2;
-            mv.Categories5 = mv.Categories2;
-            mv.Categories6 = mv.Categories2;
-
-            mv.PaginationModel.SearchKeyword = arama;
-            mv.PaginationModel.TotalItemCount = totalCount;
-            mv.PaginationModel.TotalPageCount = (totalCount + ItemsPerPageCount - 1) / ItemsPerPageCount;
-            mv.PaginationModel.CurrentPage = page;
-
-            mv.SettingsList = (from i in db.Settings select i).ToList();
-            ViewBag.MenuLimit = mv.SettingsList?.FirstOrDefault().MenuLimit;
-            
-            // WhatsApp numarasını set et
-            var settings = mv.SettingsList?.FirstOrDefault();
-            if (settings != null)
-            {
-                string wp = "9" + settings.Mobile?.Replace(" ", "");
-                ViewBag.wp = wp;
-            }
-
-            return View(mv);
+            var terim = !string.IsNullOrWhiteSpace(arama) ? arama
+                      : !string.IsNullOrWhiteSpace(ad) ? ad
+                      : stokKodu;
+            var q = string.IsNullOrWhiteSpace(terim) ? "" : "?aranan=" + Uri.EscapeDataString(terim);
+            return Redirect("/search" + q);
         }
 
         [HttpGet]
@@ -1227,7 +1179,9 @@ namespace GioNextB2C.Web.Controllers
                 var mobilNumber = settings?.Mobile != null ? "9" + settings.Mobile.Replace(" ", "") : "";
                 
                 int pageSize = ItemsPerPageCount;
-                var query = (from v in db.Products where v.marka == brandName select v).Skip(page * pageSize).Take(pageSize).ToList();
+                // Vitrin kuralı: bu uçta hiçbir kanal filtresi yoktu, yani pasif ürünler
+                // "daha fazla göster" ile listeye giriyordu.
+                var query = (from v in db.Products.Visible(db) where v.marka == brandName select v).Skip(page * pageSize).Take(pageSize).ToList();
                 
                 // Ürün resimlerini yükle
                 foreach (var item in query)
@@ -1235,7 +1189,7 @@ namespace GioNextB2C.Web.Controllers
                     item.ProductImages = _productImagesService.GetByStockCode(item.stokKodu);
                 }
                 
-                var totalCount = (from v in db.Products where v.marka == brandName select v).Count();
+                var totalCount = (from v in db.Products.Visible(db) where v.marka == brandName select v).Count();
                 var hasMore = (page + 1) * pageSize < totalCount;
                 
                 // ReplaceName helper fonksiyonu
@@ -2221,6 +2175,45 @@ namespace GioNextB2C.Web.Controllers
                                           select i).ToList();
 
             return new JsonResult(kategoriler);
+        }
+
+        /// <summary>
+        /// Hata / bulunamadı sayfası.
+        ///
+        /// Startup <c>UseExceptionHandler("/Home/Error")</c> diyordu ama bu action ve
+        /// view hiç yazılmamıştı; üstüne <c>UseStatusCodePagesWithReExecute</c> da
+        /// yoktu. Olmayan bir ürün adresi bu yüzden HTTP 500 ve sıfır bayt gövde
+        /// döndürüyordu (canlıda ölçüldü) — header'sız, footer'sız boş bir sayfa.
+        ///
+        /// Durum kodu iki yoldan gelir: status-code middleware'i sorgu dizesiyle
+        /// (<c>?code=404</c>), yakalanan istisnalar ise kodsuz — o durumda 500.
+        /// </summary>
+        [Route("hata")]
+        [Route("home/error")]
+        public ActionResult Error(int? code)
+        {
+            var status = code ?? 500;
+            // Yalnız bilinen HTTP kodlarını yansıt; anlamsız değer gelirse 500'e düş.
+            if (status < 400 || status > 599) status = 500;
+
+            ViewBag.StatusCode = status;
+            Response.StatusCode = status;
+
+            try
+            {
+                var seo = ThemeHelper.GetSettings();
+                ViewBag.seoDescription = seo?.Description;
+                ViewBag.UcretsizKargo = seo?.UcretsizKargo;
+                ViewBag.MenuLimit = seo?.MenuLimit;
+                ViewBag.KatLimit = seo?.AnsayfaKatLimit;
+            }
+            catch
+            {
+                // Ayarlar okunamıyorsa hata sayfası yine de çıksın — burada patlamak
+                // kullanıcıyı tekrar boş sayfaya düşürür.
+            }
+
+            return View("Error");
         }
 
         [Route("home/markalar")]

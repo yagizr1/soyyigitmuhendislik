@@ -477,7 +477,10 @@ try
     }
 
     // NORD-DOXA ROBUST SEED (For Verification)
-    var nordDoxa = await db.Products.Include(p => p.Images).Include(p => p.Variants).FirstOrDefaultAsync(p => p.Slug == "nord-doxa");
+    // IgnoreQueryFilters ŞART: Product'ın global sorgu filtresi artık markanın aktifliğine
+    // de bakıyor. DOXA markası pasife alınırsa bu arama boş dönerdi ve görsel/varyant
+    // tamamlaması sessizce atlanırdı — tohum kodu her zaman ham veriyi görmeli.
+    var nordDoxa = await db.Products.IgnoreQueryFilters().Include(p => p.Images).Include(p => p.Variants).FirstOrDefaultAsync(p => p.Slug == "nord-doxa");
     if (nordDoxa != null)
     {
         // Add Images if missing
@@ -599,7 +602,11 @@ try
     };
     foreach (var wp in wcProds)
     {
-        if (!await db.Products.AnyAsync(p => p.NameTr == wp.n && p.BrandId == workBrand.Id))
+        // IgnoreQueryFilters ŞART: "var mı?" kontrolü global filtreye takılırsa (WORK
+        // CONCEPT markası pasife alınmışsa) her açılışta 34 ürün YENİDEN eklenirdi.
+        // Bugün work_concept_seeded nöbetçisi bunu perdeliyor ama kontrolün kendisi
+        // ham veriye bakmak zorunda.
+        if (!await db.Products.IgnoreQueryFilters().AnyAsync(p => p.NameTr == wp.n && p.BrandId == workBrand.Id))
         {
             var slug = wp.n.ToLower().Replace(" ", "-").Replace("ö", "o").Replace("ü", "u").Replace("ı", "i").Replace("ş", "s").Replace("ç", "c").Replace("ğ", "g");
             var np = new Product { NameTr = wp.n, NameEn = wp.n, Slug = slug, CategoryId = seatingCat.Id, BrandId = workBrand.Id, IsActive = true, ImageUrl = wp.img,

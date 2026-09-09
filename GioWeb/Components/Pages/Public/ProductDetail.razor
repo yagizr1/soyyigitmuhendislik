@@ -14,12 +14,37 @@
 
 <PageTitle>@(_product != null ? L.GetLocalizedTitle(_product) : L["ProductDetails"]) — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
 
-@if (_product == null)
+@*
+    Ürün yok / görünmüyor durumu. Önceden bu dal SONSUZA KADAR dönen bir yükleniyor
+    çubuğu basıyordu: olmayan bir slug'da sayfa hiç sonuçlanmıyordu. Marka pasife
+    alındığında ürün global sorgu filtresine takıldığı için bu durum artık normal bir
+    sonuç — o yüzden gerçek bir "bulunamadı" ekranı gerekiyor.
+    _loaded ayrımı şart: yükleme sürerken "bulunamadı" yazmamak için.
+*@
+@if (_product == null && !_loaded)
 {
     <div style="padding:150px 0; text-align:center;">
         <RadzenProgressBar Circular="true" Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
         <RadzenText Text="@L["ProductLoading"]" TextStyle="TextStyle.Body1" class="mt-4" />
     </div>
+}
+else if (_product == null)
+{
+    <section style="padding:110px 0 140px; text-align:center;">
+        <div class="pub-container">
+            <div style="font-size:3rem; color:#94a3b8; margin-bottom:18px;">
+                <i class="fa-solid fa-compass"></i>
+            </div>
+            <RadzenText TextStyle="TextStyle.H4" Style="margin:0 0 10px; font-weight:700;">Ürün bulunamadı</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body1" Style="color:#64748b; max-width:460px; margin:0 auto 26px;">
+                Bu ürün kaldırılmış ya da şu anda yayında değil. Aşağıdan devam edebilirsiniz.
+            </RadzenText>
+            <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                <RadzenButton Text="Tüm Ürünler" Icon="inventory_2" Click="@(() => Nav.NavigateTo("/urunler"))" />
+                <RadzenButton Text="Ana Sayfa" Icon="home" ButtonStyle="ButtonStyle.Light" Click="@(() => Nav.NavigateTo("/"))" />
+            </div>
+        </div>
+    </section>
 }
 else
 {
@@ -145,7 +170,10 @@ else
                     <div style="position: sticky; top: 120px;">
                         <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap" class="mb-3">
                             <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@(_product.Category != null ? L.GetLocalizedTitle(_product.Category) : L["Categories"])" Style="padding: 6px 14px; border-radius: 50px; text-transform: uppercase; font-weight:700;" />
-                            @if (_product.Brand != null && !_hideBrand && !_product.Brand.IsHidden)
+                            @* Marka etiketi: IsActive de kontrol ediliyor — pasif markanın etiketi görünmemeli.
+                               (Global filtre pasif markanın ürününü zaten süzüyor; bu, ürüne panelden
+                                doğrudan bakan yol için de doğru kalsın diye.) *@
+                            @if (_product.Brand != null && !_hideBrand && !_product.Brand.IsHidden && _product.Brand.IsActive)
                             {
                                 <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@(_product.Brand.Name)" Style="padding: 6px 14px; border-radius: 50px; text-transform: uppercase; font-weight:700; background:#64748b; color:white;" />
                             }
@@ -686,9 +714,14 @@ else
 
     private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
 
+    /// <summary>Yükleme bitti mi. _product == null + _loaded == true "bulunamadı" demek.</summary>
+    private bool _loaded;
+
     protected override async Task OnParametersSetAsync()
     {
         try { TooltipService.Close(); } catch { }
+        _loaded = false;
+        _product = null;
         _carouselIndex = 0;
         _hideBrand = (await SS.GetSettingAsync("hide_brand")) == "true";
         _whatsappPhone = (await SS.GetSettingAsync("whatsapp_phone") ?? "").Trim();
@@ -766,6 +799,10 @@ else
                 _allColorGroups = await db.ColorSwatchGroups.Include(g => g.Swatches).Where(g => g.IsActive && matTypes.Contains(g.MaterialType)).OrderBy(g => g.SortOrder).ToListAsync();
             }
         }
+        // Yükleme bitti: _product hâlâ null ise ürün gerçekten yok/görünmüyor demektir
+        // ve "bulunamadı" ekranı çıkar. Bu bayrak olmadan sayfa sonsuza kadar
+        // "yükleniyor" gösteriyordu.
+        _loaded = true;
         _shouldScroll = true;
     }
 
