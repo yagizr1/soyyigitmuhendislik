@@ -29,7 +29,11 @@
     var _hasThemeCss = System.IO.File.Exists(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "wwwroot", "Content", "assets-frontend", "css", theme + ".css"));
 }
 <!DOCTYPE html>
-<html lang="tr">
+@* data-theme <html>'de DE duruyor (body'de de kalıyor, oradaki yerleşim kuralları ona
+   bağlı). Varyant jetonları artık `:root[data-theme=...]` ile tanımlanıyor: body'de
+   tanımlanan custom property <html>'deki koyu mod bloğunu tüm alt ağaç için ezdiği için
+   koyu mod hiç çalışmıyordu. *@
+<html lang="tr" data-theme="@theme">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -50,7 +54,9 @@
             } catch (e) { }
         })();
     </script>
-    <title>@(ViewBag.seoTitle ?? _fset?.Title)</title>
+    @* SeoTitle: kurulum tohumundan gelen "Başlık Giriniz" yer tutucusu sekmede ve
+       Google sonuçlarında görünüyordu. Yer tutucu ayıklanır, ayırıcı tek biçime gelir. *@
+    <title>@SeoTitle.Page(ViewBag.seoTitle as string, _fset)</title>
     <meta name="description" content="@(ViewBag.seoDescription ?? _fset?.Description)">
     <meta name="keywords" content="@(ViewBag.seoKeyword ?? _fset?.Keyword)">
 
@@ -80,21 +86,30 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <!-- Vendor CSS — Wishlist/Account/Sepet/Detay view'ları için (Bootstrap class'ları kullanıyorlar) -->
-    <link rel="stylesheet" href="~/Content/assets-frontend/vendor/bootstrap/css/bootstrap.css">
+    @* Bootstrap KALDIRILDI. Yorum "Wishlist/Account/Sepet/Detay Bootstrap class'ları
+       kullanıyor" diyordu; bu doğruydu ama artık değil — o sayfalar fx-*/frues-*
+       bileşenlerine taşındı ve tarama sonucu Frues altında yalnız UserAdd'de tek bir
+       `container` kalmıştı (o da pub-container'a çevrildi). Ölçüm: dosya her istekte
+       228 KB (brotli ile 46 KB) iniyordu ve Bootstrap 4'ün mavisi (#007bff) ile
+       alert/btn stilleri tema paletinin arasına sızıyordu.
+       Kritik sıfırlama tema tarafında zaten var: frues-base.css:18
+       `.frues-site * { box-sizing: border-box; }`. *@
     <link rel="stylesheet" href="~/Content/assets-frontend/vendor/owl-carousel/assets/owl.carousel.min.css">
     <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/photoswipe.css">
     <link rel="stylesheet" href="~/Content/assets-frontend/vendor/photoswipe/default-skin/default-skin.css">
     <link rel="stylesheet" href="~/Content/assets-frontend/vendor/select2/css/select2.min.css">
 
     <!-- Frues CSS: önce base, sonra varyant CSS varsa o, yoksa profile'dan inline palet inject -->
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260902f">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260903d">
-    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902b">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260909d">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-base.css?v=20260909d">
+    <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260909d">
     @if (_hasThemeCss)
     {
         <link rel="stylesheet" href="~/Content/assets-frontend/css/@(theme).css">
     }
+    @* Sayfaya özel stil dosyaları (ör. ürün detayının frues-pd.css'i). frues-base'ten
+       SONRA basılıyor: o kurallar aynı özgüllükte base'i ezmeye güveniyor. *@
+    @await RenderSectionAsync("PdStyles", required: false)
     @if (ribbonColors.Count > 0)
     {
         @* Ayrı blok: aşağıdaki palet bloğu tema profili yoksa hiç basılmıyor — rozet
@@ -247,7 +262,7 @@
             var msg = document.getElementById('fruesCouponMsg');
             if (!i) return;
             var code = (i.value || '').trim();
-            if (!code) { if (msg) { msg.textContent = 'Lütfen kupon kodu girin.'; msg.style.color = '#dc2626'; msg.style.display = ''; } return; }
+            if (!code) { if (msg) { msg.textContent = 'Lütfen kupon kodu girin.'; msg.style.color = 'var(--danger)'; msg.style.display = ''; } return; }
             var form = new FormData();
             form.append('code', code);
             fetch('/coupon/apply', { method: 'POST', body: form, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
@@ -256,7 +271,7 @@
                     if (data.success) {
                         if (window.fruesRefreshCartDrawer) window.fruesRefreshCartDrawer();
                     } else {
-                        if (msg) { msg.textContent = data.message || 'Kupon geçersiz.'; msg.style.color = '#dc2626'; msg.style.display = ''; }
+                        if (msg) { msg.textContent = data.message || 'Kupon geçersiz.'; msg.style.color = 'var(--danger)'; msg.style.display = ''; }
                     }
                 })
                 .catch(function () { if (msg) { msg.textContent = 'Bağlantı hatası.'; msg.style.display = ''; } });

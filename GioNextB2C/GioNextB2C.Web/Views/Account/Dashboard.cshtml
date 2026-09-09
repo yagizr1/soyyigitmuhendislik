@@ -26,36 +26,9 @@
 
 @* Sayfaya özel stil bloğu kaldırıldı — bileşenler frues-ui.css'ten geliyor.
    Yalnızca bu sayfaya özgü iki küçük parça burada kaldı. *@
-<style>
-    .fx-avatar-lg {
-        width: 60px; height: 60px; border-radius: 50%; flex: 0 0 auto;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 22px; font-weight: 800; color: var(--cta-color);
-        background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000));
-    }
-    .fx-avatar-sm {
-        width: 42px; height: 42px; border-radius: 50%; flex: 0 0 auto;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 15px; font-weight: 700; color: var(--cta-color);
-        background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000));
-    }
-    .fx-acc-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
-    .fx-info-row { display: flex; gap: 12px; padding: 10px 0; }
-    .fx-info-row + .fx-info-row { border-top: 1px solid var(--divider); }
-    .fx-info-row__icon {
-        width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
-        display: flex; align-items: center; justify-content: center;
-        background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
-    }
-    .fx-info-row__label { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; color: var(--text-muted); }
-    .fx-info-row__value { font-size: .88rem; color: var(--text-primary); margin-top: 2px; }
-    .fx-status { display: inline-flex; padding: 4px 12px; border-radius: 999px; font-size: .74rem; font-weight: 700; }
-    .fx-status--prep { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
-    .fx-status--shipping { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); }
-    .fx-status--cancel { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
-    .fx-status--unpaid { background: var(--surface-2); color: var(--text-secondary); }
-    @@media (max-width: 991px) { .fx-acc-grid { grid-template-columns: 1fr; } }
-</style>
+@* Sayfaya özel <style> bloğu kaldırıldı: avatar, bilgi satırı, durum çipi ve
+   hesap ızgarası artık frues-ui.css'te "hesap kiti" olarak duruyor. Profil ve
+   Sipariş Detayı da aynı bileşenleri kullanabilsin diye taşındı. *@
 
 <div class="fx-page">
     <div class="pub-container">

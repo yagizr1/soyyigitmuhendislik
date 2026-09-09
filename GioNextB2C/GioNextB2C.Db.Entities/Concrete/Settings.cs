@@ -210,5 +210,35 @@ namespace GioNextB2C.Db.Entities.Concrete
         /// Kolon TEXT: Settings satırı 65535 baytlık sınıra dayandığı için VARCHAR eklenemiyor.
         /// </summary>
         public string ProductThumbsPosition { get; set; }
+
+        // ---- Ürün kartı bilgi katmanı ----------------------------------------
+        // Kartta ad dışında hiçbir şey görünmüyordu: canlıda listelenen 16 üründen
+        // hiçbirinin fiyatı yok ve fiyat satırı 0px yükseklikte boş kalıyordu.
+        // Üç anahtar bunun üç parçasını yönetiyor. Hepsi TINYINT(1) — Settings satırı
+        // 65535 baytlık sınıra dayandığı için yeni METİN kolonu eklenemiyor.
+
+        /// <summary>
+        /// Fiyatı olmayan üründe kartta "Fiyat Alınız" yazsın mı. Boş = YAZSIN.
+        /// Bu, "varsayılan bugünkü davranışı korur" kuralının bilinçli istisnası:
+        /// eskiden yazı gizliydi (hover ipucunda duruyordu) ama dokunmatik cihazda
+        /// hover yok, dolayısıyla müşteri hiçbir sonraki adım görmüyordu. Kullanıcı
+        /// yazının görünmesini açıkça istedi.
+        /// </summary>
+        public bool? CardPriceRequestLabel { get; set; }
+
+        /// <summary>
+        /// Kartta indirim yüzdesi (%40 gibi) görünsün mü. Boş = GÖRÜNSÜN.
+        /// Hızlı bakış penceresi yüzdeyi zaten gösteriyordu; ızgara göstermediği için
+        /// aynı ürün iki yerde farklı okunuyordu — bu bir tutarsızlık düzeltmesi.
+        /// </summary>
+        public bool? CardDiscountPercent { get; set; }
+
+        /// <summary>
+        /// Stoğu tükenmiş üründe kartta "Tükendi" rozeti çıkıp sepete ekleme kapansın mı.
+        /// Boş = ÇIKSIN. Ürün detayı bu kuralı zaten uyguluyor; kart uygulamıyordu ve
+        /// tükenmiş ürün de sepete eklenebilir görünüyordu.
+        /// </summary>
+        public bool? CardStockBadge { get; set; }
+
     }
 }

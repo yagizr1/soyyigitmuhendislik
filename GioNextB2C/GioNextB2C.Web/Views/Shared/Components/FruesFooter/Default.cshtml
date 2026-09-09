@@ -24,66 +24,99 @@
                 <ul>
                     <li><a href="/hakkimizda">Hakkımızda</a></li>
                     <li><a href="/Blog">Blog</a></li>
-                    <li><a href="/gizlilik">Gizlilik Politikası</a></li>
-                    <li><a href="/kosullar">Kullanım Koşulları</a></li>
-                    <li><a href="/iade-politikasi">İade Politikası</a></li>
+                    @* Bu üç bağlantı /gizlilik, /kosullar, /iade-politikasi'ya gidiyordu ve
+                       üçü de 404 veriyordu. Gerçek rotalar HomeController'da bu adreslerde. *@
+                    <li><a href="/gizlilik-politikasi">Gizlilik Politikası</a></li>
+                    <li><a href="/satis-sözlesmesi">Mesafeli Satış Sözleşmesi</a></li>
+                    <li><a href="/teslimat-iade">Teslimat ve İade</a></li>
                 </ul>
             </div>
 
             <div class="frues-footer-col">
                 <h4>Kurumsal</h4>
                 <ul>
+                    @* /tesislerimiz, /kalite-politikasi, /ihracat, /sertifika birer CMS
+                       sayfası bekliyordu (PageController slug'a bakıyor) ama o kayıtlar
+                       hiç oluşturulmamış: dördü de 404 veriyordu. İçeriği olan sayfalarla
+                       değiştirildi. Panelden bu slug'larla sayfa eklenirse geri konabilir. *@
                     <li><a href="/hakkimizda">Hakkımızda</a></li>
-                    <li><a href="/tesislerimiz">Tesislerimiz</a></li>
-                    <li><a href="/kalite-politikasi">Kalite Politikası</a></li>
-                    <li><a href="/ihracat">İhracat</a></li>
-                    <li><a href="/sertifika">Sertifikalarımız</a></li>
+                    <li><a href="/misyon-vizyon">Misyon &amp; Vizyon</a></li>
+                    <li><a href="/markalar">Markalar</a></li>
+                    <li><a href="/blog">Blog</a></li>
                     <li><a href="/iletisim">İletişim</a></li>
                 </ul>
             </div>
 
             <div class="frues-footer-col">
                 <h4>Bize Ulaşın</h4>
-                @if (!string.IsNullOrWhiteSpace(Model.Phone))
+                @* Kurulum tohumunun bıraktığı yer tutucular ("000 000 0000",
+                   "E mail Giriniz", "Adres Giriniz") canlı sitede olduğu gibi
+                   basılıyordu. SeoTitle.Clean bunları boş sayıyor; boşsa satır hiç
+                   çıkmıyor — yanlış bir telefon numarası göstermekten iyisi. *@
+                @{
+                    var _fPhone = GioNextB2C.Web.Helpers.SeoTitle.Clean(Model.Phone);
+                    var _fEmail = GioNextB2C.Web.Helpers.SeoTitle.Clean(Model.Email);
+                    var _fAddress = GioNextB2C.Web.Helpers.SeoTitle.Clean(Model.Address);
+                }
+                @if (!string.IsNullOrWhiteSpace(_fPhone))
                 {
                     <div class="frues-footer-contact">
                         <span class="material-icons-outlined" style="font-size:16px;">call</span>
-                        <span>@Model.Phone</span>
+                        <a href="tel:@_fPhone.Replace(" ", "")">@_fPhone</a>
                     </div>
                 }
-                @if (!string.IsNullOrWhiteSpace(Model.Email))
+                @if (!string.IsNullOrWhiteSpace(_fEmail))
                 {
                     <div class="frues-footer-contact">
                         <span class="material-icons-outlined" style="font-size:16px;">mail</span>
-                        <span>@Model.Email</span>
+                        <a href="mailto:@_fEmail">@_fEmail</a>
                     </div>
                 }
-                @if (!string.IsNullOrWhiteSpace(Model.Address))
+                @if (!string.IsNullOrWhiteSpace(_fAddress))
                 {
                     <div class="frues-footer-contact">
                         <span class="material-icons-outlined" style="font-size:16px;">location_on</span>
-                        <span>@Model.Address</span>
+                        <span>@_fAddress</span>
                     </div>
                 }
-                <div class="frues-footer-social">
-                    <a href="@(string.IsNullOrWhiteSpace(Model.Twitter) ? "#" : Model.Twitter)" aria-label="X" target="_blank" rel="noopener">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                    </a>
-                    <a href="https://dribbble.com" aria-label="Dribbble" target="_blank" rel="noopener">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8.56 2.75c4.37 6.03 6.02 9.42 8.03 17.72"/><path d="M21 13c-3-1.5-7-2-10-1.5-3 .5-6 2-7.5 4"/><path d="M3 8.5c4 1.5 9 1.5 13 .5 2-.5 3.5-1.5 4.5-3"/></svg>
-                    </a>
-                    <a href="https://behance.net" aria-label="Behance" target="_blank" rel="noopener">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M22 7h-7V5h7v2zm1.726 10c-.442 1.297-2.029 3-5.101 3-3.074 0-5.564-1.729-5.564-5.675 0-3.91 2.325-5.92 5.466-5.92 3.082 0 4.964 1.782 5.375 4.426.078.506.109 1.188.095 2.14h-8.027c.13 3.211 3.483 3.312 4.588 2.029h3.168zm-7.686-4h4.965c-.105-1.547-1.136-2.219-2.477-2.219-1.466 0-2.277.768-2.488 2.219zm-9.574 6.988h-6.466v-14.967h6.953c5.476.081 5.58 5.444 2.72 6.906 3.461 1.26 3.577 8.061-3.207 8.061zm-3.466-8.988h3.584c2.508 0 2.906-3-.312-3h-3.272v3zm3.391 3h-3.391v3.016h3.341c3.055 0 2.868-3.016.05-3.016z"/></svg>
-                    </a>
-                    <a href="@(string.IsNullOrWhiteSpace(Model.Instagram) ? "#" : Model.Instagram)" aria-label="Instagram" target="_blank" rel="noopener">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
-                    </a>
-                </div>
+                @* Sosyal bağlantılar YALNIZ ayarda değer varsa basılıyor. Öncesinde
+                   Dribbble ve Behance şablon kalıntısı olarak sabit adreslerine
+                   gidiyordu, Twitter/Instagram ise boşsa href="#" ile hiçbir yere.
+                   Settings'te üç alan var: Facebook, Twitter, Instagram. *@
+                @{
+                    var _social = new (string Url, string Label, string Svg)[]
+                    {
+                        (Model.Facebook, "Facebook", "<path d=\"M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H8v3h2v7h3v-7h2.5l.5-3H13v-2c0-.6.4-1 1-1z\"/>"),
+                        (Model.Twitter, "X", "<path d=\"M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z\"/>"),
+                        (Model.Instagram, "Instagram", "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1\"/>")
+                    };
+                    var _hasSocial = _social.Any(x => !string.IsNullOrWhiteSpace(x.Url));
+                }
+                @if (_hasSocial)
+                {
+                    <div class="frues-footer-social">
+                        @foreach (var soc in _social.Where(x => !string.IsNullOrWhiteSpace(x.Url)))
+                        {
+                            <a href="@soc.Url" aria-label="@soc.Label" title="@soc.Label" target="_blank" rel="noopener">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">@Html.Raw(soc.Svg)</svg>
+                            </a>
+                        }
+                    </div>
+                }
             </div>
 
+            @* "Bülten" kolonu bir açıklama paragrafından ibaretti — ne input ne buton
+               vardı, yani abone olunacak hiçbir şey yoktu. Projede abonelik ucu da
+               yok (kullanılmayan NewsletterCta bileşeni alert() ile taklit ediyor),
+               bu yüzden sahte bir form eklemek yerine kolon gerçek bir eyleme
+               çevrildi. Gerçek bülten istenirse backend gerekiyor. *@
             <div class="frues-footer-col">
-                <h4>Bülten</h4>
-                <p class="frues-footer-news-text">Yeni ürünler, indirimler ve özel fırsatlardan ilk siz haberdar olun.</p>
+                <h4>Yardım</h4>
+                <p class="frues-footer-news-text">Aradığınızı bulamadınız mı? Ürün, fiyat ve teslimat için bize yazın.</p>
+                <a href="/iletisim" class="frues-footer-help-cta">
+                    <span class="material-icons-outlined" style="font-size:16px;">chat_bubble_outline</span>
+                    İletişime Geç
+                </a>
             </div>
 
         </div>

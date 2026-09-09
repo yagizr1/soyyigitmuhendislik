@@ -1,15 +1,22 @@
-/* Frues 2 Discount — orange accent / Inter / rounded CTA + animated dots. */
-.frues-site[data-theme="frues2-discount"] {
+/* Frues 2 Discount — orange accent / Inter / rounded CTA + animated dots.
+   Jeton yerleşimi ve açık/koyu ayrımının gerekçesi: frues1-classic.css başındaki not. */
+:root[data-theme="frues2-discount"] {
     --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --cta-radius: 999px;
+}
+
+:root[data-theme="frues2-discount"][data-color-scheme="light"] {
     --primary: #ff6b35;
     --secondary: #ffffff;
     --accent: #ff6b35;
     --heading-color: #0f172a;
     --cta-bg: #1a1a1a;
     --cta-color: #ffffff;
-    --cta-radius: 999px;
 }
-.frues-site[data-theme="frues2-discount"] .frues-hero { background: #fff; padding: 50px 0 80px; }
+
+/* Jeton olmayan yerleşim kuralları <body>'de kalıyor: mod eksenine dokunmuyorlar. */
+/* Hero zemini sabit #fff değil: koyu modda sayfanın ortasında beyaz bant bırakıyordu. */
+.frues-site[data-theme="frues2-discount"] .frues-hero { background: var(--body-bg); padding: 50px 0 80px; }
 .frues-site[data-theme="frues2-discount"] .frues-hero-cta { padding: 14px 36px; }
 .frues-site[data-theme="frues2-discount"] .frues-hero-dot { background: rgba(0,0,0,0.18); }
 .frues-site[data-theme="frues2-discount"] .frues-hero-dot.active { width: 36px; background: var(--primary); }

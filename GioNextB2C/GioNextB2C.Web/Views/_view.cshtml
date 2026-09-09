@@ -64,10 +64,12 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="format-detection" content="telephone=no">
-        <title>@ViewBag.seoTitle</title>
+        @* SeoTitle: kurulum tohumundan gelen "Başlık Giriniz" yer tutucusunu ayıklar
+           ve ayırıcıyı tek biçime getirir — Frues layout'uyla aynı davranış. *@
+        <title>@GioNextB2C.Web.Helpers.SeoTitle.Page(ViewBag.seoTitle as string, itheme)</title>
         <meta name="description" content="@ViewBag.seoDescription">
         <meta name="keywords" content="@ViewBag.seoKeyword">
-        <meta name="author" content="@ViewBag.seoTitle">
+        <meta name="author" content="@GioNextB2C.Web.Helpers.SeoTitle.SiteName(itheme)">
         <meta name="facebook-domain-verification" content="@ViewBag.facebookDomainVerification" />
 
         <link rel="icon" type="image/png" href="~/Content/images/favicon.png">
@@ -85,8 +87,8 @@
            çıplak HTML olarak çıkıyordu. Tema CSS'inden ÖNCE yükleniyor: böylece
            --primary / --theme-* gibi marka token'larını eski tema ezmeye devam eder,
            frues-tokens.css yalnızca eksik olan semantic token'ları doldurur. *@
-        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260902f">
-        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260902b">
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-tokens.css?v=20260909d">
+        <link rel="stylesheet" href="~/Content/assets-frontend/css/frues-ui.css?v=20260909d">
         <!-- Tema Ayarları-->
 
         @{

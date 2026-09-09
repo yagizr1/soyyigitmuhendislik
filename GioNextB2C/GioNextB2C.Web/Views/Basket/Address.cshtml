@@ -1,5 +1,23 @@
 @using Microsoft.AspNetCore.Http
 @model GioNextB2C.Web.Models.CartSummaryViewModel
+@*
+    Adres adımı.
+
+    Bu sayfa `gn-btn-pay`, `gn-btn-update`, `gn-pay-list`, `gn-check`, `gn-pay-icon`,
+    `gn-pay-title`, `gn-pay-desc`, `gn-min-warning` ve `fx-summary-products` sınıflarını
+    kullanıyordu; hiçbiri hiçbir CSS dosyasında tanımlı değildi (gn-btn-pay yalnız
+    Havale/Kapida'nın kendi <style> bloklarında vardı, yani burada hiç uygulanmıyordu).
+    Sonuç: "Ödeme Yap" çıplak mavi bağlantı, ödeme yöntemleri madde imli liste,
+    sözleşme onayı hizasız bir checkbox olarak çıkıyordu. Hepsi frues-ui.css'teki
+    fx-* karşılıklarına bağlandı; sayfaya özel <style> bloğuna gerek kalmadı.
+
+    Ayrıca iki gerçek hata düzeltildi:
+      1) Fatura kartında iki `style` niteliği vardı (`style="margin-bottom:16px"` ve
+         `style="display:none"`); tarayıcı ikincisini atıyor ve blok sayfa açılışında
+         görünüyordu. Artık `hidden` niteliği kullanılıyor.
+      2) Fatura tipi "Kurumsal" seçilince firma/vergi alanlarını açan JS hiç yoktu —
+         kurumsal müşteri vergi bilgisini hiçbir zaman giremiyordu.
+*@
 @{
     decimal ucretsizKargo = Convert.ToDecimal(ViewBag.UcretsizKargo);
     decimal cargoAmount = 0m;
@@ -21,25 +39,11 @@
     var setting = Model.SettingsList.FirstOrDefault();
 }
 
-<style>
-    /* Sayfaya özgü küçük parçalar — genel bileşenler frues-ui.css'te */
-    .fx-pay-radio {
-        width: 18px; height: 18px; border-radius: 50%; flex: 0 0 auto;
-        border: 2px solid var(--border-strong); position: relative;
-    }
-    .fx-tile.is-active .fx-pay-radio { border-color: var(--primary); }
-    .fx-tile.is-active .fx-pay-radio::after {
-        content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary);
-    }
-    .fx-tile input[type=radio] { display: none; }
-    .fx-pay-logo { height: 22px; width: auto; margin-left: auto; opacity: .9; }
-</style>
-
 <div class="fx-page">
     <div class="pub-container">
         <nav class="fx-breadcrumb">
-            <a href="/">Anasayfa</a> <span style="color:#9ca3af">/</span>
-            <a href="/cart">Sepet</a> <span style="color:#9ca3af">/</span>
+            <a href="/">Anasayfa</a> <span class="sep">/</span>
+            <a href="/cart">Sepet</a> <span class="sep">/</span>
             <span class="cur">Adres</span>
         </nav>
 
@@ -63,35 +67,29 @@
                     @foreach (var user in Model.UserList)
                     {
                         <div class="fx-card" style="margin-bottom:16px;">
-                            <h3 class="fx-card__head" style="border-bottom:1px solid var(--divider);"><i class="fa fa-map-marker-alt ic"></i> Teslimat Adresi</h3>
-
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <div class="fx-field">
-                                        <label>Adınız & Soyadınız <span class="req">*</span></label>
-                                        <input type="text" name="UserName" id="checkout-first-name" value="@user.UserName" required>
-                                    </div>
+                            <div class="fx-card__head"><h5><i class="fa fa-map-marker-alt"></i> Teslimat Adresi</h5></div>
+                            <div class="fx-card__body">
+                                <div class="fx-field">
+                                    <label>Adınız &amp; Soyadınız <span class="req">*</span></label>
+                                    <input type="text" name="UserName" id="checkout-first-name" value="@user.UserName" required>
                                 </div>
-                                <div class="col-md-6" style="display:none;">
-                                    <div class="fx-field">
-                                        <label>T.C</label>
-                                        <input type="text" name="TC" id="tc" value="11111445568">
-                                    </div>
+
+                                <div class="fx-field" hidden>
+                                    <label>T.C</label>
+                                    <input type="text" name="TC" id="tc" value="11111445568">
                                 </div>
-                            </div>
 
-                            <div class="fx-field">
-                                <label>Adres <span class="req">*</span></label>
-                                <input type="text" name="UserAddress" id="adres" value="@user.UserAddress" required>
-                            </div>
+                                <div class="fx-field">
+                                    <label>Adres <span class="req">*</span></label>
+                                    <input type="text" name="UserAddress" id="adres" value="@user.UserAddress" required>
+                                </div>
 
-                            <div class="fx-field">
-                                <label>Adres Açıklama <span class="req">*</span></label>
-                                <textarea name="UserAddressAciklama" id="uzunadres" placeholder="Apartman, daire numarası, tarif, vb." required>@user.UserAddressAciklama</textarea>
-                            </div>
+                                <div class="fx-field">
+                                    <label>Adres Açıklama <span class="req">*</span></label>
+                                    <textarea name="UserAddressAciklama" id="uzunadres" placeholder="Apartman, daire numarası, tarif, vb." required>@user.UserAddressAciklama</textarea>
+                                </div>
 
-                            <div class="row">
-                                <div class="col-md-6">
+                                <div class="fx-row-2">
                                     <div class="fx-field">
                                         <label>İl <span class="req">*</span></label>
                                         <select name="UserIlId" id="ilid" required>
@@ -101,8 +99,6 @@
                                             }
                                         </select>
                                     </div>
-                                </div>
-                                <div class="col-md-6">
                                     <div class="fx-field">
                                         <label>İlçe <span class="req">*</span></label>
                                         <select name="UserIlceId" id="ilceid" required>
@@ -113,96 +109,90 @@
                                         </select>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="fx-field" style="display:none">
-                                <label>Posta Kodu</label>
-                                <input type="text" name="UserPostCode" id="postakodu" value="54000">
-                            </div>
+                                <div class="fx-field" hidden>
+                                    <label>Posta Kodu</label>
+                                    <input type="text" name="UserPostCode" id="postakodu" value="54000">
+                                </div>
 
-                            <div class="row">
-                                <div class="col-md-6">
+                                <div class="fx-row-2">
                                     <div class="fx-field">
                                         <label>E-posta <span class="req">*</span></label>
                                         <input type="email" name="UserEmail" id="useremail" value="@user.UserEmail" required>
                                     </div>
-                                </div>
-                                <div class="col-md-6">
                                     <div class="fx-field">
                                         <label>Telefon <span class="req">*</span></label>
                                         <input type="text" name="UserPhone" id="telefon" value="@user.UserPhone" required>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="gn-check" style="margin-top:8px;">
-                                <input type="checkbox" id="checkout-different-address">
-                                <label for="checkout-different-address"><i class="fa fa-file-invoice" style="color:var(--theme-primary);margin-right:4px;"></i> Fatura adresim farklı</label>
+                                <div class="fx-check" style="margin-top:8px;">
+                                    <input type="checkbox" id="checkout-different-address">
+                                    <label for="checkout-different-address"><i class="fa fa-file-invoice"></i> Fatura adresim farklı</label>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="fx-card" style="margin-bottom:16px;" id="faturagoster" style="display:none;">
-                            <h3 class="fx-card__head" style="border-bottom:1px solid var(--divider);"><i class="fa fa-file-invoice ic"></i> Fatura Adresi</h3>
-
-                            @{
-                                var billingType = string.IsNullOrWhiteSpace(user.BillingType) ? "Bireysel" : user.BillingType;
-                            }
-                            <div class="fx-field" style="margin-bottom:14px;">
-                                <label>Fatura Tipi</label>
-                                <div style="display:flex;gap:14px;align-items:center;">
-                                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
-                                        <input type="radio" name="BillingType" value="Bireysel" id="billingBireysel" @(billingType == "Bireysel" ? "checked" : "") style="margin:0;">
-                                        <i class="fa fa-user" style="color:var(--theme-primary);"></i> Bireysel
-                                    </label>
-                                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
-                                        <input type="radio" name="BillingType" value="Kurumsal" id="billingKurumsal" @(billingType == "Kurumsal" ? "checked" : "") style="margin:0;">
-                                        <i class="fa fa-building" style="color:var(--theme-primary);"></i> Kurumsal
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="fx-field">
-                                <label>Adınız & Soyadınız</label>
-                                <input type="text" name="UserName2" value="@user.UserName2">
-                            </div>
-
-                            <!-- Bireysel: TC Kimlik No -->
-                            <div class="fx-field" id="bireyselFields">
-                                <label>T.C. Kimlik No</label>
-                                <input type="text" name="TC2" value="@user.TC2" maxlength="11" pattern="\d{11}" placeholder="11 haneli TC Kimlik No">
-                            </div>
-
-                            <!-- Kurumsal: Firma Adı + Vergi Dairesi + Vergi No -->
-                            <div id="kurumsalFields" style="display:none;">
+                        @* hidden niteliği: iki style niteliği yazıldığı için ikincisi atılıyor ve
+                           bu blok her zaman açık geliyordu. *@
+                        <div class="fx-card" style="margin-bottom:16px;" id="faturagoster" hidden>
+                            <div class="fx-card__head"><h5><i class="fa fa-file-invoice"></i> Fatura Adresi</h5></div>
+                            <div class="fx-card__body">
+                                @{
+                                    var billingType = string.IsNullOrWhiteSpace(user.BillingType) ? "Bireysel" : user.BillingType;
+                                }
                                 <div class="fx-field">
-                                    <label>Firma Adı</label>
-                                    <input type="text" name="FirmaAdi" value="@user.FirmaAdi" placeholder="Şirket / Firma Unvanı">
+                                    <label>Fatura Tipi</label>
+                                    <div class="fx-radio-row">
+                                        <label>
+                                            <input type="radio" name="BillingType" value="Bireysel" id="billingBireysel" @(billingType == "Bireysel" ? "checked" : "")>
+                                            <i class="fa fa-user"></i> Bireysel
+                                        </label>
+                                        <label>
+                                            <input type="radio" name="BillingType" value="Kurumsal" id="billingKurumsal" @(billingType == "Kurumsal" ? "checked" : "")>
+                                            <i class="fa fa-building"></i> Kurumsal
+                                        </label>
+                                    </div>
                                 </div>
-                                <div class="row">
-                                    <div class="col-md-6">
+
+                                <div class="fx-field">
+                                    <label>Adınız &amp; Soyadınız</label>
+                                    <input type="text" name="UserName2" value="@user.UserName2">
+                                </div>
+
+                                @* Bireysel: TC Kimlik No — Kurumsal seçilince JS gizliyor *@
+                                <div class="fx-field" id="bireyselFields" @(billingType == "Kurumsal" ? "hidden" : "")>
+                                    <label>T.C. Kimlik No</label>
+                                    <input type="text" name="TC2" value="@user.TC2" maxlength="11" pattern="\d{11}" placeholder="11 haneli TC Kimlik No">
+                                </div>
+
+                                @* Kurumsal: Firma Adı + Vergi Dairesi + Vergi No *@
+                                <div id="kurumsalFields" @(billingType == "Kurumsal" ? "" : "hidden")>
+                                    <div class="fx-field">
+                                        <label>Firma Adı</label>
+                                        <input type="text" name="FirmaAdi" value="@user.FirmaAdi" placeholder="Şirket / Firma Unvanı">
+                                    </div>
+                                    <div class="fx-row-2">
                                         <div class="fx-field">
                                             <label>Vergi Dairesi</label>
                                             <input type="text" name="VergiDairesi" value="@user.VergiDairesi" placeholder="Örn: Kadıköy V.D.">
                                         </div>
-                                    </div>
-                                    <div class="col-md-6">
                                         <div class="fx-field">
                                             <label>Vergi No</label>
                                             <input type="text" name="VergiNo" value="@user.VergiNo" maxlength="10" pattern="\d{10}" placeholder="10 haneli Vergi No">
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="fx-field">
-                                <label>Adres</label>
-                                <input type="text" name="UserAddress2" value="@user.UserAddress2">
-                            </div>
-                            <div class="fx-field">
-                                <label>Adres Açıklama</label>
-                                <textarea name="UserAddressAciklama2">@user.UserAddressAciklama2</textarea>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6">
+
+                                <div class="fx-field">
+                                    <label>Adres</label>
+                                    <input type="text" name="UserAddress2" value="@user.UserAddress2">
+                                </div>
+                                <div class="fx-field">
+                                    <label>Adres Açıklama</label>
+                                    <textarea name="UserAddressAciklama2">@user.UserAddressAciklama2</textarea>
+                                </div>
+                                <div class="fx-row-2">
                                     <div class="fx-field">
                                         <label>İl</label>
                                         <select name="UserIlId2" id="ilid2">
@@ -212,8 +202,6 @@
                                             }
                                         </select>
                                     </div>
-                                </div>
-                                <div class="col-md-6">
                                     <div class="fx-field">
                                         <label>İlçe</label>
                                         <select name="UserIlceId2" id="ilceid2">
@@ -224,18 +212,14 @@
                                         </select>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6">
+                                <div class="fx-row-2">
                                     <div class="fx-field"><label>E-posta</label><input type="email" name="UserEmail2" value="@user.UserEmail2"></div>
-                                </div>
-                                <div class="col-md-6">
                                     <div class="fx-field"><label>Telefon</label><input type="text" name="UserPhone2" value="@user.UserPhone2"></div>
                                 </div>
                             </div>
                         </div>
 
-                        <button type="submit" class="gn-btn-update"><i class="fa fa-save"></i> Adres Bilgilerini Güncelle</button>
+                        <button type="submit" class="fx-btn fx-btn--ghost"><i class="fa fa-save"></i> Adres Bilgilerini Güncelle</button>
                     }
                 </form>
             </div>
@@ -246,14 +230,14 @@
 
                     @if (Model.Basket.Basketlines.Any())
                     {
-                        <ul class="fx-summary-products" style="list-style:none;padding:0;margin:0 0 12px;">
+                        <ul class="fx-summary-products">
                             @foreach (var item in Model.Basket.Basketlines)
                             {
                                 <li>
                                     <div class="name">
                                         @{ string aciklama = item.ProductsBasket.StokAciklamaB2C ?? item.ProductsBasket.stokAciklamasi; }
                                         @aciklama
-                                        <small style="color:#9ca3af;display:block;font-size:11px;">x @item.Quantity</small>
+                                        <small>x @item.Quantity</small>
                                     </div>
                                     <div class="price">@(item.ProductsBasket.IsPriceOnRequest() ? PriceDisplay.RequestLabel : GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(item.ProductsBasket.B2Csatisfiyati * item.Quantity))</div>
                                 </li>
@@ -266,7 +250,7 @@
                         <span class="val">@GioNextB2C.Web.Helpers.StringHelper.GetDecimalAsTRYCurrency(Model.Basket.Total)</span>
                     </div>
                     <div class="fx-summary__row">
-                        <span class="lbl">Kargo Ücreti <span id="gn-kargo-loading" style="display:none;font-size:10.5px;color:#9ca3af;font-weight:500;">hesaplanıyor...</span></span>
+                        <span class="lbl">Kargo Ücreti <span id="gn-kargo-loading" class="fx-hint" style="display:none;">hesaplanıyor...</span></span>
                         <span class="val" id="gn-kargo-val">
                             @if (kargogoster == "Ücretsiz")
                             {
@@ -278,9 +262,9 @@
                             }
                         </span>
                     </div>
-                    <div id="gn-kargo-meta" style="display:none;font-size:11.5px;color:#16a34a;margin:-4px 0 6px;text-align:right;font-weight:600;"></div>
-                    <div id="gn-kargo-exclusion" style="display:none;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:12.5px;line-height:1.4;">
-                        <i class="fa fa-ban" style="margin-right:6px;"></i><span id="gn-kargo-exclusion-text"></span>
+                    <div id="gn-kargo-meta" class="fx-hint" style="display:none;text-align:right;"></div>
+                    <div id="gn-kargo-exclusion" class="fx-alert fx-alert--danger" style="display:none;margin:8px 0;">
+                        <i class="fa fa-ban"></i><span id="gn-kargo-exclusion-text"></span>
                     </div>
 
                     <div class="fx-summary__total">
@@ -290,51 +274,51 @@
 
                     @if (minTutarTamam)
                     {
-                        <div style="margin-top:18px;padding-top:16px;border-top:1px solid #f0f1f3;">
-                            <div style="font-size:12px;font-weight:700;color:#4b5563;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">Ödeme Yöntemi</div>
-                            <ul class="gn-pay-list">
+                        <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--divider);">
+                            <div class="fx-eyebrow" style="margin-bottom:10px;">Ödeme Yöntemi</div>
+                            <ul class="fx-tile-list" id="gn-pay-list">
                                 @if (setting.KartIleOdeme)
                                 {
                                     <li class="fx-tile is-active" data-method="kart">
-                                        <input id="kart" name="checkout_payment_method" type="radio" checked>
-                                        <span class="fx-pay-radio"></span>
-                                        <span class="gn-pay-icon"><i class="fa fa-credit-card"></i></span>
-                                        <div>
-                                            <div class="gn-pay-title">Kart İle Ödeme</div>
-                                            <div class="gn-pay-desc">Güvenli sanal POS</div>
+                                        <input id="kart" name="checkout_payment_method" type="radio" checked aria-label="Kart ile ödeme">
+                                        <span class="fx-tile__radio"></span>
+                                        <span class="fx-tile__ic"><i class="fa fa-credit-card"></i></span>
+                                        <div class="fx-tile__body">
+                                            <div class="fx-tile__title">Kart İle Ödeme</div>
+                                            <div class="fx-tile__desc">Güvenli sanal POS</div>
                                         </div>
                                     </li>
                                 }
                                 @if (setting.HavaleIleOdeme)
                                 {
                                     <li class="fx-tile" data-method="havale">
-                                        <input id="havale" name="checkout_payment_method" type="radio">
-                                        <span class="fx-pay-radio"></span>
-                                        <span class="gn-pay-icon"><i class="fa fa-university"></i></span>
-                                        <div>
-                                            <div class="gn-pay-title">Havale / EFT</div>
-                                            <div class="gn-pay-desc">Banka transferi</div>
+                                        <input id="havale" name="checkout_payment_method" type="radio" aria-label="Havale / EFT">
+                                        <span class="fx-tile__radio"></span>
+                                        <span class="fx-tile__ic"><i class="fa fa-university"></i></span>
+                                        <div class="fx-tile__body">
+                                            <div class="fx-tile__title">Havale / EFT</div>
+                                            <div class="fx-tile__desc">Banka transferi</div>
                                         </div>
                                     </li>
                                 }
                                 @if (setting.KapidaOdeme)
                                 {
                                     <li class="fx-tile" data-method="kapida">
-                                        <input id="kapida" name="checkout_payment_method" type="radio">
-                                        <span class="fx-pay-radio"></span>
-                                        <span class="gn-pay-icon"><i class="fa fa-truck"></i></span>
-                                        <div>
-                                            <div class="gn-pay-title">Kapıda Ödeme</div>
-                                            <div class="gn-pay-desc">Nakit / Kart</div>
+                                        <input id="kapida" name="checkout_payment_method" type="radio" aria-label="Kapıda ödeme">
+                                        <span class="fx-tile__radio"></span>
+                                        <span class="fx-tile__ic"><i class="fa fa-truck"></i></span>
+                                        <div class="fx-tile__body">
+                                            <div class="fx-tile__title">Kapıda Ödeme</div>
+                                            <div class="fx-tile__desc">Nakit / Kart</div>
                                         </div>
                                     </li>
                                 }
                             </ul>
 
-                            <div class="gn-check" style="margin-top:14px;">
+                            <div class="fx-check" style="margin-top:14px;">
                                 <input type="checkbox" id="checkout-terms" required>
                                 <label for="checkout-terms" id="isaretle">
-                                    <a target="_blank" href="/sayfa/3" style="color:var(--theme-primary);font-weight:600;">Mesafeli Satış Sözleşmesi</a>'ni okudum, kabul ediyorum.
+                                    <a target="_blank" href="/sayfa/3">Mesafeli Satış Sözleşmesi</a>'ni okudum, kabul ediyorum.
                                 </label>
                             </div>
 
@@ -344,14 +328,15 @@
                             @if (herhangiOdemeAktif)
                             {
                                 <a id="alsbtn" onclick="formkontrol2();"
-                                   class="gn-btn-pay"
+                                   class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg"
+                                   style="margin-top:14px;"
                                    href="/odeme/kart?id=@Context.Session.GetString("userid")">
                                     <i class="fa fa-lock"></i> Ödeme Yap <i class="fa fa-arrow-right"></i>
                                 </a>
                             }
                             else
                             {
-                                <a id="alsbtn" class="gn-btn-pay disabled"><i class="fa fa-lock"></i> Ödeme Yap</a>
+                                <a id="alsbtn" class="fx-btn fx-btn--primary fx-btn--block fx-btn--lg is-disabled" style="margin-top:14px;"><i class="fa fa-lock"></i> Ödeme Yap</a>
                             }
                         </div>
                     }
@@ -359,9 +344,9 @@
                     {
                         decimal cikar = limitkontrol;
                         var sonuc = cikar - Model.Basket.Total;
-                        <div class="gn-min-warning">
-                            <i class="fa fa-info-circle" style="margin-right:6px;"></i>
-                            <strong>@sonuc ₺</strong> daha alışveriş yaparsanız siparişi tamamlayabilirsiniz.
+                        <div class="fx-alert fx-alert--info" style="margin-top:14px;">
+                            <i class="fa fa-info-circle"></i>
+                            <span><strong>@sonuc ₺</strong> daha alışveriş yaparsanız siparişi tamamlayabilirsiniz.</span>
                         </div>
                     }
                 </div>
@@ -371,24 +356,43 @@
 </div>
 
 <script>
-    // Fatura adresi göster/gizle
     document.addEventListener('DOMContentLoaded', function() {
+        // Fatura adresi göster/gizle
         var farkli = document.getElementById('checkout-different-address');
         var faturaBox = document.getElementById('faturagoster');
         if (farkli && faturaBox) {
-            farkli.addEventListener('change', function() {
-                faturaBox.style.display = this.checked ? 'block' : 'none';
+            farkli.addEventListener('change', function() { faturaBox.hidden = !this.checked; });
+        }
+
+        // Fatura tipi: Bireysel → TC, Kurumsal → firma + vergi alanları.
+        // Bu geçiş hiç yazılmamıştı; kurumsal alanlar display:none ile gelip
+        // hiçbir zaman açılmıyordu.
+        var bireysel = document.getElementById('billingBireysel');
+        var kurumsal = document.getElementById('billingKurumsal');
+        var bireyselBox = document.getElementById('bireyselFields');
+        var kurumsalBox = document.getElementById('kurumsalFields');
+        function billingSync() {
+            if (!bireyselBox || !kurumsalBox) return;
+            var isKurumsal = kurumsal && kurumsal.checked;
+            kurumsalBox.hidden = !isKurumsal;
+            bireyselBox.hidden = isKurumsal;
+        }
+        if (bireysel) bireysel.addEventListener('change', billingSync);
+        if (kurumsal) kurumsal.addEventListener('change', billingSync);
+        billingSync();
+
+        // Ödeme yöntemi seçimi — listeye kapsamlı, sayfadaki başka kutucukları etkilemesin
+        var payList = document.getElementById('gn-pay-list');
+        if (payList) {
+            payList.querySelectorAll('.fx-tile').forEach(function(item) {
+                item.addEventListener('click', function() {
+                    payList.querySelectorAll('.fx-tile').forEach(function(i) { i.classList.remove('is-active'); });
+                    this.classList.add('is-active');
+                    var rad = this.querySelector('input[type=radio]');
+                    if (rad) rad.checked = true;
+                });
             });
         }
-        // Ödeme metodu seçimi
-        document.querySelectorAll('.fx-tile').forEach(function(item) {
-            item.addEventListener('click', function() {
-                document.querySelectorAll('.fx-tile').forEach(function(i) { i.classList.remove('is-active'); });
-                this.classList.add('is-active');
-                var rad = this.querySelector('input[type=radio]');
-                if (rad) rad.checked = true;
-            });
-        });
 
         // === Faz D: Konum bazlı kargo hesabı ===
         var ilSelect = document.getElementById('ilid');
@@ -424,11 +428,11 @@
                 .then(function(d) {
                     kargoLoading.style.display = 'none';
                     if (!d.canShip) {
-                        kargoExc.style.display = 'block';
+                        kargoExc.style.display = 'flex';
                         kargoExcText.textContent = d.reason || 'Bu il/ilçeye gönderim yapılamıyor.';
-                        kargoVal.innerHTML = '<span style="color:#b91c1c;font-weight:700;">—</span>';
+                        kargoVal.innerHTML = '<span class="fx-error">—</span>';
                         toplamVal.textContent = '—';
-                        if (checkoutBtn) { checkoutBtn.classList.add('disabled'); checkoutBtn.style.pointerEvents = 'none'; }
+                        if (checkoutBtn) { checkoutBtn.classList.add('is-disabled'); checkoutBtn.style.pointerEvents = 'none'; }
                         return;
                     }
                     var price = parseFloat(d.price || 0);
@@ -446,7 +450,7 @@
                     }
                     toplamVal.textContent = fmtTRY(baseTotal + price);
                     if (checkoutBtn) {
-                        checkoutBtn.classList.remove('disabled');
+                        checkoutBtn.classList.remove('is-disabled');
                         checkoutBtn.style.pointerEvents = '';
                         // Ödeme link'ine güncel kargo fiyatını ekle
                         try {

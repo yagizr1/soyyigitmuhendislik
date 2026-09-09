@@ -1,11 +1,27 @@
-/* Frues 1 Classic — sage green / Poppins / dark CTA. */
-.frues-site[data-theme="frues1-classic"] {
+/* Frues 1 Classic — sage green / Poppins / dark CTA.
+
+   JETONLAR NEDEN <html>'DE VE NEDEN YALNIZ AÇIK MODDA:
+   Bu blok eskiden `.frues-site[data-theme="..."]` yani <body> üzerindeydi. <body>'de
+   tanımlanan bir custom property, <html>'den gelen mirası tüm alt ağaç için ezer;
+   frues-tokens.css'in `:root[data-color-scheme="dark"]` bloğu bu yüzden hiçbir içeriğe
+   ulaşamıyordu ve koyu modda başlıklar koyu zeminde koyu kalıyordu (ölçülen kontrast 1.0).
+   Artık iki eksen ayrı: mod bağımsız olanlar `:root[data-theme]`, açık moda özgü palet
+   `[data-color-scheme="light"]`. Koyu modda palet ham `--brand-*` renklerinden
+   frues-tokens.css'te türetilir — tasarımın baştan beri amaçladığı davranış.
+
+   Semantic jeton (--primary/--secondary) yazılıyor, --brand-* DEĞİL: ham paleti sunucu
+   ThemeProfile'dan `:root` üzerine basıyor; buradan --brand-* yazmak daha yüksek
+   özgüllükte olduğu için panelden seçilen temayı sessizce ezerdi. */
+:root[data-theme="frues1-classic"] {
     --font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --cta-radius: 0;
+}
+
+:root[data-theme="frues1-classic"][data-color-scheme="light"] {
     --primary: #6b8e5a;
     --secondary: #fafaf7;
     --accent: #6b8e5a;
     --heading-color: #0f172a;
     --cta-bg: #1a1a1a;
     --cta-color: #ffffff;
-    --cta-radius: 0;
 }

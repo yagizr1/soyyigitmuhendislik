@@ -18,7 +18,7 @@
                     <a class="frues-blog-card" href="/blog/@post.Slug">
                         <div class="frues-blog-card-img">
                             @if (!string.IsNullOrEmpty(img))
-                            { <img src="@img" alt="@post.TitleTr" /> }
+                            { <img src="@img" alt="@post.TitleTr" loading="lazy" decoding="async" /> }
                             else
                             {
                                 <div class="frues-blog-card-placeholder">

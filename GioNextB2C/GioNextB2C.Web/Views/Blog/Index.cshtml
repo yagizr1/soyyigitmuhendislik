@@ -1,55 +1,83 @@
 @model List<GioNextB2C.Db.Entities.Concrete.BlogPost>
+@*
+    Blog listesi.
+
+    Vitrinde tema dili kullanmayan ikinci sayfaydı: Bootstrap `row/col-md-4`,
+    kart başına ~13 satır iç stil, başlıkta emoji (📝), görseli olmayan yazıda
+    tema paletiyle alakasız mor bir degrade (#667eea→#764ba2) ve sabit metin
+    renkleri (#6c757d, #adb5bd) — koyu modda hiçbiri uyum sağlamıyordu.
+
+    Anasayfadaki blog önizlemesinin bileşeni (frues-blog-card) zaten vardı;
+    liste artık aynı kartı kullanıyor.
+*@
 @{
     ViewBag.seoTitle = "Blog";
     ViewBag.seoDescription = "Son yazılar ve haberler";
     var culture = ViewBag.Culture as string ?? "tr";
+    var _trCulture = new System.Globalization.CultureInfo("tr-TR");
 }
 
-<div class="pub-container" style="padding:28px 16px 72px;">
-    <h1 style="font-weight: 700; margin-bottom: 8px;">📝 Blog</h1>
-    <p style="color: var(--text-secondary); margin-bottom: 32px;">Son yazılar (@ViewBag.TotalCount yazı)</p>
+<section class="frues-category">
+    <div class="pub-container">
+        <nav class="frues-breadcrumb">
+            <a href="/">Anasayfa</a>
+            <span class="frues-bc-sep">/</span>
+            <span class="frues-bc-current">Blog</span>
+        </nav>
 
-    @if (Model == null || !Model.Any())
-    {
-        <div style="text-align: center; padding: 80px 20px; background: var(--surface-2); border-radius: 16px;">
-            <div style="font-size: 4rem; margin-bottom: 16px;">📭</div>
-            <h4>Henüz yayınlanmış blog yazısı yok</h4>
-        </div>
-    }
-    else
-    {
-        <div class="row">
-            @foreach (var p in Model)
-            {
-                <div class="col-md-4 mb-4">
-                    <a href="/blog/@p.Slug" style="text-decoration: none; color: inherit;">
-                        <article style="background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-1); height: 100%;">
+        <h1 class="frues-category-title">Blog</h1>
+        <p class="frues-category-count">@ViewBag.TotalCount yazı</p>
+
+        @if (Model == null || !Model.Any())
+        {
+            <div class="frues-category-empty">
+                <div class="frues-category-empty-icon" aria-hidden="true"><i class="fa-regular fa-newspaper"></i></div>
+                <h3>Henüz yayınlanmış yazı yok</h3>
+                <p>Yeni yazılar yayınlandığında burada göreceksiniz.</p>
+            </div>
+        }
+        else
+        {
+            <div class="frues-blog-grid">
+                @foreach (var p in Model)
+                {
+                    var excerpt = p.Excerpt.Get(culture);
+                    <a href="/blog/@p.Slug" class="frues-blog-card">
+                        <div class="frues-blog-card-img">
                             @if (!string.IsNullOrWhiteSpace(p.CoverImagePath))
                             {
-                                <img src="@p.CoverImagePath" alt="@p.TitleTr" style="width:100%; height: 220px; object-fit: cover;" />
+                                <img src="@p.CoverImagePath" alt="@p.Title.Get(culture)" loading="lazy" decoding="async" />
                             }
                             else
                             {
-                                <div style="height:220px; background: linear-gradient(135deg,#667eea,#764ba2); display:flex; align-items:center; justify-content:center; color:#fff; font-size:3rem;">📝</div>
+                                @* Görseli olmayan yazı: tema renklerinden yumuşak bir yer tutucu.
+                                   Öncesinde markayla ilgisiz mor bir degrade basılıyordu. *@
+                                <div class="frues-blog-card-placeholder">
+                                    <svg viewBox="0 0 400 250" preserveAspectRatio="none" aria-hidden="true">
+                                        <rect width="400" height="250" fill="var(--surface-2)" />
+                                        <g fill="none" stroke="var(--border-strong)" stroke-width="6">
+                                            <rect x="140" y="80" width="120" height="90" rx="8" />
+                                            <path d="M160 110h80M160 130h80M160 150h50" />
+                                        </g>
+                                    </svg>
+                                </div>
                             }
-                            <div style="padding: 20px;">
-                                <h4 style="font-weight: 700; margin-bottom: 8px;">@p.Title.Get(culture)</h4>
-                                @{
-                                    var excerpt = p.Excerpt.Get(culture);
-                                    if (!string.IsNullOrWhiteSpace(excerpt))
-                                    {
-                                        <p style="color:#6c757d; font-size: 0.95rem; margin: 0;">@(excerpt.Length > 150 ? excerpt.Substring(0,150) + "..." : excerpt)</p>
-                                    }
-                                }
-                                <small style="color:#adb5bd; display:block; margin-top: 12px;">
-                                    @((p.PublishedDate ?? p.CreatedAt).ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")))
-                                    · 👁 @p.ViewCount görüntüleme
-                                </small>
+                        </div>
+                        <div class="frues-blog-card-body">
+                            <div class="frues-blog-card-meta">
+                                @((p.PublishedDate ?? p.CreatedAt).ToString("dd MMMM yyyy", _trCulture))
+                                · @p.ViewCount görüntüleme
                             </div>
-                        </article>
+                            <h2 class="frues-blog-card-title">@p.Title.Get(culture)</h2>
+                            @if (!string.IsNullOrWhiteSpace(excerpt))
+                            {
+                                <p class="frues-blog-card-excerpt">@(excerpt.Length > 150 ? excerpt.Substring(0, 150) + "…" : excerpt)</p>
+                            }
+                            <span class="frues-blog-card-cta">Yazıyı Oku →</span>
+                        </div>
                     </a>
-                </div>
-            }
-        </div>
-    }
-</div>
+                }
+            </div>
+        }
+    </div>
+</section>

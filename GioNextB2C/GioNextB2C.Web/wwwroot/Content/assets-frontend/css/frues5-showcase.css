@@ -1,15 +1,21 @@
-/* Frues 5 Showcase — gold / Manrope / grid hissi. */
-.frues-site[data-theme="frues5-showcase"] {
+/* Frues 5 Showcase — gold / Manrope / grid hissi.
+   Jeton yerleşimi ve açık/koyu ayrımının gerekçesi: frues1-classic.css başındaki not. */
+:root[data-theme="frues5-showcase"] {
     --font: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --cta-radius: 4px;
+}
+
+:root[data-theme="frues5-showcase"][data-color-scheme="light"] {
     --primary: #c9a646;
     --secondary: #faf8f2;
     --accent: #c9a646;
     --heading-color: #1a1a1a;
     --cta-bg: #c9a646;
     --cta-color: #1a1a1a;
-    --cta-radius: 4px;
 }
-.frues-site[data-theme="frues5-showcase"] .frues-hero { background: linear-gradient(180deg, #faf8f2 0%, #ffffff 100%); padding: 80px 0 80px; }
+
+/* Hero geçişi jetonlarla: sabit #faf8f2→#ffffff koyu modda beyaz bant bırakıyordu. */
+.frues-site[data-theme="frues5-showcase"] .frues-hero { background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%); padding: 80px 0 80px; }
 .frues-site[data-theme="frues5-showcase"] .frues-hero-cta { padding: 16px 36px; font-size: 0.78rem; }
 .frues-site[data-theme="frues5-showcase"] .frues-hero-image img { box-shadow: 0 30px 80px rgba(201,166,70,0.25); }
 .frues-site[data-theme="frues5-showcase"] .frues-products-grid { grid-template-columns: repeat(3, 1fr); }

@@ -584,6 +584,56 @@
                 </div>
             </div>
 
+            <div class="fs-section orange">
+                <div class="fs-head">
+                    <div class="fs-head-ico"><span class="material-icons">badge</span></div>
+                    <div>
+                        <h4>Ürün Kartında Görünen Bilgiler</h4>
+                        <p>
+                            Kartta ürün adının altında ne yazsın? Bu üç anahtar kapalıyken kart yalnız görsel ve ad gösteriyordu —
+                            fiyatı girilmemiş üründe hiçbir sonraki adım görünmüyordu.
+                        </p>
+                    </div>
+                </div>
+                <div class="fs-body">
+                    @{
+                        var ciFiyat = settings.CardPriceRequestLabel ?? true;
+                        var ciYuzde = settings.CardDiscountPercent ?? true;
+                        var ciStok = settings.CardStockBadge ?? true;
+                    }
+
+                    <div class="rb-row" style="grid-template-columns:auto 1fr;">
+                        <button class="rb-sw" style="@($"background:{(ciFiyat ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.CardPriceRequestLabel = !(settings.CardPriceRequestLabel ?? true))">
+                            <span style="@($"left:{(ciFiyat ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div>
+                            <span class="rb-ad">"Fiyat Alınız" yazısı</span>
+                            <div class="help">Fiyatı girilmemiş üründe adın altında yazar. Kapatırsanız o kartlarda fiyat satırı boş kalır ve bilgi yalnız fareyle üzerine gelince çıkan ipucunda görünür — dokunmatik cihazlarda hiç görünmez.</div>
+                        </div>
+                    </div>
+
+                    <div class="rb-row" style="grid-template-columns:auto 1fr;">
+                        <button class="rb-sw" style="@($"background:{(ciYuzde ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.CardDiscountPercent = !(settings.CardDiscountPercent ?? true))">
+                            <span style="@($"left:{(ciYuzde ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div>
+                            <span class="rb-ad">İndirim yüzdesi</span>
+                            <div class="help">İndirimli üründe fiyatın yanında <b>%40</b> gibi bir çip çıkar. Hızlı bakış penceresi bu yüzdeyi zaten gösteriyor.</div>
+                        </div>
+                    </div>
+
+                    <div class="rb-row" style="grid-template-columns:auto 1fr;">
+                        <button class="rb-sw" style="@($"background:{(ciStok ? "#16a34a" : "#ced4da")};")" @onclick="@(() => settings.CardStockBadge = !(settings.CardStockBadge ?? true))">
+                            <span style="@($"left:{(ciStok ? 25 : 3)}px;")"></span>
+                        </button>
+                        <div>
+                            <span class="rb-ad">"Tükendi" rozeti</span>
+                            <div class="help">Stok bakiyesi sıfır olan üründe rozet çıkar, görsel soluklaşır ve sepete ekleme yerine teklif butonu görünür. Kapatırsanız tükenmiş ürün de sepete eklenebilir görünür (sunucu yine reddeder).</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="fs-section purple">
                 <div class="fs-head">
                     <div class="fs-head-ico"><span class="material-icons">tips_and_updates</span></div>
@@ -845,16 +895,13 @@
                 <div class="fs-body">
                     <div class="fs-toggle"><input type="checkbox" id="cbFCat" checked="@(settings.FilterShowCategories ?? true)" @onchange="e => settings.FilterShowCategories = (bool)e.Value" /><label for="cbFCat">📁 Kategoriler + alt kategoriler (ağaç)</label></div>
                     <div class="fs-toggle"><input type="checkbox" id="cbFPrice" checked="@(settings.FilterShowPrice ?? true)" @onchange="e => settings.FilterShowPrice = (bool)e.Value" /><label for="cbFPrice">💰 Fiyat aralığı (slider)</label></div>
-                    <div class="fs-toggle"><input type="checkbox" id="cbFColor" checked="@(settings.FilterShowColor ?? false)" @onchange="e => settings.FilterShowColor = (bool)e.Value" /><label for="cbFColor">🎨 Renk (sadece seçili kategorilerde)</label></div>
-                    @if (settings.FilterShowColor ?? false)
-                    {
-                        <div class="form-row" style="margin-left:30px;margin-top:10px;">
-                            <label>Renk filtresinin görüneceği Kategori ID'leri (virgülle ayır)</label>
-                            <input type="text" @bind="settings.FilterColorCategoryIds" placeholder="örn: 12,15,22 — Giyim/Ayakkabı vb." />
-                            <div class="help">Boş bırakırsan TÜM kategorilerde görünür.</div>
-                        </div>
-                    }
-                    <div class="fs-toggle"><input type="checkbox" id="cbFTag" checked="@(settings.FilterShowTag ?? false)" @onchange="e => settings.FilterShowTag = (bool)e.Value" /><label for="cbFTag">🏷 Etiket / Tag</label></div>
+                    @* Renk ve Etiket anahtarları KALDIRILDI. İkisi de vitrinde görünüyordu
+                       ama süzme yapmıyordu: seçenekler view içinde koda gömülüydü
+                       ("Siyah/Beyaz/Yeşil...", "Hot/Yeni/Trend...") ve controller bu
+                       parametrelerle hiçbir sorgu kurmuyordu — müşteri renge tıklayınca
+                       sayfa yenileniyor, sonuç hiç değişmiyordu. Ürün-renk verisi
+                       olmadığı için çalışır hâle getirmek ayrı bir iş; o veri gelene
+                       kadar süzmeyen bir filtre göstermemek daha doğru. *@
                     <div class="fs-toggle"><input type="checkbox" id="cbFBrand" checked="@(settings.FilterShowBrand ?? true)" @onchange="e => settings.FilterShowBrand = (bool)e.Value" /><label for="cbFBrand">🏭 Marka</label></div>
                 </div>
             </div>

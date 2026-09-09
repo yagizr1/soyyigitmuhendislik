@@ -244,6 +244,24 @@ namespace GioNextB2C.Web
             });
             services.AddDataProtection();
             services.AddDistributedMemoryCache();
+            // Yanıt sıkıştırma. Ölçüm: canlıda bootstrap.css her istekte 228 KB
+            // sıkıştırmasız iniyordu ve hiçbir yanıtta content-encoding yoktu;
+            // yerel CSS+JS toplamı 752 KB. Brotli/gzip bunu tipik olarak 4-6 kata
+            // kadar küçültür ve ilk boyamayı görünür biçimde hızlandırır.
+            // EnableForHttps şart: site tamamen HTTPS üzerinden çalışıyor.
+            services.AddResponseCompression(o =>
+            {
+                o.EnableForHttps = true;
+                o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+                o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+                o.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes
+                    .Concat(new[] { "image/svg+xml", "application/json", "application/manifest+json" });
+            });
+            services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(
+                o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+            services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(
+                o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+
             services.AddMvc(options => options.EnableEndpointRouting = false)
                     .AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null)
                     .AddRazorRuntimeCompilation();
@@ -288,6 +306,12 @@ namespace GioNextB2C.Web
                 app.UseHsts();
             }
 
+            // 404 gibi gövdesiz durum kodlarını da markalı hata sayfasına yönlendir.
+            // Bu satır yoktu: olmayan bir ürün adresi bembeyaz, header'sız bir sayfa
+            // döndürüyordu (canlıda ölçüldü: /urun/olmayan-urun/999999 → 500, 0 bayt).
+            // ReExecute, URL'i değiştirmeden hata sayfasını render eder.
+            app.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}");
+
             // Security headers for all responses - EN ERKEN ÇALIŞMALI
             // Response başlamadan önce header'ları set etmek için en başta çalıştır
             app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -305,7 +329,24 @@ namespace GioNextB2C.Web
             app.UseSession();
             // Faz F — Beni Hatırla: kalıcı cookie'den session'ı rehydrate et
             app.UseMiddleware<GioNextB2C.Web.Middleware.RememberMeMiddleware>();
-            app.UseStaticFiles();
+            // Sıkıştırma statik dosyalardan ÖNCE olmalı, yoksa CSS/JS sıkıştırılmadan geçer.
+            app.UseResponseCompression();
+
+            // Statik dosyalara önbellek başlığı. Ölçüm: canlıda hiçbir statik yanıtta
+            // Cache-Control yoktu, yani her ziyarette 752 KB CSS/JS ve 3.4 MB görsel
+            // yeniden iniyordu. Sürümlü dosyalar (?v=...) uzun ömürlü; /uploads bir
+            // hafta, çünkü panelden aynı adla yeni dosya yüklenebiliyor.
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = ctx =>
+                {
+                    var path = ctx.Context.Request.Path.Value ?? "";
+                    var uploads = path.StartsWith("/uploads", StringComparison.OrdinalIgnoreCase);
+                    var seconds = uploads ? 604800 : 31536000;   // 7 gün : 1 yıl
+                    ctx.Context.Response.Headers["Cache-Control"] =
+                        "public,max-age=" + seconds + (uploads ? "" : ",immutable");
+                }
+            });
 
             // Kendi wwwroot'unda bulunamayan /uploads dosyalarını kurumsal sitenin
             // klasöründen sun. Veritabanı paylaşılıyor ama dosya sistemi paylaşılmıyor;
@@ -360,6 +401,10 @@ namespace GioNextB2C.Web
                 // ile reddetti — Settings tablosu 65535 baytlık satır sınırına dayanmış
                 // durumda. TEXT satırda yalnız işaretçi tutar (bkz. RibbonRequestText).
                 EnsureColumn(cs, "Settings", "ProductThumbsPosition", "TEXT NULL", logger);
+                // Ürün kartı bilgi katmanı — dördü de TINYINT(1), satır sınırına yüklenmesin.
+                EnsureColumn(cs, "Settings", "CardPriceRequestLabel", "TINYINT(1) NULL", logger);
+                EnsureColumn(cs, "Settings", "CardDiscountPercent", "TINYINT(1) NULL", logger);
+                EnsureColumn(cs, "Settings", "CardStockBadge", "TINYINT(1) NULL", logger);
                 EnsureColumn(cs, "Order", "ProductVariantId", "INT NULL", logger);
                 EnsureColumn(cs, "Order", "VariantSummary", "VARCHAR(255) NULL", logger);
                 foreach (var l in new[] { "En", "Ar", "De", "Fr", "Ru", "Es", "It" })

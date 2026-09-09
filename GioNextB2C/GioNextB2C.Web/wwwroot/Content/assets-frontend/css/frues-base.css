@@ -19,7 +19,16 @@ body.frues-site > .frues-footer { flex-shrink: 0; }
 
 .pub-container { max-width: 1400px; margin: 0 auto; padding: 0 24px; }
 
-.frues-site a { color: inherit; text-decoration: none; }
+/* :where() ŞART — ÖZGÜLLÜĞÜ SIFIR. Bu kural `.frues-site a` olarak yazıldığında
+   (0,2,0) özgüllüğe sahipti ve tek sınıflı buton kurallarını (0,1,0) YENİYORDU:
+   bağlantı biçimindeki her buton kendi rengi yerine ebeveyninin rengini alıyordu.
+   Kodda bunun izi de var — .frues-hero-cta, .frues-card-cta, .frues-promo-cta,
+   .frues-cart-empty-cta gibi kurallar rengi `!important` ile yazmak zorunda kalmış.
+   Yazılmayanlar sessizce kırılıyordu: .frues-filter-clearall-btn koyu modda açık
+   zeminde açık yazı veriyordu (ölçülen kontrast ~1.1), .frues-blog-card-cta primary
+   rengini hiç almıyordu. :where() ile kural "varsayılan" hâline geliyor: sınıflı bir
+   kural varsa o kazanıyor, yoksa bağlantı yine miras alıyor. */
+:where(.frues-site) a { color: inherit; text-decoration: none; }
 .frues-site img { max-width: 100%; height: auto; display: block; }
 .frues-site button { font-family: inherit; }
 
@@ -97,16 +106,16 @@ body.frues-site > .frues-footer { flex-shrink: 0; }
 .frues-mobile-nav-group[open] summary { background: var(--surface-2); color: var(--primary); }
 .frues-mobile-nav-group[open] summary .material-icons { transform: rotate(180deg); }
 .frues-mobile-nav-subs { background: var(--surface-2); padding: 4px 0; }
-.frues-mobile-nav-sublink { display: block; padding: 12px 36px; color: #4b5563; font-size: .92rem; text-decoration: none; }
+.frues-mobile-nav-sublink { display: block; padding: 12px 36px; color: var(--text-secondary); font-size: .92rem; text-decoration: none; }
 .frues-mobile-nav-sublink:hover { background: #f3f4f6; color: var(--primary); }
 .frues-mobile-drawer-foot { padding: 14px 20px 20px; border-top: 1px solid #e5e7eb; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
-.frues-mobile-drawer-foot-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: #374151; font-size: .92rem; font-weight: 600; text-decoration: none; border-radius: 8px; }
+.frues-mobile-drawer-foot-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: var(--text-primary); font-size: .92rem; font-weight: 600; text-decoration: none; border-radius: 8px; }
 .frues-mobile-drawer-foot-link:hover { background: var(--surface); color: var(--primary); }
 .frues-mobile-drawer-foot-link .material-icons-outlined { font-size: 20px; }
 
 /* Mobil alt sabit nav bar */
 .frues-mobile-bottombar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid #e5e7eb; box-shadow: 0 -4px 12px rgba(0,0,0,0.06); justify-content: space-around; align-items: center; padding: 6px 0 max(6px, env(safe-area-inset-bottom)); z-index: 3000; height: 64px; }
-.frues-mobile-bottombar-btn { flex: 1; background: none; border: none; cursor: pointer; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #6b7280; text-decoration: none; font-size: .68rem; font-weight: 600; position: relative; }
+.frues-mobile-bottombar-btn { flex: 1; background: none; border: none; cursor: pointer; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text-secondary); text-decoration: none; font-size: .68rem; font-weight: 600; position: relative; }
 .frues-mobile-bottombar-btn .material-icons-outlined { font-size: 24px; color: var(--text-primary); }
 .frues-mobile-bottombar-btn:hover, .frues-mobile-bottombar-btn:active { color: var(--primary); }
 .frues-mobile-bottombar-btn:hover .material-icons-outlined, .frues-mobile-bottombar-btn:active .material-icons-outlined { color: var(--primary); }
@@ -193,17 +202,16 @@ body.frues-site > .frues-footer { flex-shrink: 0; }
 .frues-megamenu-all:hover { text-decoration: underline; }
 
 @media (max-width: 1400px) { .frues-megamenu-grid { grid-template-columns: repeat(6, 1fr); } }
-@media (max-width: 1200px) { .frues-megamenu { display: none; } }
+@media (max-width: 1199px) { .frues-megamenu { display: none; } }
 
 .frues-icons { display: flex; gap: 4px; align-items: center; }
 .frues-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: var(--text-primary); transition: background 0.18s; }
 .frues-icon-btn:hover { background: rgba(0,0,0,0.05); }
 .frues-icon-btn svg { display: block; }
 
-/* Cart badge — yeşil daire + beyaz sayı (Shopify demo birebir) */
-.frues-bag-badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--primary); color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-.frues-fav-badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--primary); color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }
-.frues-puan-badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; background: #f59e0b; color: #fff; border-radius: 999px; font-size: .68rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+/* Rozetler (sepet / favori / puan) AŞAĞIDA, ikon düğmelerinin yanında tanımlı.
+   Burada bir kez daha tanımlıydılar; sonra gelen blok kazandığı için bu üç kural
+   ölüydü — üstelik jetonlu (var(--primary)) sürüm ölü olan taraftı. Silindi. */
 
 /* ============ Cart drawer — sağdan slide-in panel (Shopify Frues stil) ============ */
 .frues-cart-drawer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
@@ -369,15 +377,15 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-search-bar.open { max-height: 800px; padding: 14px 0 0; overflow: visible; }
 .frues-icon-fav { position: relative; }
 .frues-icon-fav i { color: var(--text-primary); transition: color 0.18s, transform 0.18s; }
-.frues-icon-fav:hover i { transform: scale(1.15); color: #e02d3c; }
-.frues-icon-fav.has-fav i { color: #e02d3c; }
-.frues-fav-badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; background: #e02d3c; color: #fff; border-radius: 999px; font-size: 0.66rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(224,45,60,0.35); border: 2px solid #fff; line-height: 1; }
+.frues-icon-fav:hover i { transform: scale(1.15); color: var(--danger); }
+.frues-icon-fav.has-fav i { color: var(--danger); }
+.frues-fav-badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; background: var(--danger); color: #fff; border-radius: 999px; font-size: 0.66rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.28); border: 2px solid var(--surface); line-height: 1; }
 
 .frues-icon-puan { position: relative; }
 .frues-icon-puan i { color: var(--text-primary); transition: color 0.18s, transform 0.18s; }
 .frues-icon-puan:hover i { transform: scale(1.15); color: #ff9800; }
 .frues-icon-puan.has-puan i { color: #ff9800; }
-.frues-puan-badge { position: absolute; top: -2px; right: -4px; min-width: 22px; height: 18px; padding: 0 6px; background: linear-gradient(135deg,#ff9800,#e65100); color: #fff; border-radius: 999px; font-size: 0.62rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(230,81,0,0.35); border: 2px solid #fff; line-height: 1; }
+.frues-puan-badge { position: absolute; top: -2px; right: -4px; min-width: 22px; height: 18px; padding: 0 6px; background: linear-gradient(135deg,#ff9800,#e65100); color: #fff; border-radius: 999px; font-size: 0.62rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(230,81,0,0.35); border: 2px solid var(--surface); line-height: 1; }
 
 /* Frues dil seçici — flag pill + dropdown */
 .frues-lang-switch { position: relative; display: inline-flex; align-items: center; margin: 0 4px; }
@@ -894,7 +902,11 @@ body.frues-cart-drawer-open { overflow: hidden; }
 .frues-hero-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,0.18); cursor: pointer; transition: 0.2s; }
 .frues-hero-dot.active { width: 28px; border-radius: 4px; background: var(--primary); }
 
-@media (max-width: 1200px) { .frues-header { display: none; } }
+/* 1199px, 1200px DEĞİL. Mobil header'ı açan blok (yukarıda) max-width:1199px
+   kullanıyor; burası 1200px olduğu için tam 1200px genişlikte masaüstü header'ı
+   gizleniyor ama mobil header açılmıyordu — o tek genişlikte sayfada hiç header
+   olmuyordu. İki eşik hizalandı. */
+@media (max-width: 1199px) { .frues-header { display: none; } }
 @media (max-width: 991px) {
     .frues-hero-grid { grid-template-columns: 1fr; gap: 28px; min-height: auto; }
     .frues-hero-title { font-size: 2.4rem; letter-spacing: -1px; }
@@ -970,9 +982,18 @@ body[data-ribbon-discount="off"] .frues-quickview-save-badge { display: none !im
 /* Kırpma çerçevede DEĞİL linkte: görsel yakınlaşması ve indirim şeridi yine kırpılıyor,
    ama hover aksiyonlarının ipuçları kartın dışına taşabiliyor. Önceden çerçeve
    overflow:hidden olduğu için dar kartlarda (5-6 sütun) ipucunun solu kesiliyordu. */
-.frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 0; background: var(--surface); }
+/* min-height: 0 ŞART. Kart bir flex kolonu, çerçeve de onun öğesi; flex öğesinin
+   varsayılan min-height:auto'su içeriğin doğal boyunu taban yapıyor ve aspect-ratio'yu
+   eziyor. Görselin height:100%'ü çerçevenin oranından türeyen bir yükseklikle döngüye
+   girdiği için tarayıcı görselin kendi oranına düşüyordu: 251px'lik kolonda 608x1080
+   bir fotoğraf çerçeveyi 420px'e çıkarıyor, kart 482px oluyor ve ürünün altında beyaz
+   bir bant kalıyordu. Bu, .frues-category'de min-width:0 ile çözdüğümüz tuzağın dikey
+   kardeşi — kaldırma. */
+.frues-card-img-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; min-height: 0; border-radius: 0; background: var(--surface); }
 .frues-card-img-link { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
-.frues-card-img-frame img { width: 100%; height: 100%; object-fit: contain; padding: 16px; transition: transform 0.55s cubic-bezier(.2,.6,.2,1), opacity .45s ease; }
+/* padding 8px: kaynak dosyaların kendi beyaz kenarı zaten geniş, üstüne 16px binince
+   ürün kare çerçevede küçücük kalıyordu. */
+.frues-card-img-frame img { width: 100%; height: 100%; object-fit: contain; padding: 8px; transition: transform 0.55s cubic-bezier(.2,.6,.2,1), opacity .45s ease; }
 
 /* Galeride ikinci görsel varsa kart üzerine gelince yumuşakça ona geçilir.
    Yoksa markup'a hiç basılmıyor, dolayısıyla ek istek de olmuyor. */
@@ -995,8 +1016,8 @@ body[data-card-hover="both"] .frues-product-card:hover .frues-card-img-frame img
 .frues-product-card:hover .frues-card-fav-left,
 .frues-card-img-frame:hover .frues-card-fav-left,
 .frues-product-card:focus-within .frues-card-fav-left { opacity: 1 !important; pointer-events: auto !important; }
-.frues-card-fav-left:hover { background: #e74c3c; color: #fff; transform: scale(1.08); }
-.frues-card-fav-left.active { background: #e74c3c; color: #fff; }
+.frues-card-fav-left:hover { background: var(--danger); color: #fff; transform: scale(1.08); }
+.frues-card-fav-left.active { background: var(--danger); color: #fff; }
 .frues-card-fav-left.active svg { fill: currentColor; }
 .frues-card-fav-left[data-tip]:hover::before { content: attr(data-tip); position: absolute; top: 50%; left: calc(100% + 8px); transform: translateY(-50%); background: var(--btn-dark-bg); color: var(--btn-dark-color); font-size: .68rem; font-weight: 600; padding: 5px 10px; border-radius: 3px; white-space: nowrap; pointer-events: none; z-index: 100; }
 
@@ -1333,13 +1354,15 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-category .frues-category-toolbar { padding: var(--sp-1) 0 var(--sp-3); }
 
 .frues-category { padding-bottom: 60px; background: var(--surface); }
-.frues-category-hero { background: linear-gradient(135deg, var(--secondary) 0%, #fff 100%); padding: 40px 0 50px; margin-bottom: 24px; }
+/* Degradenin bitiş rengi sabit #fff değil: koyu modda kategori/arama başlığı bandı
+   sağa doğru beyaza dönüyordu. */
+.frues-category-hero { background: linear-gradient(135deg, var(--secondary) 0%, var(--surface) 100%); padding: 40px 0 50px; margin-bottom: 24px; }
 .frues-category-title { font-size: 2.2rem; font-weight: 800; margin: 18px 0 6px; color: var(--text-primary); letter-spacing: -0.5px; }
 .frues-category-count { color: var(--text-secondary); font-size: 0.95rem; margin: 0; }
 
 .frues-category-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 20px; gap: 16px; }
 .frues-filter-toggle { display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; background: var(--surface); border: 1.5px solid var(--text-primary); color: var(--text-primary); border-radius: 999px; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: all 0.15s; position: relative; }
-.frues-filter-toggle:hover { background: var(--text-primary); color: #fff; }
+.frues-filter-toggle:hover { background: var(--btn-dark-bg); color: var(--btn-dark-color); }
 .frues-filter-toggle i { font-size: 0.92rem; }
 .frues-filter-badge { background: var(--primary); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; min-width: 22px; text-align: center; }
 .frues-category-toolbar-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
@@ -1431,11 +1454,11 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-price-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); }
 .frues-filter-price-range input[type="range"] { position: absolute; top: 16px; left: 0; right: 0; width: 100%; appearance: none; -webkit-appearance: none; background: transparent; pointer-events: none; }
 .frues-filter-price-range input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: #e5e7eb; border-radius: 999px; }
-.frues-filter-price-range input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--text-primary); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; pointer-events: auto; margin-top: -8px; }
-.frues-filter-price-range input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--text-primary); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; pointer-events: auto; }
+.frues-filter-price-range input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); border: 3px solid var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; pointer-events: auto; margin-top: -8px; }
+.frues-filter-price-range input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--primary); border: 3px solid var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; pointer-events: auto; }
 .frues-filter-price-vals { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px; flex-wrap: wrap; }
 .frues-filter-price-vals strong { color: var(--text-primary); font-weight: 700; }
-.frues-filter-price-apply { width: 100%; padding: 9px 14px; background: var(--text-primary); color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.5px; cursor: pointer; transition: filter 0.15s; }
+.frues-filter-price-apply { width: 100%; padding: 9px 14px; background: var(--btn-dark-bg); color: var(--btn-dark-color); border: none; border-radius: 8px; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.5px; cursor: pointer; transition: filter 0.15s; }
 .frues-filter-price-apply:hover { filter: brightness(1.2); }
 
 .frues-filter-colors { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1450,7 +1473,7 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-filter-tag-chip input { position: absolute; opacity: 0; pointer-events: none; }
 .frues-filter-tag-chip span { display: inline-block; padding: 6px 14px; font-size: 0.78rem; border: 1px solid #d1d5db; border-radius: 999px; color: var(--text-secondary); transition: all 0.12s; background: var(--surface); }
 .frues-filter-tag-chip:hover span { border-color: var(--text-primary); color: var(--text-primary); }
-.frues-filter-tag-chip.active span { background: var(--text-primary); color: #fff; border-color: var(--text-primary); }
+.frues-filter-tag-chip.active span { background: var(--btn-dark-bg); color: var(--btn-dark-color); border-color: var(--btn-dark-bg); }
 
 .frues-filter-brands { list-style: none; padding: 0; margin: 0; max-height: 250px; overflow-y: auto; }
 .frues-filter-brand-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font-size: 0.86rem; color: var(--text-secondary); border-radius: 6px; transition: background 0.12s; }
@@ -1502,13 +1525,13 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
 .frues-category-empty-icon i { font-size: 2.2rem; }
 .frues-category-empty h3 { font-size: 1.25rem; font-weight: 800; color: var(--heading-color); margin: 0 0 8px; }
 .frues-category-empty p { margin: 0 auto 20px; max-width: 380px; line-height: 1.55; }
-.frues-filter-clearall-btn { display: inline-block; padding: 10px 22px; background: var(--text-primary); color: #fff; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 0.85rem; }
+.frues-filter-clearall-btn { display: inline-block; padding: 10px 22px; background: var(--btn-dark-bg); color: var(--btn-dark-color); border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 0.85rem; }
 .frues-filter-clearall-btn:hover { background: var(--primary); }
 
 .frues-pagination { display: flex; justify-content: center; gap: 6px; margin-top: 40px; }
 .frues-page-link { padding: 9px 14px; min-width: 38px; text-align: center; background: var(--surface); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); text-decoration: none; font-weight: 600; font-size: 0.88rem; transition: all 0.15s; }
 .frues-page-link:hover { background: var(--secondary); border-color: var(--text-primary); }
-.frues-page-link.active { background: var(--text-primary); color: #fff; border-color: var(--text-primary); }
+.frues-page-link.active { background: var(--btn-dark-bg); color: var(--btn-dark-color); border-color: var(--btn-dark-bg); }
 
 /* Drawer modu — overlay olarak açılır, grid kaymaz */
 .frues-category[data-filter-mode="drawer"] .frues-category-wrap.filter-open .frues-category-grid-row { grid-template-columns: 1fr; }
@@ -1648,3 +1671,170 @@ body[data-tooltip-style="outline"] [data-tip]:hover::before { transform: transla
         background: rgba(0,0,0,0.45);
     }
 }
+
+/* ============================================================================
+   DOKUNMA HEDEFLERİ — yalnız dokunmatik genişliklerde büyütülür.
+
+   Ölçülen: sepet adet düğmeleri 28x28, hızlı bakış adedi ve çapraz satış okları
+   32x32, filtre kapatma 32x32, çekmece/hızlı bakış kapatma 36x36. WCAG 2.5.5
+   44px önerir, 40px yaygın taban. Bunların en kritiği sepet adet düğmesi:
+   birincil ticaret kontrolü ve mobil çekmecede başparmakla kullanılıyor.
+
+   Masaüstü ölçüleri BİLİNÇLİ olarak değiştirilmiyor — onaylanmış tasarımın
+   oranları korunsun; büyütme yalnız fare olmayan / dar ekranlarda geçerli.
+   ========================================================================== */
+@media (hover: none), (max-width: 768px) {
+    .frues-cart-qty-btn { width: 40px; height: 40px; }
+    .frues-quickview-qty button { width: 40px; height: 40px; }
+    .frues-cart-crossell-arrow { width: 40px; height: 40px; }
+    .frues-filter-close { width: 40px; height: 40px; }
+    .frues-cart-drawer-close { width: 40px; height: 40px; }
+    .frues-quickview-close { width: 40px; height: 40px; }
+    .frues-card-action { width: 40px; height: 40px; }
+    .frues-card-fav-left { width: 40px; height: 40px; }
+    .frues-lang-btn { height: 40px; }
+    .frues-page-link { min-width: 40px; padding: 11px 14px; }
+    /* Karusel noktaları: görünen boyut aynı kalır, tıklama alanı büyür */
+    .frues-hero-dot, .frues2-dot, .frues4-dot { position: relative; }
+    .frues-hero-dot::after, .frues2-dot::after, .frues4-dot::after {
+        content: ""; position: absolute; inset: -14px;
+    }
+}
+
+/* ============================================================================
+   BLOG — liste kartı özeti ve yazı sayfası.
+   Blog sayfaları tema dili kullanmıyordu (Bootstrap ızgarası, emoji başlık, sabit
+   metin renkleri, markayla ilgisiz mor degrade). Liste anasayfanın
+   frues-blog-card bileşenine bağlandı; aşağıdakiler eksik olan parçalar.
+   ========================================================================== */
+.frues-blog-card-excerpt {
+    font-size: var(--fs-body); line-height: 1.55; color: var(--text-secondary);
+    margin: 0 0 16px;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.frues-article { max-width: 860px; margin: 0 auto; }
+.frues-article-cover {
+    width: 100%; aspect-ratio: 16 / 8; overflow: hidden;
+    border-radius: 16px; background: var(--surface-2); margin-bottom: 28px;
+}
+.frues-article-cover img { width: 100%; height: 100%; object-fit: cover; }
+.frues-article-title {
+    font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 800; letter-spacing: -0.6px;
+    line-height: 1.2; color: var(--heading-color); margin: 0 0 12px; font-family: var(--font);
+}
+.frues-article-meta {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: var(--fs-meta); color: var(--text-muted); margin: 0 0 26px;
+}
+.frues-article-lead {
+    font-size: 1.1rem; line-height: 1.65; color: var(--text-secondary);
+    border-left: 3px solid var(--primary); padding-left: 18px; margin: 0 0 28px;
+}
+.frues-article-related { margin-top: 64px; padding-top: 40px; border-top: 1px solid var(--divider); }
+
+@media (max-width: 768px) {
+    .frues-article-cover { aspect-ratio: 3 / 2; border-radius: 12px; margin-bottom: 20px; }
+    .frues-article-lead { font-size: 1rem; padding-left: 14px; }
+}
+
+/* Footer "Yardım" kolonundaki eylem bağlantısı. Eskiden bu kolon "Bülten"di ve
+   içinde ne input ne buton vardı — abone olunacak hiçbir şey yoktu. */
+.frues-footer-help-cta {
+    display: inline-flex; width: fit-content; align-items: center; gap: 8px; margin-top: 14px;
+    padding: 9px 16px; border-radius: 999px;
+    border: 1px solid var(--border-strong); color: var(--text-primary);
+    font-size: var(--fs-meta); font-weight: 600; text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.frues-footer-help-cta:hover { background: var(--btn-dark-bg); color: var(--btn-dark-color); border-color: var(--btn-dark-bg); }
+
+/* ============================================================================
+   ÜRÜN KARTI BİLGİ KATMANI — indirim yüzdesi ve tükendi rozeti.
+   Kartta ad dışında hiçbir bilgi görünmüyordu: canlıda listelenen ürünlerin
+   hiçbirinde fiyat yok ve fiyat satırı 0px yükseklikte boş kalıyordu. Üçü de
+   Ayarlar → Ürün Kartı altından kapatılabilir.
+   ========================================================================== */
+.frues-card-disc-chip {
+    flex: 0 0 auto;
+    padding: 2px 7px; border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    color: var(--danger);
+    font-size: var(--fs-eyebrow); font-weight: 800; line-height: 1.5;
+    letter-spacing: .2px;
+}
+
+.frues-card-soldout-badge {
+    position: absolute; top: 14px; right: 14px; z-index: 6;
+    padding: 5px 12px; border-radius: 999px;
+    background: var(--btn-dark-bg); color: var(--btn-dark-color);
+    font-size: var(--fs-eyebrow); font-weight: 800; letter-spacing: .6px;
+    text-transform: uppercase;
+    box-shadow: 0 3px 10px rgba(0,0,0,.18);
+}
+/* Tükenmiş ürünün görseli soluk: rozet tek başına yeterince okunmuyordu. */
+.frues-product-card:has(.frues-card-soldout-badge) .frues-card-img-frame img { opacity: .55; }
+
+/* ============================================================================
+   AKTİF FİLTRE ÇİPLERİ ve FİLTRE YÜKLENME DURUMU
+
+   Başlıkta yalnız "N ürün bulundu • 3 aktif filtre" yazıyordu: hangi filtrelerin
+   açık olduğu görünmüyor, birini kaldırmanın tek yolu kenar çubuğunu yeniden açmak
+   ya da hepsini temizlemekti. Ayrıca her filtre tıklaması tam sayfa GET'i olduğu
+   için ekran beyaz bir flaşla yenileniyor, hiçbir yükleniyor işareti yoktu.
+   ========================================================================== */
+.frues-active-filters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 0 0 20px;
+}
+.frues-active-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 12px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border-color);
+    color: var(--text-primary); text-decoration: none;
+    font-size: var(--fs-meta); font-weight: 600;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.frues-active-chip i { font-size: 0.7rem; opacity: .55; }
+.frues-active-chip:hover { background: var(--btn-dark-bg); color: var(--btn-dark-color); border-color: var(--btn-dark-bg); }
+.frues-active-chip:hover i { opacity: 1; }
+.frues-active-clear {
+    font-size: var(--fs-meta); font-weight: 700; color: var(--text-secondary);
+    text-decoration: underline; margin-left: 4px;
+}
+.frues-active-clear:hover { color: var(--primary); }
+
+/* Filtre gönderilirken ızgara sönümlenir — sayfanın yenilendiği belli olsun. */
+.frues-category-wrap.is-loading .frues-pgrid,
+.frues-category-wrap.is-loading .frues-pagination { opacity: .45; pointer-events: none; transition: opacity .18s ease; }
+.frues-category-wrap.is-loading .frues-filter-sidebar { pointer-events: none; }
+.frues-filter-loading {
+    position: fixed; left: 50%; top: 96px; transform: translateX(-50%);
+    display: none; align-items: center; gap: 9px; z-index: 60;
+    padding: 10px 18px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-2);
+    font-size: var(--fs-meta); font-weight: 600; color: var(--text-primary);
+}
+.frues-category-wrap.is-loading .frues-filter-loading { display: inline-flex; }
+.frues-filter-loading::before {
+    content: ""; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--border-strong); border-top-color: var(--primary);
+    animation: fruesSpin 0.7s linear infinite;
+}
+@keyframes fruesSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .frues-filter-loading::before { animation: none; }
+}
+
+/* Aramada sonuç yoksa gösterilen ipuçları ve eylemler. Öncesinde yalnız genel bir
+   "ürün bulunamadı" metni vardı; ne arandığı yazmıyor, öneri de verilmiyordu. */
+.frues-empty-tips {
+    list-style: none; padding: 0; margin: 0 auto 22px; max-width: 420px;
+    text-align: left; display: grid; gap: 8px;
+}
+.frues-empty-tips li { display: flex; align-items: flex-start; gap: 9px; font-size: var(--fs-body); color: var(--text-secondary); }
+.frues-empty-tips i { color: var(--primary); font-size: 0.72rem; margin-top: 5px; }
+.frues-empty-actions { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.frues-empty-link { font-size: var(--fs-meta); font-weight: 600; color: var(--text-secondary); text-decoration: underline; }
+.frues-empty-link:hover { color: var(--primary); }

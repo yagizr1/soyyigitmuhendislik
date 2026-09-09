@@ -10,6 +10,21 @@
      · 4 kırılma noktası: 1200 / 991 / 768 / 480
    ========================================================================== */
 
+/* ============================================================================
+   [hidden] SIFIRLAMASI — !important ŞART, KALDIRMA.
+
+   Tarayıcının kendi stil sayfası `[hidden] { display: none }` diyor ama bu, bir
+   sınıf kuralındaki `display: flex/block`'a özgüllükte YENİLİR. Bugüne dek bu
+   boşluğu Bootstrap'in `[hidden] { display: none !important }` kuralı kapatıyordu;
+   Bootstrap layout'tan çıkarıldığında ürün detayındaki ışık kutusu
+   (.frues-pd-lightbox — `hidden` niteliği + `display:flex`) sayfa açılışında
+   kalıcı olarak AÇIK kaldı ve tüm sayfayı kapattı. Aynı desen fatura adresi
+   bloğunda, teklif penceresinde ve header'da da kullanılıyor.
+
+   Bu dosya her iki layout tarafından yükleniyor, yani kural her yerde geçerli.
+   ========================================================================== */
+[hidden] { display: none !important; }
+
 /* ---------------------------------------------------------------- sayfa kabuğu */
 .fx-page { padding: 28px 0 72px; background: var(--body-bg); min-height: 55vh; }
 .fx-breadcrumb { font-size: .82rem; color: var(--text-secondary); margin-bottom: 16px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -91,6 +106,26 @@
 .fx-info-list li > span:last-child { color: var(--text-primary); font-weight: 600; text-align: right; }
 
 .fx-line__body { min-width: 0; }
+/* ---------------------------------------------------------------- sipariş onayı
+   Onay sayfası 48 satırlık bir <style> bloğuyla geliyordu ve tamamı ölüydü: blok
+   .gn-success-* tanımlarken markup fx-* kullanıyordu. Görünen sonuç padding'siz bir
+   kart, çıplak <h1> ve Bootstrap mavisi bir buton oluyordu. Bileşen artık burada. */
+.fx-success { max-width: 560px; margin: 0 auto; text-align: center; padding: 46px 36px; animation: fx-success-in .35s ease-out; }
+@keyframes fx-success-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.fx-success__ic {
+    width: 96px; height: 96px; margin: 0 auto 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 42px; background: var(--success); color: var(--on-success, var(--surface));
+    box-shadow: 0 16px 32px color-mix(in srgb, var(--success) 32%, transparent);
+    animation: fx-success-pop .5s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes fx-success-pop { from { transform: scale(.3); } to { transform: scale(1); } }
+.fx-success h1 { font-size: 1.6rem; font-weight: 700; color: var(--heading-color); margin: 0 0 10px; }
+.fx-success p { color: var(--text-secondary); font-size: .9rem; line-height: 1.55; margin: 0 0 20px; }
+@media (prefers-reduced-motion: reduce) {
+    .fx-success, .fx-success__ic { animation: none; }
+}
+
 .fx-success-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
 .fx-hint { font-size: .76rem; color: var(--text-muted); margin-top: 5px; }
 .fx-error { font-size: .78rem; color: var(--danger); margin-top: 5px; }
@@ -105,10 +140,120 @@
     transition: border-color .16s ease, background .16s ease, transform .16s ease;
 }
 .fx-tile:hover { border-color: var(--primary); transform: translateY(-1px); }
-.fx-tile.is-active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+/* Seçili durum iki yoldan: JS'in eklediği .is-active ve doğrudan radyonun kendisi.
+   :has() olmadan seçim yalnız JS sınıf ekleyebildiği zaman görünüyordu; dinamik
+   basılan satırlarda (ya da JS hiç çalışmazsa) kutucuk seçili görünmüyordu. */
+.fx-tile.is-active,
+.fx-tile:has(input[type="radio"]:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .fx-tile__title { font-weight: 600; }
 .fx-tile__desc { font-size: .78rem; color: var(--text-secondary); margin-top: 2px; }
 .fx-tile__right { margin-left: auto; font-weight: 700; color: var(--primary); }
+
+/* Havale ve Kapıda ödeme adımlarındaki banka/kargo seçimi. Bu iki sayfa markup'ta
+   `gn-opt-item` / `gn-kargo-item` yazıyordu ama hem CSS'leri hem JS'leri `.fx-tile`
+   arıyordu: seçenekler madde imli çıplak liste olarak çıkıyor ve satıra tıklamak
+   seçmiyordu. Kutucuk zaten yukarıda tanımlıydı; eksik olan yalnız şu üç parça. */
+.fx-tile-list { list-style: none; padding: 0; margin: 0; }
+.fx-tile-list .fx-tile:last-child { margin-bottom: 0; }
+/* Radyo düğmesi gizli ama klavyeye açık: odaklandığında halka kutucuğun kendisinde
+   çıkıyor, yoksa klavyeyle gezen kullanıcı nerede olduğunu göremiyor. */
+.fx-tile { position: relative; }
+.fx-tile input[type="radio"] { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.fx-tile:has(input[type="radio"]:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fx-tile__radio {
+    width: 20px; height: 20px; flex-shrink: 0; position: relative;
+    border: 2px solid var(--border-strong); border-radius: 50%;
+    transition: border-color .16s ease;
+}
+.fx-tile.is-active .fx-tile__radio,
+.fx-tile:has(input[type="radio"]:checked) .fx-tile__radio { border-color: var(--primary); }
+.fx-tile.is-active .fx-tile__radio::after,
+.fx-tile:has(input[type="radio"]:checked) .fx-tile__radio::after {
+    content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary);
+}
+.fx-tile__ic {
+    width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+}
+.fx-tile__body { flex: 1; min-width: 0; }
+/* IBAN gibi kod alanları: eşit genişlikli yazı tipi okumayı kolaylaştırıyor */
+.fx-tile__code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .3px; }
+
+/* ---------------------------------------------------------------- onay kutusu
+   Adres sayfası bunu `gn-check` adıyla çağırıyordu ve o sınıf hiçbir dosyada
+   tanımlı değildi: "Fatura adresim farklı" ve mesafeli satış sözleşmesi onayı
+   çıplak bir checkbox + hizasız etiket olarak çıkıyordu. */
+/* Bölüm etiketi — "Ödeme Yöntemi" gibi küçük başlıklar. Tipografi ölçeğinden. */
+.fx-eyebrow { font-size: var(--fs-eyebrow); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-secondary); }
+
+.fx-check { display: flex; align-items: flex-start; gap: 9px; font-size: .84rem; line-height: 1.45; }
+.fx-check input[type="checkbox"] { width: 17px; height: 17px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
+.fx-check label { margin: 0; cursor: pointer; color: var(--text-primary); font-weight: 500; }
+.fx-check a { color: var(--primary); font-weight: 600; }
+
+/* Radyo grubu — fatura tipi gibi iki seçenekli satırlar */
+.fx-radio-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.fx-radio-row label { display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font-weight: 600; font-size: .86rem; }
+.fx-radio-row input[type="radio"] { margin: 0; accent-color: var(--primary); cursor: pointer; }
+
+/* ---------------------------------------------------------------- özet ürün listesi */
+.fx-summary-products { list-style: none; padding: 0; margin: 0 0 12px; }
+.fx-summary-products li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: .82rem; }
+.fx-summary-products li + li { border-top: 1px solid var(--divider); }
+.fx-summary-products .name { min-width: 0; color: var(--text-primary); }
+.fx-summary-products .name small { display: block; font-size: .72rem; color: var(--text-muted); }
+.fx-summary-products .price { white-space: nowrap; font-weight: 600; color: var(--text-primary); }
+
+/* ---------------------------------------------------------------- kupon alanı
+   Sepet SAYFASINDA kupon girişi hiç yoktu — yalnız çekmecede vardı. */
+.fx-coupon { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider); }
+.fx-coupon__row { display: flex; gap: 8px; margin-top: 6px; }
+.fx-coupon__row input {
+    flex: 1; min-width: 0; padding: 11px 14px; font-size: .88rem; font-family: inherit;
+    color: var(--text-primary); background: var(--surface);
+    border: 1px solid var(--border-color); border-radius: 10px;
+}
+.fx-coupon__row input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
+.fx-coupon__applied {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 14px; border-radius: 10px;
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
+    font-size: .84rem; color: var(--text-primary);
+}
+.fx-coupon__remove {
+    background: none; border: none; cursor: pointer; font: inherit; font-weight: 600;
+    color: var(--danger); text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- bilgi bandı */
+.fx-notice {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 18px;
+    padding: 16px 20px; border-radius: 14px;
+    background: color-mix(in srgb, var(--info) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
+    color: var(--text-primary);
+}
+.fx-notice__ic {
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--info); color: var(--surface);
+}
+.fx-notice__text { font-size: .86rem; line-height: 1.5; }
+
+/* Kart içi bölüm başlığı — sol renk çubuğuyla. fx-card__head'den farkı: kartın
+   kendi padding'i içinde durur, ayrı bir şerit değil. */
+.fx-card__title {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 16px; padding-bottom: 12px;
+    font-size: 1rem; font-weight: 700; color: var(--text-primary);
+    border-bottom: 1px solid var(--divider);
+}
+.fx-card__title::before {
+    content: ""; width: 4px; height: 18px; flex-shrink: 0;
+    border-radius: 2px; background: var(--primary);
+}
 
 /* ---------------------------------------------------------------- buton */
 .fx-btn {
@@ -618,4 +763,73 @@
     .frues-quickview-modal.is-loading .frues-quickview-rating-row,
     .frues-quickview-modal.is-loading .frues-quickview-price-row,
     .frues-quickview-modal.is-loading .frues-quickview-img { animation: none; }
+}
+
+/* ============================================================================
+   KLAVYE ODAĞI — tek küresel kural.
+
+   Vitrinde odak halkası pratikte hiç yoktu: `--focus-ring` jetonu tanımlıydı ama
+   yalnız üç metin alanında kullanılıyordu; buton, bağlantı, ikon düğmesi, kart,
+   sayfalama ve çekmece kapatma düğmeleri klavyeyle gezildiğinde hiçbir iz
+   vermiyordu. Üstüne frues-base.css'te geniş kapsamlı `outline: none` kuralları
+   var. Bu dosya base'ten SONRA yüklendiği için burada tanımlanan halka kazanır.
+
+   :focus-visible kullanılıyor, :focus değil — fareyle tıklamada halka çıkmaz,
+   yalnız klavye/erişilebilirlik aracıyla gezildiğinde görünür.
+   Her iki layout da frues-ui.css'i yüklüyor, yani eski temalarda da geçerli.
+   ========================================================================== */
+:is(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--focus-ring);
+    border-radius: 4px;
+}
+/* Zaten kendi köşe yuvarlaklığı olan bileşenlerde halkayı bozmayalım */
+.fx-btn:focus-visible, .frues-icon-btn:focus-visible, .frues-card-fav-left:focus-visible,
+.frues-card-action:focus-visible, .frues-page-link:focus-visible, .fx-tile:focus-visible {
+    border-radius: inherit;
+}
+
+/* ============================================================================
+   HESAP KİTİ — avatar, bilgi satırı, durum çipi, hesap ızgarası.
+
+   Bu bileşenler Dashboard.cshtml'in kendi <style> bloğunda yaşıyordu ve iyi
+   yazılmışlardı (yalnız jeton, sıfır !important). Sayfaya gömülü oldukları için
+   Profil ve Sipariş Detayı onları kullanamıyor, kendi ölü `gn-*` sistemlerini
+   taşıyorlardı: Profil'de 117 satır, Sipariş Detayı'nda 68 satır CSS tanımlanıp
+   markup fx-* yazdığı için hiç uygulanmıyordu — sol menü çıplak madde imli bir
+   liste, kartlar padding'siz çıkıyordu. Blok buraya taşındı, üç sayfa da aynı
+   bileşenleri kullanıyor.
+   ========================================================================== */
+.fx-avatar-lg, .fx-avatar-sm {
+    border-radius: 50%; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: var(--cta-color);
+    background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000));
+}
+.fx-avatar-lg { width: 60px; height: 60px; font-size: 22px; }
+.fx-avatar-sm { width: 42px; height: 42px; font-size: 15px; font-weight: 700; }
+
+.fx-acc-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
+
+.fx-info-row { display: flex; gap: 12px; padding: 10px 0; }
+.fx-info-row + .fx-info-row { border-top: 1px solid var(--divider); }
+.fx-info-row__icon {
+    width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
+}
+.fx-info-row__label { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; color: var(--text-muted); }
+.fx-info-row__value { font-size: .88rem; color: var(--text-primary); margin-top: 2px; }
+
+.fx-status { display: inline-flex; padding: 4px 12px; border-radius: 999px; font-size: .74rem; font-weight: 700; }
+.fx-status--prep { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.fx-status--shipping { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); }
+.fx-status--done { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.fx-status--cancel { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.fx-status--unpaid { background: var(--surface-2); color: var(--text-secondary); }
+
+@media (max-width: 991px) {
+    .fx-acc-grid { grid-template-columns: 1fr; }
 }

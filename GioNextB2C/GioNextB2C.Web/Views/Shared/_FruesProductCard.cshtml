@@ -59,9 +59,25 @@
 
     // DİKKAT: new ViewDataDictionary(ViewData) çağıranın anahtarlarını kopyalar; aynı
     // anahtarı koleksiyon başlatıcıyla eklemek "same key has already been added" atar.
+    // Kart bilgi katmanı ayarları (Ayarlar → Ürün Kartı). Üçü de boşsa açık kabul edilir.
+    //   CardPriceRequestLabel  fiyatı olmayan üründe "Fiyat Alınız" yazısı
+    //   CardDiscountPercent    indirim yüzdesi çipi
+    //   CardStockBadge         tükendi rozeti + sepete eklemenin kapanması
+    var _showRequestLabel = _set?.CardPriceRequestLabel ?? true;
+    var _showDiscountPct = _set?.CardDiscountPercent ?? true;
+    var _showStock = _set?.CardStockBadge ?? true;
+
+    var _discPct = PriceDisplay.DiscountPercent(p);
+    // Stok yalnız fiyatı olan üründe anlamlı: fiyatsız üründe akış zaten teklife gidiyor.
+    var _soldOut = _showStock && !onRequest && p.StokBakiye <= 0;
+
     var _priceVd = new ViewDataDictionary(ViewData);
     _priceVd["kurussuz"] = _kurussuz;
-    _priceVd["hideRequestBadge"] = true;
+    // Fiyat satırı CANLIDA her kartta boştu: katalogdaki ürünlerin neredeyse hiçbirinin
+    // fiyatı yok ve "Fiyat Alınız" yazısı bilinçli olarak gizlenmişti (hover ipucunda
+    // duruyordu). Dokunmatik cihazda hover olmadığı için müşteri yalnız ürün adını
+    // görüyor, hiçbir sonraki adım göremiyordu.
+    _priceVd["hideRequestBadge"] = !_showRequestLabel;
 
     var _quoteVd = new ViewDataDictionary(ViewData);
     _quoteVd["name"] = name;
@@ -75,8 +91,14 @@
                    yoksa yazı gövde fontuyla çizilip şeride sığmıyor. *@
                 <div class="frues-card-sale-ribbon @CardRibbon.CssClass(_ribbon)"><span>@_ribbonText</span></div>
             }
+            @if (_soldOut)
+            {
+                @* Tükenmiş ürün kartta hiçbir işaret taşımıyordu; sepete ekleme butonu da
+                   etkin görünüyordu. Ürün detayı bu kuralı zaten uyguluyor. *@
+                <div class="frues-card-soldout-badge">Tükendi</div>
+            }
             @* Dosya karşı uygulamada olabilir; ulaşılamazsa kart boş bir çerçeveye dönmesin. *@
-            <img src="@img" alt="@name" loading="lazy" onerror="this.onerror=null;this.src='@ProductMedia.Placeholder'" />
+            <img src="@img" alt="@name" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='@ProductMedia.Placeholder'" />
             @if (_altImg != null)
             {
                 <img class="frues-card-img-alt" src="@_altImg" alt="" loading="lazy" aria-hidden="true" onerror="this.remove()" />
@@ -109,8 +131,10 @@
                 </button>
             }
 
-            @if (onRequest)
+            @if (onRequest || _soldOut)
             {
+                @* Tükenmişte de teklif akışı: 0 stoklu ürünü sepete eklemek sunucuda
+                   zaten reddediliyordu, buton yalnız görünüşte etkindi. *@
                 @await Html.PartialAsync("_PriceRequestButton", p, _quoteVd)
             }
             else
@@ -170,6 +194,13 @@
             <a href="@href" class="frues-card-name-link">@name</a>
             <div class="frues-card-price-row">
                 @await Html.PartialAsync("_PriceOrRequest", p, _priceVd)
+                @if (_showDiscountPct && _discPct > 0)
+                {
+                    @* Yüzde hızlı bakış penceresinde vardı, ızgarada yoktu: aynı ürün
+                       iki yerde farklı okunuyordu. CategoryFrues yüzdeyi hesaplayıp
+                       hiç kullanmıyordu (ölü değişken) — hesap artık burada. *@
+                    <span class="frues-card-disc-chip">%@_discPct</span>
+                }
             </div>
         </div>
     }
@@ -179,6 +210,13 @@
             <h3 class="frues-card-name"><a href="@href">@name</a></h3>
             <div class="frues-card-price-row">
                 @await Html.PartialAsync("_PriceOrRequest", p, _priceVd)
+                @if (_showDiscountPct && _discPct > 0)
+                {
+                    @* Yüzde hızlı bakış penceresinde vardı, ızgarada yoktu: aynı ürün
+                       iki yerde farklı okunuyordu. CategoryFrues yüzdeyi hesaplayıp
+                       hiç kullanmıyordu (ölü değişken) — hesap artık burada. *@
+                    <span class="frues-card-disc-chip">%@_discPct</span>
+                }
             </div>
         </div>
     }

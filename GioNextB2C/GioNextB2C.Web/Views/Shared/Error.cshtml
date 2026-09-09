@@ -1,0 +1,41 @@
+@*
+    Hata / bulunamadı sayfası.
+
+    Bu sayfa hiç yoktu: Startup `UseExceptionHandler("/Home/Error")` diyordu ama ne
+    Error action'ı ne de bir view vardı, `UseStatusCodePagesWithReExecute` de yoktu.
+    Sonuç, olmayan bir ürün adresinde HTTP 500 ve **sıfır bayt gövde** — müşteri
+    bembeyaz bir sayfa görüyor, header'ı, footer'ı ve dönüş yolu olmuyordu.
+    Ölçüm: /urun/olmayan-urun/999999 → 500, 0 bayt.
+*@
+@{
+    int code = ViewBag.StatusCode as int? ?? 404;
+    bool notFound = code == 404;
+    ViewBag.seoTitle = notFound ? "Sayfa bulunamadı" : "Bir hata oluştu";
+}
+
+<div class="fx-page">
+    <div class="pub-container">
+        <div class="fx-empty">
+            <div class="fx-empty__icon">
+                <i class="fa @(notFound ? "fa-compass" : "fa-triangle-exclamation")"></i>
+            </div>
+            <div class="fx-eyebrow" style="margin-bottom:8px;">Hata @code</div>
+            @if (notFound)
+            {
+                <h2>Aradığınız sayfa bulunamadı</h2>
+                <p>Adres değişmiş, ürün yayından kaldırılmış ya da bağlantı yanlış yazılmış olabilir. Aşağıdan devam edebilirsiniz.</p>
+            }
+            else
+            {
+                <h2>Beklenmeyen bir hata oluştu</h2>
+                <p>İsteğinizi şu anda tamamlayamadık. Birkaç dakika sonra yeniden denerseniz büyük olasılıkla düzelmiş olacak.</p>
+            }
+
+            <div class="fx-success-actions">
+                <a href="/" class="fx-btn fx-btn--primary"><i class="fa fa-home"></i> Anasayfa</a>
+                <a href="/kategoriler" class="fx-btn fx-btn--ghost"><i class="fa fa-th-large"></i> Kategoriler</a>
+                <a href="/urunler" class="fx-btn fx-btn--ghost"><i class="fa fa-box"></i> Tüm Ürünler</a>
+            </div>
+        </div>
+    </div>
+</div>

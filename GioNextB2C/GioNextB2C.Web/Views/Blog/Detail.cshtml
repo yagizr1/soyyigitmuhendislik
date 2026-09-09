@@ -1,54 +1,91 @@
 @model GioNextB2C.Db.Entities.Concrete.BlogPost
+@*
+    Blog yazısı.
+
+    Sabit metin renkleri (#6c757d, #495057, #2d3436) koyu modda okunmuyordu; başlık
+    "📚 İlgili Yazılar" emojisiyle geliyor, ilgili yazı kartları elle yazılmış iç
+    stillerle basılıyor, breadcrumb hiç yoktu ve gövde metni için hazır prose
+    tipografisi (fx-prose — Hakkımızda sayfası onu kullanıyor) kullanılmıyordu.
+*@
 @{
     var culture = ViewBag.Culture as string ?? "tr";
     ViewBag.seoTitle = !string.IsNullOrEmpty(Model.MetaTitle) ? Model.MetaTitle : Model.Title.Get(culture);
     ViewBag.seoDescription = !string.IsNullOrEmpty(Model.MetaDescription) ? Model.MetaDescription : Model.Excerpt.Get(culture);
     var related = ViewBag.Related as List<GioNextB2C.Db.Entities.Concrete.BlogPost> ?? new();
+    var _trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var excerpt = Model.Excerpt.Get(culture);
 }
 
-<article class="container" style="padding: 32px 16px; max-width: 900px; margin: 0 auto;">
-    @if (!string.IsNullOrWhiteSpace(Model.CoverImagePath))
-    {
-        <img src="@Model.CoverImagePath" alt="@Model.Title.Get(culture)" style="width:100%; height: 400px; object-fit: cover; border-radius: 16px; margin-bottom: 32px;" />
-    }
-    <h1 style="font-weight: 700; margin-bottom: 12px; font-size: clamp(1.8rem, 4vw, 3rem);">@Model.Title.Get(culture)</h1>
-    <p style="color:#6c757d; margin-bottom: 32px;">
-        @((Model.PublishedDate ?? Model.CreatedAt).ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")))
-        · 👁 @Model.ViewCount görüntüleme
-    </p>
-    @{
-        var excerpt = Model.Excerpt.Get(culture);
-        if (!string.IsNullOrWhiteSpace(excerpt))
-        {
-            <p style="font-size: 1.2rem; color:#495057; line-height: 1.6; margin-bottom: 24px; font-style: italic;">@excerpt</p>
-        }
-    }
-    <div class="blog-body" style="font-size: 1.05rem; line-height: 1.7; color: #2d3436;">
-        @Html.Raw(Model.Body.Get(culture))
-    </div>
-</article>
+<section class="frues-category">
+    <div class="pub-container">
+        <nav class="frues-breadcrumb">
+            <a href="/">Anasayfa</a>
+            <span class="frues-bc-sep">/</span>
+            <a href="/blog">Blog</a>
+            <span class="frues-bc-sep">/</span>
+            <span class="frues-bc-current">@Model.Title.Get(culture)</span>
+        </nav>
 
-@if (related.Any())
-{
-    <section class="container" style="max-width: 1280px; padding: 32px 16px;">
-        <h3 style="font-weight: 700; margin-bottom: 24px;">📚 İlgili Yazılar</h3>
-        <div class="row">
-            @foreach (var r in related)
+        <article class="frues-article">
+            @if (!string.IsNullOrWhiteSpace(Model.CoverImagePath))
             {
-                <div class="col-md-4 mb-4">
-                    <a href="/blog/@r.Slug" style="text-decoration: none; color: inherit;">
-                        <div style="background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-1);">
-                            @if (!string.IsNullOrWhiteSpace(r.CoverImagePath))
-                            {
-                                <img src="@r.CoverImagePath" alt="@r.TitleTr" style="width:100%; height: 160px; object-fit: cover;" />
-                            }
-                            <div style="padding: 16px;">
-                                <h6 style="font-weight: 600; margin: 0;">@r.Title.Get(culture)</h6>
-                            </div>
-                        </div>
-                    </a>
+                <div class="frues-article-cover">
+                    <img src="@Model.CoverImagePath" alt="@Model.Title.Get(culture)" decoding="async" />
                 </div>
             }
-        </div>
-    </section>
-}
+
+            <h1 class="frues-article-title">@Model.Title.Get(culture)</h1>
+            <p class="frues-article-meta">
+                <i class="fa-regular fa-calendar"></i>
+                @((Model.PublishedDate ?? Model.CreatedAt).ToString("dd MMMM yyyy", _trCulture))
+                <span class="frues-bc-sep">·</span>
+                <i class="fa-regular fa-eye"></i> @Model.ViewCount görüntüleme
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(excerpt))
+            {
+                <p class="frues-article-lead">@excerpt</p>
+            }
+
+            <div class="fx-prose">
+                @Html.Raw(Model.Body.Get(culture))
+            </div>
+        </article>
+
+        @if (related.Any())
+        {
+            <div class="frues-article-related">
+                <h2 class="frues-category-title" style="font-size:1.5rem;">İlgili Yazılar</h2>
+                <div class="frues-blog-grid">
+                    @foreach (var r in related)
+                    {
+                        <a href="/blog/@r.Slug" class="frues-blog-card">
+                            <div class="frues-blog-card-img">
+                                @if (!string.IsNullOrWhiteSpace(r.CoverImagePath))
+                                {
+                                    <img src="@r.CoverImagePath" alt="@r.Title.Get(culture)" loading="lazy" decoding="async" />
+                                }
+                                else
+                                {
+                                    <div class="frues-blog-card-placeholder">
+                                        <svg viewBox="0 0 400 250" preserveAspectRatio="none" aria-hidden="true">
+                                            <rect width="400" height="250" fill="var(--surface-2)" />
+                                            <g fill="none" stroke="var(--border-strong)" stroke-width="6">
+                                                <rect x="140" y="80" width="120" height="90" rx="8" />
+                                                <path d="M160 110h80M160 130h80M160 150h50" />
+                                            </g>
+                                        </svg>
+                                    </div>
+                                }
+                            </div>
+                            <div class="frues-blog-card-body">
+                                <h3 class="frues-blog-card-title">@r.Title.Get(culture)</h3>
+                                <span class="frues-blog-card-cta">Yazıyı Oku →</span>
+                            </div>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>

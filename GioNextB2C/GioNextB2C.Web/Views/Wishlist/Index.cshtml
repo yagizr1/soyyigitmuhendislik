@@ -1,63 +1,79 @@
 @using GioNextB2C.Web.Helpers
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
 @model List<GioNextB2C.Db.Entities.Concrete.Products>
+@*
+    Favorilerim.
+
+    Vitrinde tek bir tema sınıfı kullanmayan sayfaydı: Bootstrap `row/col-md-3`
+    ızgarası, elle yazılmış `.product-card` (8 satır iç stil), ikonografi olarak
+    emoji (❤ / 💔), `btn btn-primary` üstüne gömülü renk, `p.resim` doğrudan
+    okunduğu için görseli products tablosunda olmayan üründe HİÇ görsel çıkmaması,
+    ham `p.satisFiyati1` (indirimi ve "Fiyat Alınız" durumunu yok sayıyordu) ve
+    site genelinde kullanılmayan eski `/Home/ProductDetail/{id}` bağlantıları.
+
+    Artık katalogla aynı bileşen: _FruesProductCard (görsel yedek zinciri, rozet,
+    fiyat kuralı, hover aksiyonları, SEO'lu /urun/{slug}/{id} bağlantısı hepsi onda).
+    Favoriden çıkarma kartın kendi kalbiyle yapılıyor; sayfaya özel buton kalktı.
+*@
 @{
     ViewBag.seoTitle = "Favorilerim";
     ViewBag.seoDescription = "Favorilediğim ürünler";
-    var _wlCulture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName ?? "tr";
+    var _wlCount = Model?.Count ?? 0;
+    var _cardIndex = 0;
 }
 
-<div class="pub-container" style="padding:28px 16px 72px;">
-    <h2 style="font-weight: 700; margin-bottom: 8px;">❤ Favorilerim</h2>
-    <p style="color: var(--text-secondary); margin-bottom: 24px;">@ViewBag.WishlistCount ürün favorilerinizde.</p>
+<section class="frues-category">
+    <div class="pub-container">
+        <nav class="frues-breadcrumb">
+            <a href="/">Anasayfa</a>
+            <span class="frues-bc-sep">/</span>
+            <span class="frues-bc-current">Favorilerim</span>
+        </nav>
 
-    @if (Model == null || !Model.Any())
-    {
-        <div style="text-align: center; padding: 80px 20px; background: var(--surface-2); border-radius: 16px;">
-            <div style="font-size: 4rem; margin-bottom: 16px;">💔</div>
-            <h4>Henüz favori ürününüz yok</h4>
-            <p style="color: var(--text-secondary);">Beğendiğiniz ürünleri favorilere ekleyin, daha sonra kolayca erişin.</p>
-            <a href="/" class="btn btn-primary" style="background: var(--primary); border-color: var(--primary);">Alışverişe Başla</a>
-        </div>
-    }
-    else
-    {
-        <div class="row">
-            @foreach (var p in Model)
-            {
-                <div class="col-md-3 col-sm-6 mb-4">
-                    <div class="product-card" style="background: var(--surface); border-radius: 12px; padding: 12px; box-shadow: var(--shadow-1); position: relative;">
-                        <button class="wishlist-toggle" data-product-id="@p.ID" style="position:absolute; top:12px; right:12px; background: var(--surface); border:none; border-radius:50%; width:40px; height:40px; box-shadow: var(--shadow-1); cursor:pointer; font-size:1.2rem;" title="Favorilerden çıkar">❤</button>
-                        <a href="/Home/ProductDetail/@p.ID" style="text-decoration:none; color:inherit; display:block;">
-                            @{
-                                var _wlDesc = p.GetLocalizedDescription(_wlCulture);
-                                var _wlName = !string.IsNullOrEmpty(_wlDesc) ? _wlDesc : p.GetLocalizedName(_wlCulture);
-                                if (string.IsNullOrEmpty(_wlName)) _wlName = p.stokAciklamasi;
-                            }
-                            @if (!string.IsNullOrWhiteSpace(p.resim))
-                            {
-                                <img src="@p.resim" alt="@_wlName" style="width:100%; height: 200px; object-fit: contain; border-radius: 8px;" />
-                            }
-                            <h6 style="font-size: 0.95rem; margin: 12px 0 6px;">@_wlName</h6>
-                            <div style="font-weight: 700; color: var(--primary);">@p.satisFiyati1.ToString("C", new System.Globalization.CultureInfo("tr-TR"))</div>
-                        </a>
-                    </div>
-                </div>
-            }
-        </div>
-    }
-</div>
+        <h1 class="frues-category-title">Favorilerim</h1>
+        <p class="frues-category-count">@_wlCount ürün favorilerinizde.</p>
 
-<script>
-document.querySelectorAll('.wishlist-toggle').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-        e.preventDefault();
-        const id = btn.dataset.productId;
-        const fd = new FormData(); fd.append('productId', id);
-        const r = await fetch('/wishlist/toggle', { method: 'POST', body: fd });
-        const data = await r.json();
-        if (data.success && !data.added) {
-            btn.closest('.col-md-3').remove();
+        @if (Model == null || _wlCount == 0)
+        {
+            <div class="frues-category-empty">
+                <div class="frues-category-empty-icon"><i class="fa-regular fa-heart"></i></div>
+                <h3>Henüz favori ürününüz yok</h3>
+                <p>Beğendiğiniz ürünleri kalp simgesiyle favorilere ekleyin, daha sonra buradan kolayca erişin.</p>
+                <a href="/urunler" class="frues-filter-clearall-btn">Alışverişe Başla</a>
+            </div>
         }
+        else
+        {
+            <div class="frues-pgrid" style="margin-top:24px;">
+                @foreach (var p in Model)
+                {
+                    @await Html.PartialAsync("_FruesProductCard", p, new ViewDataDictionary(ViewData)
+                    {
+                        { "index", _cardIndex++ },
+                        { "discover", true },
+                        { "kurussuz", true }
+                    })
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@* Kart kalbi favoriden çıkarınca ürün bu sayfada durmasın: kartı DOM'dan da
+   düşürüyoruz. İsteği layout'un global fruesToggleFavorite'ı atıyor ve sonucu
+   butonun `active` sınıfına yazıyor; biz o sınıfı MutationObserver ile izliyoruz —
+   sabit bir gecikmeyle beklemek yavaş ağda yarış durumu yaratıyordu.
+   Eski kod `btn.closest('.col-md-3')` diyordu, yani Bootstrap ızgarasına bağlıydı. *@
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var grid = document.querySelector('.frues-pgrid');
+    if (!grid || !window.MutationObserver) return;
+    grid.querySelectorAll('.frues-card-fav').forEach(function (btn) {
+        var card = btn.closest('.frues-product-card');
+        if (!card) return;
+        new MutationObserver(function () {
+            if (!btn.classList.contains('active')) { card.remove(); }
+        }).observe(btn, { attributes: true, attributeFilter: ['class'] });
     });
 });
 </script>

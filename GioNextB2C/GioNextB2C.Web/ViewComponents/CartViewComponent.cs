@@ -56,6 +56,14 @@ namespace GioNextB2C.Web.ViewComponents
             catch { }
             ViewBag.PuanBakiye = bakiye;
 
+            // Kupon durumu — çekmeceyle AYNI hesap (CouponState). Sepet sayfası
+            // kuponu hiç bilmiyordu: çekmecede kupon uygulayan müşteri /cart'ta
+            // indirimsiz toplam görüyordu.
+            var _coupon = GioNextB2C.Web.Helpers.CouponState.Resolve(
+                _httpAccessor.HttpContext?.Session, db, model.Basket?.Total ?? 0m);
+            ViewBag.AppliedCouponCode = _coupon.Code;
+            ViewBag.CouponDiscount = _coupon.Discount;
+
             return View(model: model);
         }
     }

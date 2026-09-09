@@ -16,10 +16,16 @@
             <span class="material-icons" style="font-size:28px;">menu</span>
         </button>
 
+        @* Logo dosyası sunucuda yoksa kırık görsel ikonu kalıyordu — canlıda tam olarak
+           bu oldu: /uploads/branding/... mağazada yok, kurumsal siteye 302 ile gidiyor,
+           orada da 404. onerror görseli kaldırıp marka adını yazıyor; aynı desen mega
+           menü kartlarında zaten kullanılıyor. *@
         <a href="/" class="frues-logo">
             @if (validLogo)
             {
-                <img src="@Model.Logo" alt="@brandName" />
+                <img src="@Model.Logo" alt="@brandName"
+                     onerror="this.remove(); var t=this.parentNode.querySelector('.frues-logo-text'); if (t) t.hidden = false;" />
+                <span class="frues-logo-text" hidden>@brandName</span>
             }
             else
             {
@@ -322,7 +328,16 @@
     <aside class="frues-mobile-drawer-panel">
         <div class="frues-mobile-drawer-head">
             <a href="/" class="frues-mobile-drawer-logo">
-                @if (validLogo) { <img src="@Model.Logo" alt="@brandName" /> } else { <span class="frues-logo-text">@brandName</span> }
+                @if (validLogo)
+                {
+                    <img src="@Model.Logo" alt="@brandName"
+                         onerror="this.remove(); var t=this.parentNode.querySelector('.frues-logo-text'); if (t) t.hidden = false;" />
+                    <span class="frues-logo-text" hidden>@brandName</span>
+                }
+                else
+                {
+                    <span class="frues-logo-text">@brandName</span>
+                }
             </a>
             <button type="button" class="frues-mobile-drawer-close" aria-label="Kapat" onclick="document.getElementById('fruesMobileDrawer').classList.remove('open'); document.body.style.overflow='';">
                 <span class="material-icons">close</span>

@@ -134,6 +134,13 @@
     /* Koyu zeminde soluk kalan koyu markaları açığa çek */
     --primary: var(--brand-tinted);
     --eyebrow-color: var(--brand-tinted);
+    --accent: var(--brand-tinted);
+
+    /* --secondary koyu modda TANIMSIZ kalıyordu: ham paletteki açık tonu (#fafaf7 gibi)
+       taşıdığı için onu zemin olarak kullanan 19 kural koyu sayfada açık leke bırakıyordu
+       (arama çubuğu, sepet görselleri, özellik bandı, kategori hero'su, hızlı bakış...).
+       Tek tek seçici yamamak yerine jetonun kendisi --surface-2 ile aynı koyuya çekildi. */
+    --secondary: color-mix(in srgb, var(--brand-primary) 5%, #1c1f25);
 
     --header-bg: color-mix(in srgb, var(--surface) 88%, transparent);
     --footer-bg: var(--surface-2);
@@ -180,6 +187,8 @@
 
         --primary: var(--brand-tinted);
         --eyebrow-color: var(--brand-tinted);
+        --accent: var(--brand-tinted);
+        --secondary: color-mix(in srgb, var(--brand-primary) 5%, #1c1f25);
 
         --header-bg: color-mix(in srgb, var(--surface) 88%, transparent);
         --footer-bg: var(--surface-2);
@@ -244,21 +253,21 @@
 /* Görsel taşıyan kart/hero alanları koyu modda çok parlak kalmasın */
 :root[data-color-scheme="dark"] .frues3-hero { background: var(--surface-2); }
 
-/* Kategori kartı görselleri contain ile gösteriliyor ve kaynak fotoğrafların
+/* Kategori ve ÜRÜN kartı görselleri contain ile gösteriliyor ve kaynak fotoğrafların
    kendi zemini beyaz. Koyu modda kart zeminini koyu yaparsak fotoğraf beyaz bir
-   blok gibi durur — logoda olduğu gibi burada da yumuşak açık bir zemin veriyoruz. */
-:root[data-color-scheme="dark"] .frues-cat-card-media {
+   blok gibi durur — logoda olduğu gibi burada da yumuşak açık bir zemin veriyoruz.
+   Ürün kartı çerçevesi ve hızlı bakış görseli aynı sebeple listeye eklendi: koyu
+   modda ürünün arkası koyu, fotoğrafın içi beyaz kalıyor ve kare bir leke oluyordu. */
+:root[data-color-scheme="dark"] .frues-cat-card-media,
+:root[data-color-scheme="dark"] .frues-card-img-frame,
+:root[data-color-scheme="dark"] .frues-quickview-img {
     background: #f2f4f7;
 }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-color-scheme]) .frues-cat-card-media { background: #f2f4f7; }
+    :root:not([data-color-scheme]) .frues-cat-card-media,
+    :root:not([data-color-scheme]) .frues-card-img-frame,
+    :root:not([data-color-scheme]) .frues-quickview-img { background: #f2f4f7; }
 }
 
-/* Arama çubuğu ve dil listesi gibi açık nötr paneller */
-:root[data-color-scheme="dark"] .frues-search-bar,
-:root[data-color-scheme="dark"] .frues-lang-item.active,
-:root[data-color-scheme="dark"] .frues-mobile-nav-subs,
-:root[data-color-scheme="dark"] .frues-mobile-drawer-foot {
-    background: var(--surface-2);
-    color: var(--text-primary);
-}
+/* Arama çubuğu ve dil listesi gibi paneller: zemin yaması kalktı — bu dört bileşen
+   var(--secondary) kullanıyor ve o jeton artık koyu modda da tanımlı. */

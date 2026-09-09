@@ -1,6 +1,15 @@
-/* Frues 4 Drama — dark luxury / Playfair Display / gold accent. */
-.frues-site[data-theme="frues4-drama"] {
+/* Frues 4 Drama — dark luxury / Playfair Display / gold accent.
+   Jeton yerleşimi ve açık/koyu ayrımının gerekçesi: frues1-classic.css başındaki not.
+
+   Bu tema tasarım gereği KOYU: paleti "açık mod"da bile koyudur. Kullanıcı mod
+   düğmesiyle koyuya geçtiğinde frues-tokens.css'in türetilmiş koyu paleti devralır —
+   ikisi de koyu olduğu için geçiş göze batmaz. */
+:root[data-theme="frues4-drama"] {
     --font: 'Playfair Display', Georgia, serif;
+    --cta-radius: 0;
+}
+
+:root[data-theme="frues4-drama"][data-color-scheme="light"] {
     --primary: #d4af37;
     --secondary: #0f0f0f;
     --accent: #d4af37;
@@ -12,9 +21,15 @@
     --border-color: #2a2a2a;
     --cta-bg: #d4af37;
     --cta-color: #1a1a1a;
-    --cta-radius: 0;
     --body-bg: #1a1a1a;
+    /* Yüzeyler de koyuya alındı: bunlar --brand-secondary'den türüyor ve tema yalnız
+       semantic --secondary'yi yazdığı için kart/şerit zeminleri açık kalıyordu.
+       Kademe korunuyor: gövde en koyu, kart bir ton açık. */
+    --surface: #1f1f1f;
+    --surface-2: #151515;
+    --card-img-bg: #1f1f1f;
 }
+
 .frues-site[data-theme="frues4-drama"] .frues-icon-btn:hover { background: rgba(212,175,55,0.15); }
 .frues-site[data-theme="frues4-drama"] .frues-arrow { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); color: #f5f5f0; }
 .frues-site[data-theme="frues4-drama"] .frues-card-img-wrap { background: #1f1f1f; border-color: #2a2a2a; }

@@ -1,19 +1,26 @@
-/* Frues 3 Dual — avocado green / Poppins / Shopify Frues home-3 birebir palet. */
-.frues-site[data-theme="frues3-dual"] {
+/* Frues 3 Dual — avocado green / Poppins / Shopify Frues home-3 birebir palet.
+   Jeton yerleşimi ve açık/koyu ayrımının gerekçesi: frues1-classic.css başındaki not.
+   Bu dosya canlı sitenin aktif teması — koyu mod kırıklığı burada görünüyordu. */
+:root[data-theme="frues3-dual"] {
     --font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --cta-radius: 0;
+}
+
+:root[data-theme="frues3-dual"][data-color-scheme="light"] {
     --primary: #5b8a3c;            /* avocado green — sağ hero kart + logo aksanı + badge */
     --secondary: #f6f8f1;
     --accent: #5b8a3c;
     --heading-color: #1a2e1a;
     --cta-bg: #ffffff;             /* beyaz pill — Shopify demo */
     --cta-color: #111111;
-    --cta-radius: 0;
 }
 
-.frues-site[data-theme="frues3-dual"] { background: #fff; }
-.frues-site[data-theme="frues3-dual"] .frues-main { background: #fff; }
-.frues-site[data-theme="frues3-dual"] section { background: #fff; }
-.frues-site[data-theme="frues3-dual"] .frues-hero { background: #fff; }
+/* Zeminler sabit #fff değil, var(--body-bg): bu dört kural koyu modda sayfayı beyaza
+   boyuyordu — bölümler koyu, gövde beyaz kalıyor ve sayfa bantlara bölünüyordu. */
+.frues-site[data-theme="frues3-dual"] { background: var(--body-bg); }
+.frues-site[data-theme="frues3-dual"] .frues-main { background: var(--body-bg); }
+.frues-site[data-theme="frues3-dual"] section { background: var(--body-bg); }
+.frues-site[data-theme="frues3-dual"] .frues-hero { background: var(--body-bg); }
 .frues-site[data-theme="frues3-dual"] .frues-hero-image img { border-radius: 0; box-shadow: none; }
 .frues-site[data-theme="frues3-dual"] .frues-card-img-wrap { border-radius: 0; }
 .frues-site[data-theme="frues3-dual"] .frues-card-cta { border-radius: 0; }

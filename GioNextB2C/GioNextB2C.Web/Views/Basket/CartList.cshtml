@@ -1,39 +1,24 @@
 @using Microsoft.AspNetCore.Http
 @model GioNextB2C.Web.Models.CartSummaryViewModel
+@*
+    Sepet sayfası kabuğu.
+
+    Bilgi mesajı `toastr` ile gösteriliyordu; toastr'ı YALNIZ eski layout
+    (_view.cshtml) yüklüyor. Frues layout'unda `toastr is not defined` fırlıyor ve
+    ViewBag.InfoMessage müşteriye hiç görünmüyordu. Layout'un kendi bildirimi
+    (window.fruesToast) hazır duruyordu — mesaj artık ona veriliyor.
+*@
 <div id="cart">
     @await Component.InvokeAsync("Cart")
 </div>
-<script>
 
-    @if (string.IsNullOrEmpty(ViewBag.InfoMessage) == false)
-    {
-       <text>
-    $(document).ready(function () {
-        toastr.options = {
-            "closeButton": true,
-            "debug": false,
-            "newestOnTop": true,
-            "progressBar": true,
-            "positionClass": "toast-top-right",
-            "preventDuplicates": false,
-            "onclick": null,
-            "showDuration": "300",
-            "hideDuration": "1000",
-            "timeOut": "6000",
-            "extendedTimeOut": "1000",
-            "showEasing": "swing",
-            "hideEasing": "linear",
-            "showMethod": "fadeIn",
-            "hideMethod": "fadeOut"
-        }
-
-        toastr["warning"]('@Html.Raw(ViewBag.InfoMessage)', "Uyarı!")
+@if (!string.IsNullOrEmpty(ViewBag.InfoMessage as string))
+{
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var msg = @Html.Raw(Json.Serialize(ViewBag.InfoMessage as string));
+            if (window.fruesToast) { window.fruesToast(msg, true); }
+            else { console.warn(msg); }
         });
-       </text>
-    }
-
-</script>
-
-
-
-
+    </script>
+}

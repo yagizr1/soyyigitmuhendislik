@@ -32,7 +32,7 @@
             <div class="frues-promo-image">
                 @if (!string.IsNullOrEmpty(img))
                 {
-                    <img src="@img" alt="@title" />
+                    <img src="@img" alt="@title" loading="lazy" decoding="async" />
                 }
                 else
                 {

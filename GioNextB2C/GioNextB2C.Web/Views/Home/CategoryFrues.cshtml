@@ -15,8 +15,6 @@
     decimal? currentPriceMin = ViewBag.CurrentPriceMin as decimal?;
     decimal? currentPriceMax = ViewBag.CurrentPriceMax as decimal?;
     string[] currentBrands = ViewBag.CurrentBrands as string[] ?? new string[0];
-    string[] currentColors = ViewBag.CurrentColors as string[] ?? new string[0];
-    string[] currentTags = ViewBag.CurrentTags as string[] ?? new string[0];
     int? currentSubcat = ViewBag.CurrentSubcat as int?;
     decimal priceFloor = ViewBag.PriceFloor != null ? (decimal)ViewBag.PriceFloor : 0m;
     decimal priceCeil = ViewBag.PriceCeil != null ? (decimal)ViewBag.PriceCeil : 0m;
@@ -25,8 +23,6 @@
     var childCategories = ViewBag.ChildCategories as Dictionary<int, List<Category>> ?? new Dictionary<int, List<Category>>();
     bool showCats = (bool)(ViewBag.FilterShowCategories ?? true);
     bool showPrice = (bool)(ViewBag.FilterShowPrice ?? true);
-    bool showColor = (bool)(ViewBag.ColorVisible ?? false);
-    bool showTag = (bool)(ViewBag.FilterShowTag ?? false);
     bool showBrand = (bool)(ViewBag.FilterShowBrand ?? true);
     string filterMode = (string)ViewBag.FilterMode ?? "Toggle";
     var sortOpts = ((string)ViewBag.FilterSortOptions ?? "featured,price_asc,price_desc,newest").Split(',').Select(s => s.Trim()).ToList();
@@ -43,17 +39,47 @@
     // Renk ve etiket parametreleri controller'da henüz filtrelenmiyor; sayaca katılırlarsa
     // kullanıcı "3 filtre aktif" görüp sonucun değişmediğini sanıyor. Uygulanan filtreler sayılıyor.
     int activeFilterCount = (currentPriceMin.HasValue ? 1 : 0) + (currentPriceMax.HasValue ? 1 : 0) + currentBrands.Length + (currentSubcat.HasValue ? 1 : 0);
+
+    // Aktif filtre çipleri için "bu filtreyi at" adresi. Başlıkta yalnız "3 aktif filtre"
+    // yazıyordu; hangi filtrelerin açık olduğunu görmek ya da birini kaldırmak için
+    // kenar çubuğunu yeniden açmak gerekiyordu, tek çıkış "Tüm Filtreleri Temizle"ydi.
+    string FilterUrl(decimal? pMin, decimal? pMax, string[] brands, int? subcat)
+    {
+        var q = new List<string>();
+        if (!string.IsNullOrWhiteSpace(searchKeyword)) q.Add("aranan=" + Uri.EscapeDataString(searchKeyword));
+        if (currentSort != "featured") q.Add("sort=" + Uri.EscapeDataString(currentSort));
+        if (subcat.HasValue) q.Add("subcat=" + subcat.Value);
+        if (pMin.HasValue) q.Add("priceMin=" + pMin.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (pMax.HasValue) q.Add("priceMax=" + pMax.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        foreach (var b in brands) q.Add("brands=" + Uri.EscapeDataString(b));
+        return q.Count == 0 ? baseUrl : baseUrl + "?" + string.Join("&", q);
+    }
+    string SubcatName(int id) => subCategories.FirstOrDefault(x => x.ID == id)?.Pr_name
+        ?? childCategories.Values.SelectMany(v => v).FirstOrDefault(x => x.ID == id)?.Pr_name
+        ?? "Alt kategori";
 }
 
 <section class="frues-category" data-filter-mode="@filterMode.ToLower()">
     <div class="frues-category-hero">
         <div class="pub-container">
+            @* Arama sonucunda ekmek kırıntısı "Anasayfa / Kategoriler / \"kelime\" için
+               sonuçlar" diyordu ve ortadaki bağlantı /kategoriler'e gidiyordu — arama
+               için yanlış bir yol. Aramada ara halka "Tüm Ürünler" oluyor. *@
             <nav class="frues-breadcrumb" aria-label="breadcrumb">
                 <a href="/">Anasayfa</a>
                 <span class="frues-bc-sep">/</span>
-                <a href="/kategoriler">Kategoriler</a>
-                <span class="frues-bc-sep">/</span>
-                <span class="frues-bc-current">@catName</span>
+                @if (!string.IsNullOrWhiteSpace(searchKeyword))
+                {
+                    <a href="/urunler">Tüm Ürünler</a>
+                    <span class="frues-bc-sep">/</span>
+                    <span class="frues-bc-current">Arama: @searchKeyword</span>
+                }
+                else
+                {
+                    <a href="/kategoriler">Kategoriler</a>
+                    <span class="frues-bc-sep">/</span>
+                    <span class="frues-bc-current">@catName</span>
+                }
             </nav>
             <h1 class="frues-category-title">@catName</h1>
             <p class="frues-category-count">@totalCount ürün bulundu@(activeFilterCount > 0 ? $" • {activeFilterCount} aktif filtre" : "")</p>
@@ -62,6 +88,9 @@
 
     <div class="pub-container">
         <form id="fruesCatFilterForm" method="get" action="@baseUrl" class="frues-category-wrap @(filterMode == "Always" ? "filter-open" : "")">
+            @* Filtre gönderimi tam sayfa GET'i; hiçbir yükleniyor işareti yoktu ve
+               müşteri tıklamanın işe yarayıp yaramadığını anlamıyordu. *@
+            <div class="frues-filter-loading" aria-live="polite">Filtreleniyor…</div>
             <div class="frues-category-toolbar">
                 <button type="button" class="frues-filter-toggle" id="fruesFilterToggle" aria-expanded="false">
                     <i class="fa-solid fa-sliders"></i>
@@ -107,6 +136,32 @@
                     </div>
                 </div>
             </div>
+
+            @if (activeFilterCount > 0)
+            {
+                <div class="frues-active-filters" aria-label="Aktif filtreler">
+                    @if (currentSubcat.HasValue)
+                    {
+                        <a class="frues-active-chip" href="@FilterUrl(currentPriceMin, currentPriceMax, currentBrands, null)">
+                            @SubcatName(currentSubcat.Value) <i class="fa-solid fa-xmark"></i>
+                        </a>
+                    }
+                    @if (currentPriceMin.HasValue || currentPriceMax.HasValue)
+                    {
+                        <a class="frues-active-chip" href="@FilterUrl(null, null, currentBrands, currentSubcat)">
+                            @FormatTL(currentPriceMin ?? priceFloor) – @FormatTL(currentPriceMax ?? priceCeil) <i class="fa-solid fa-xmark"></i>
+                        </a>
+                    }
+                    @foreach (var b in currentBrands)
+                    {
+                        var kalan = currentBrands.Where(x => x != b).ToArray();
+                        <a class="frues-active-chip" href="@FilterUrl(currentPriceMin, currentPriceMax, kalan, currentSubcat)">
+                            @b <i class="fa-solid fa-xmark"></i>
+                        </a>
+                    }
+                    <a class="frues-active-clear" href="@FilterUrl(null, null, new string[0], null)">Tümünü temizle</a>
+                </div>
+            }
 
             @* Tarayıcı GET form gönderiminde action'ın query string'ini atar; arama kelimesi
                gizli alan olmadan filtre uygulanınca kayboluyordu. *@
@@ -204,41 +259,13 @@
                         </section>
                     }
 
-                    @if (showColor)
-                    {
-                        var colorOpts = new[] { ("Siyah", "#1a1a1a"), ("Beyaz", "#f5f5f5"), ("Yeşil", "#22c55e"), ("Turuncu", "#f97316"), ("Kırmızı", "#ef4444"), ("Sarı", "#eab308"), ("Mavi", "#3b82f6"), ("Pembe", "#ec4899") };
-                        <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title"><span>RENK</span></h3>
-                            <div class="frues-filter-colors">
-                                @foreach (var (cname, chex) in colorOpts)
-                                {
-                                    bool ck = currentColors.Contains(cname);
-                                    <label class="frues-filter-color-swatch @(ck ? "active" : "")" title="@cname">
-                                        <input type="checkbox" name="colors" value="@cname" @(ck ? "checked" : "") onchange="this.form.submit()" />
-                                        <span style="background:@chex;"></span>
-                                    </label>
-                                }
-                            </div>
-                        </section>
-                    }
-
-                    @if (showTag)
-                    {
-                        var tagOpts = new[] { "Hot", "Yeni", "Trend", "İndirimli", "Çok Satan", "Premium" };
-                        <section class="frues-filter-block">
-                            <h3 class="frues-filter-block-title"><span>ETİKET</span></h3>
-                            <div class="frues-filter-tags">
-                                @foreach (var t in tagOpts)
-                                {
-                                    bool tk = currentTags.Contains(t);
-                                    <label class="frues-filter-tag-chip @(tk ? "active" : "")">
-                                        <input type="checkbox" name="tags" value="@t" @(tk ? "checked" : "") onchange="this.form.submit()" />
-                                        <span>@t</span>
-                                    </label>
-                                }
-                            </div>
-                        </section>
-                    }
+                    @* RENK ve ETİKET blokları kaldırıldı: seçenekler bu view'da koda
+                       gömülüydü ve controller `colors`/`tags` parametreleriyle hiçbir
+                       süzme yapmıyordu (view'ın kendi notu da bunu söylüyordu ve bu
+                       yüzden aktif filtre sayısına dahil edilmiyorlardı). Müşteri bir
+                       renge tıklayınca sayfa yenileniyor, ürün listesi hiç değişmiyordu.
+                       Ürün-renk verisi olmadan çalıştırılamaz; süzmeyen filtre yerine
+                       hiç filtre göstermek yanıltmıyor. *@
 
                     @if (showBrand && availableBrands.Count > 0)
                     {
@@ -265,19 +292,42 @@
                     {
                         @* Filtre yokken de bir çıkış yolu sunuluyor; önceden yalnız "filtreleri
                            temizle" vardı ve filtresiz boş listede kullanıcı çıkmazda kalıyordu. *@
-                        <div class="frues-category-empty">
-                            <div class="frues-category-empty-icon" aria-hidden="true"><i class="fa-solid fa-box-open"></i></div>
-                            <h3>@L["EmptyProductsTitle"]</h3>
-                            <p>@(activeFilterCount > 0 ? L["EmptyProductsFiltered"] : L["EmptyProductsPlain"])</p>
-                            @if (activeFilterCount > 0)
-                            {
-                                <a href="@baseUrl" class="frues-filter-clearall-btn">@L["ClearFilters"]</a>
-                            }
-                            else
-                            {
-                                <a href="/kategoriler" class="frues-filter-clearall-btn">@L["BrowseCategories"]</a>
-                            }
-                        </div>
+                        @* Aramada sonuç yoksa genel "ürün bulunamadı" metni yetersizdi:
+                           ne arandığı yazmıyor, ne yapılacağına dair bir yol göstermiyordu. *@
+                        @if (!string.IsNullOrWhiteSpace(searchKeyword))
+                        {
+                            <div class="frues-category-empty">
+                                <div class="frues-category-empty-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></div>
+                                <h3>“@searchKeyword” için sonuç bulunamadı</h3>
+                                <p>Aramanızı biraz genişletmeyi deneyin — ya da aradığınızı bulmanıza yardım edelim.</p>
+                                <ul class="frues-empty-tips">
+                                    <li><i class="fa-solid fa-check"></i> Yazımı kontrol edin</li>
+                                    <li><i class="fa-solid fa-check"></i> Daha az kelime kullanın — tam model adı yerine “koltuk” gibi genel bir sözcük deneyin</li>
+                                    <li><i class="fa-solid fa-check"></i> Ürünün stok kodunu deneyin</li>
+                                </ul>
+                                <div class="frues-empty-actions">
+                                    <a href="/urunler" class="frues-filter-clearall-btn">Tüm Ürünler</a>
+                                    <a href="/kategoriler" class="frues-empty-link">Kategorilere göz at</a>
+                                    <a href="/iletisim" class="frues-empty-link">Bize sorun</a>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="frues-category-empty">
+                                <div class="frues-category-empty-icon" aria-hidden="true"><i class="fa-solid fa-box-open"></i></div>
+                                <h3>@L["EmptyProductsTitle"]</h3>
+                                <p>@(activeFilterCount > 0 ? L["EmptyProductsFiltered"] : L["EmptyProductsPlain"])</p>
+                                @if (activeFilterCount > 0)
+                                {
+                                    <a href="@baseUrl" class="frues-filter-clearall-btn">@L["ClearFilters"]</a>
+                                }
+                                else
+                                {
+                                    <a href="/kategoriler" class="frues-filter-clearall-btn">@L["BrowseCategories"]</a>
+                                }
+                            </div>
+                        }
                     }
                     else
                     {
@@ -470,4 +520,22 @@
         maxR.addEventListener('input', sync);
         sync();   // açılışta da çalışsın: dolu bölüm ve etiketler baştan doğru olsun
     })();
+</script>
+
+@* Filtre gönderilirken yükleniyor durumu. Her filtre tıklaması tam sayfa GET'i
+   yapıyor; ızgara sönümlenip üstte bir gösterge çıkması, tıklamanın işe yaradığını
+   belli ediyor. Çipler ve "Tümünü temizle" birer bağlantı olduğu için onlarda da
+   aynı durum tetikleniyor. *@
+<script>
+(function () {
+    var form = document.getElementById('fruesCatFilterForm');
+    if (!form) return;
+    function busy() { form.classList.add('is-loading'); }
+    form.addEventListener('submit', busy);
+    document.querySelectorAll('.frues-active-chip, .frues-active-clear, .frues-page-link').forEach(function (a) {
+        a.addEventListener('click', busy);
+    });
+    // Geri tuşuyla dönüldüğünde sayfa önbellekten gelirse durum takılı kalmasın.
+    window.addEventListener('pageshow', function () { form.classList.remove('is-loading'); });
+})();
 </script>

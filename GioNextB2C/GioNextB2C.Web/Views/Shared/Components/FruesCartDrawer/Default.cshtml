@@ -79,9 +79,9 @@
                     <div class="frues-cart-item" data-product-id="@(item.ProductsBasket?.ID ?? item.ProductId)">
                         <div class="frues-cart-item-img">
                             @if (!string.IsNullOrEmpty(img))
-                            { <img src="@img" alt="@name" /> }
+                            { <img src="@img" alt="@name" loading="lazy" decoding="async" /> }
                             else
-                            { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="@name" /> }
+                            { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="@name" loading="lazy" decoding="async" /> }
                         </div>
                         <div class="frues-cart-item-body">
                             <div class="frues-cart-item-name">@name</div>
@@ -118,9 +118,9 @@
                         <div class="frues-cart-crossell-item">
                             <div class="frues-cart-crossell-img">
                                 @if (!string.IsNullOrEmpty(img))
-                                { <img src="@img" alt="@p.StokAciklamaB2C" /> }
+                                { <img src="@img" alt="@p.StokAciklamaB2C" loading="lazy" decoding="async" /> }
                                 else
-                                { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="" /> }
+                                { <img src="~/Content/assets-frontend/images/image-not-available.png" alt="" loading="lazy" decoding="async" /> }
                             </div>
                             <div class="frues-cart-crossell-info">
                                 <div class="frues-cart-crossell-name">@(string.IsNullOrEmpty(p.StokAciklamaB2C) ? p.stokAciklamasi : p.StokAciklamaB2C)</div>
