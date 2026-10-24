@@ -5,7 +5,7 @@
 
 @*
    Frues Home-2 header — nav sol (UPPERCASE), logo CENTER (büyük),
-   sağda lang/currency + ikon.
+   sağda ikonlar.
 *@
 
 <header class="frues2-header">
@@ -24,12 +24,6 @@
         </a>
 
         <div class="frues2-right">
-            <div class="frues2-lang">
-                <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
-                                TextProperty="Code" ValueProperty="Code"
-                                Value="@L.CurrentLanguage" Change="@OnLangChange"
-                                Style="width:80px; height:36px; border:none; background:transparent; font-size:0.82rem; font-weight:700;" />
-            </div>
             <button class="frues2-icon-btn" @onclick="OnSearchToggle" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
             <a href="/urunler?fav=1" class="frues2-icon-btn" aria-label="Favorites">
                 <i class="fa-regular fa-heart"></i>
@@ -46,11 +40,10 @@
     .frues2-link { font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px; color: #1a1a1a; text-decoration: none; padding: 8px 0; position: relative; transition: color 0.2s; text-transform: uppercase; font-family: var(--font); }
     .frues2-link:hover, .frues2-link.active { color: var(--primary, #6b8e5a); }
     .frues2-link.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--primary, #6b8e5a); }
-    .frues2-logo-center { display: flex; align-items: center; text-decoration: none; justify-self: center; }
-    .frues2-logo-center img { height: 56px; }
+    .frues2-logo-center { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; justify-self: center; background: #0f172a; padding: 8px 14px; border-radius: 10px; line-height: 0; }
+    .frues2-logo-center img { height: 48px; width: auto; max-width: 220px; object-fit: contain; display: block; }
     .frues2-logo-text { font-size: 2rem; font-weight: 900; letter-spacing: -0.5px; color: var(--primary, #6b8e5a); font-family: var(--font); }
     .frues2-right { display: flex; gap: 12px; align-items: center; justify-self: end; }
-    .frues2-lang :deep(.rz-dropdown) { border: none !important; background: transparent !important; }
     .frues2-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; color: #1a1a1a; font-size: 1.1rem; text-decoration: none; transition: background 0.18s; }
     .frues2-icon-btn:hover { background: #f4f4ef; }
     .frues2-badge { position: absolute; top: 4px; right: 4px; background: var(--primary, #6b8e5a); color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; justify-content: center; }
@@ -62,9 +55,7 @@
     [Parameter] public string? LogoUrl { get; set; }
     [Parameter] public string? CompanyName { get; set; }
     [Parameter] public EventCallback OnSearchClicked { get; set; }
-    [Parameter] public EventCallback<object> OnLanguageChanged { get; set; }
 
     private string ActiveClass(string path) => Nav.Uri.EndsWith(path, StringComparison.OrdinalIgnoreCase) || (path == "/" && new Uri(Nav.Uri).AbsolutePath == "/") ? "active" : "";
     private async Task OnSearchToggle() { if (OnSearchClicked.HasDelegate) await OnSearchClicked.InvokeAsync(); }
-    private async Task OnLangChange(object? val) { if (OnLanguageChanged.HasDelegate) await OnLanguageChanged.InvokeAsync(val); }
 }

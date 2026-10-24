@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using HtmlAgilityPack;
+// CodePagesEncodingProvider — windows-1254 decode (DecodeHtml)
 
 namespace GioWeb.Services.Scraping;
 
@@ -48,7 +49,13 @@ public abstract class BrandScraperBase : IBrandScraper
                 await Task.Delay(Random.Shared.Next(800, 1500), ct);
 
                 var client = _httpFactory.CreateClient("scraper");
-                var html = await client.GetStringAsync(url, ct);
+                // GetStringAsync windows-1254 vb. kod sayfalarında patlar (CodePages
+                // kaydı yoksa "invalid character set"). Byte okuyup charset'e göre çözeriz.
+                using var resp = await client.GetAsync(url, ct);
+                if (!resp.IsSuccessStatusCode) return null;
+                var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
+                if (bytes.Length == 0) return null;
+                var html = DecodeHtml(bytes, resp.Content.Headers.ContentType?.CharSet);
                 if (string.IsNullOrWhiteSpace(html)) return null;
 
                 var doc = new HtmlDocument();
@@ -66,6 +73,26 @@ public abstract class BrandScraperBase : IBrandScraper
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Content-Type charset (örn. windows-1254 / iso-8859-9) ile decode eder.
+    /// Bilinmeyen/kayıtsız kod sayfalarında UTF-8'e düşer — link/HTML yapısı korunur.
+    /// </summary>
+    private static string DecodeHtml(byte[] bytes, string? charset)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        if (!string.IsNullOrWhiteSpace(charset))
+        {
+            try
+            {
+                // Bazı sunucular "Charset=windows-1254" tırnaklı gönderir.
+                var name = charset.Trim().Trim('"');
+                return Encoding.GetEncoding(name).GetString(bytes);
+            }
+            catch (ArgumentException) { /* bilinmeyen charset */ }
+        }
+        return Encoding.UTF8.GetString(bytes);
     }
 
     // ---- URL yardımcıları ----------------------------------------------

@@ -14,12 +14,7 @@
 }
 else
 {
-<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
-    <div class="pub-container" style="text-align: center;">
-        <RadzenText Text="@L["References"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
-        <RadzenText Text="@L["ReferenceHeaderSubtitle"]" TextStyle="TextStyle.Subtitle1" Style="color: #64748b; margin-bottom: 0;" />
-    </div>
-</section>
+<PageHeroHeader Title="@L["References"]" Subtitle="@L["ReferenceHeaderSubtitle"]" Bg="@_headerBg" />
 }
 
 <section class="pub-section">
@@ -54,13 +49,13 @@ else
 
 @code {
     private List<Reference> _items = new();
-    private string _headerBg = "#fdf2e9";
+    private string _headerBg = "#c41e1e";
     private ProductsVariant _pageVariant = ProductsVariant.Default;
 
     protected override async Task OnInitializedAsync()
     {
         L.OnLanguageChanged += StateHasChanged;
-        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#c41e1e");
         _pageVariant = await SS.GetProductsVariantAsync();
     }
 

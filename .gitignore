@@ -56,3 +56,6 @@ __MACOSX/
 # AI sağlayıcı anahtarları — panelden yazılır, depoya girmemeli.
 # (Bu dosya daha önce takip ediliyordu; git geçmişinde duran anahtarı iptal edip yenileyin.)
 **/ai.json
+_tmp_katalog_sync/
+*.zip
+*.rar

@@ -9,17 +9,12 @@
 
 @if (_pageVariant == ProductsVariant.FruesSageCircles)
 {
-    <FruesPageHeader Title="@L["About"]" Subtitle="@_subtitle"
+    <FruesPageHeader Title="@L["AboutHeaderTitle"]" Subtitle="@L["AboutHeaderSubtitle"]"
                      Crumbs="@(new List<FruesPageHeader.Crumb>{ new(L["About"]) })" />
 }
 else
 {
-<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
-    <div class="pub-container" style="text-align: center;">
-        <RadzenText Text="@L["About"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
-        <RadzenText Text="@_subtitle" TextStyle="TextStyle.Subtitle1" Style="color: var(--text-secondary); margin-bottom: 0;" />
-    </div>
-</section>
+<PageHeroHeader Title="@L["AboutHeaderTitle"]" Subtitle="@L["AboutHeaderSubtitle"]" Bg="@_headerBg" />
 }
 
 <section class="pub-section" style="padding-bottom:100px;">
@@ -31,7 +26,7 @@ else
                         var aboutSubtitle = L.GetLocalizedProperty(_info, "Subtitle");
                         if (string.IsNullOrWhiteSpace(aboutSubtitle)) aboutSubtitle = L["OurIdentity"];
                     }
-                    <RadzenText Text="@aboutSubtitle" TextStyle="TextStyle.Overline" Style="color:var(--primary); font-weight:800; letter-spacing:2px; margin-bottom:10px;" />
+                    <RadzenText Text="@aboutSubtitle" TextStyle="TextStyle.Subtitle1" Style="color:var(--primary); font-weight:800; font-size:1.15rem; letter-spacing:1.5px; margin-bottom:12px;" />
                     <h2 style="font-weight: 800; font-size: 2.8rem; line-height: 1.2; color: var(--heading-color, var(--primary)); margin-bottom: 30px;">
                         @{
                             var aboutTitle = L.GetLocalizedProperty(_info, "Title");
@@ -125,8 +120,8 @@ else
 @code {
     private AboutContent? _info;
     private List<Brand> _brands = new();
-    private string _headerBg = "#fdf2e9";
-    private string _subtitle = "";
+    private const string HeaderRed = "#c41e1e";
+    private string _headerBg = HeaderRed;
     private string _customProjectsTitle = "";
     private ProductsVariant _pageVariant = ProductsVariant.Default;
 
@@ -139,9 +134,9 @@ else
 
     private async Task LoadDataAsync()
     {
-        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
-        _subtitle = await SS.GetLocalizedSettingAsync("company_short_desc", L.CurrentLanguage, L["AboutHeaderSubtitle"]);
-        
+        // Kıpkırmızı sayfa başlığı — sönük/pastel tonlar yok
+        _headerBg = HeaderRed;
+
         using var db = await DbFactory.CreateDbContextAsync();
         _info = await db.About.Include(a => a.Images).FirstOrDefaultAsync();
         _brands = await db.Brands.Where(b => b.IsActive && !b.IsHidden).OrderBy(b => b.SortOrder).ToListAsync();

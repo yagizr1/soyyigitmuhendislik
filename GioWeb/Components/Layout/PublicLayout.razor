@@ -106,23 +106,32 @@
             align-items: center;
         }
 
-        /* Logo boyutları — desktop: rahat 70px, mobil: kompakt 44px */
+        /* Logo: altın/metalik logolar beyaz navbar'da sönük kalır — koyu plaka ile
+           (admin önizlemesindeki #333 zemini gibi) orijinal renkleri koru. */
+        .brand-logo {
+            background: #0f172a;
+            padding: 8px 14px;
+            border-radius: 10px;
+            line-height: 0;
+        }
         .brand-logo-img {
-            height: 70px;
+            height: 48px;
             width: auto;
-            max-width: 240px;
+            max-width: 220px;
             object-fit: contain;
             display: block;
             transition: transform 0.25s ease;
         }
-        .brand-logo:hover .brand-logo-img { transform: scale(1.04); }
+        .brand-logo:hover .brand-logo-img { transform: scale(1.03); }
         @@media (max-width: 1024px) {
-            .brand-logo-img { height: 48px; max-width: 180px; }
+            .brand-logo { padding: 6px 10px; border-radius: 8px; }
+            .brand-logo-img { height: 40px; max-width: 170px; }
             .header-logo-wrap { padding-right: 0 !important; }
             .main-header .pub-container { gap: 12px !important; height: 72px !important; }
         }
         @@media (max-width: 480px) {
-            .brand-logo-img { height: 40px; max-width: 140px; }
+            .brand-logo { padding: 5px 8px; }
+            .brand-logo-img { height: 34px; max-width: 140px; }
         }
 
         /* ============ PREMIUM MENU — flekssit tarzı ============
@@ -157,20 +166,19 @@
             align-items: center;
             height: 100%;
         }
-        /* Logo biraz büyüt (flekssit tarzı, güçlü marka) */
         .public-site.menu-centered-split .brand-logo img {
-            height: 60px !important;
+            height: 48px !important;
             transition: transform 0.3s;
         }
         .public-site.menu-centered-split .brand-logo:hover img {
-            transform: scale(1.04);
+            transform: scale(1.03);
         }
 
         /* Menü yazıları: ince letter-spacing, kurumsal, tek satır (iki satıra bölünmesin) */
         .public-site.menu-centered-split .nav-link {
-            letter-spacing: 1.5px;
-            font-weight: 500 !important;
-            font-size: 0.82rem !important;
+            letter-spacing: 0.8px;
+            font-weight: 600 !important;
+            font-size: 0.92rem !important;
             color: #1f2937 !important;
             position: relative;
             padding: 8px 0 !important;
@@ -311,10 +319,6 @@
             opacity: 0.85;
         }
         .public-site .mobile-subnav-link:hover { color: @_siteAccentColor; opacity: 1; }
-        .public-site .mobile-menu-footer {
-            padding: 20px;
-            border-top: 1px solid #f1f5f9;
-        }
         @@keyframes fadeInBd { from { opacity: 0 } to { opacity: 1 } }
 
         /* Mobilde: desktop menü + nav-group gizlensin, hamburger + drawer görünür */
@@ -389,8 +393,7 @@
             break;
         case LayoutVariant.Frues2:
             <Frues2Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
-                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)"
-                          OnLanguageChanged="@(v => OnLangChange(v))" />
+                          OnSearchClicked="@(() => _isSearchOpen = !_isSearchOpen)" />
             break;
         case LayoutVariant.Frues3:
             <Frues3Header LogoUrl="@_logoUrl" CompanyName="@_companyName"
@@ -447,14 +450,16 @@
                                              style="cursor:pointer; text-align:center; padding:8px; border-radius:12px; background:#fff; border:1px solid color-mix(in srgb, var(--primary) 30%, white); transition:0.2s; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;" class="cat-menu-item">
                                             @if (!string.IsNullOrEmpty(c.ImageUrl))
                                             {
-                                                <img src="@c.ImageUrl" style="width:100%; height:60px; object-fit:contain; margin-bottom:6px;" />
+                                                <div style="width:100%; height:72px; margin-bottom:8px; border-radius:10px; background:#f8fafc; border:1px solid #eef2f7; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:6px;">
+                                                    <img src="@c.ImageUrl" style="max-width:100%; max-height:100%; object-fit:contain;" />
+                                                </div>
                                             }
                                             else
                                             {
                                                 <RadzenIcon Icon="folder" Style="font-size:1.5rem; color:#cbd5e1; margin-bottom:6px;" />
                                             }
                                             <RadzenText Text="@L.GetLocalizedProperty(c, "Name")"
-                                                        TextStyle="TextStyle.Caption" Style="font-weight:700; color:#475569; display:block; font-size:0.7rem; line-height:1.2;" />
+                                                        TextStyle="TextStyle.Caption" Style="font-weight:700; color:#334155; display:block; font-size:0.82rem; line-height:1.25;" />
                                             @if (c.Children?.Any() == true)
                                             {
                                                 <div class="menu-subcat-flyout" @onclick:stopPropagation="true" @onclick:preventDefault="true">
@@ -550,13 +555,6 @@
                     }
                 </div>
 
-                <div style="width:145px;" class="lang-drop">
-                    <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
-                                    TextProperty="Name" ValueProperty="Code"
-                                    Value="@L.CurrentLanguage" Change="@OnLangChange"
-                                    Style="width:100%; height:42px; border-radius:12px; border:1px solid #e2e8f0; font-size: 0.85rem;" 
-                                    PopupStyle="border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.1);" />
-                </div>
                 <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn" Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)" Style="border-radius:50%; width:42px; min-width:42px; height:42px;" />
             </div>
         </div>
@@ -579,36 +577,36 @@
 
                     @if (_searchResults.Any())
                     {
-                        <div class="search-results-elegant" style="margin-top:40px; max-height: 500px; overflow-y:auto; padding:0 20px;">
-                            <div style="font-size: 0.8rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 20px;">@L["SearchResults"]</div>
-                            <RadzenRow Gap="1.5rem">
+                        <div class="search-results-elegant">
+                            <div class="search-results-label">@L["SearchResults"]</div>
+                            <div class="search-results-list">
                                 @foreach (var res in _searchResults)
                                 {
-                                    <RadzenColumn Size="12" SizeMD="6">
-                                        <div class="search-card-item" @onclick="@(() => GoToResult(res))" 
-                                             style="display:flex; align-items:center; gap:20px; padding:15px; border-radius:15px; background:#f8fafc; cursor:pointer; transition:all 0.2s; border:1px solid transparent;">
-                                            <div style="width:70px; height:70px; background:white; border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid #eee;">
-                                                <img src="@res.Image" style="width:100%; height:100%; object-fit:contain;" />
-                                            </div>
-                                            <div style="flex:1;">
-                                                <div style="display:flex; justify-content:space-between; align-items:center;">
-                                                    <span style="font-weight:800; color:var(--primary); font-size:1rem;">@res.Name</span>
-                                                    @if(res.Type == "product") {
-                                                        <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@res.Category" Style="font-size:0.6rem; border-radius:4px;" />
-                                                    } else {
-                                                        <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@L["Project"]" Style="font-size:0.6rem; border-radius:4px;" />
-                                                    }
-                                                </div>
-                                                <div style="font-size:0.8rem; color:#64748b; margin-top:5px; display:flex; gap:15px; align-items:center;">
-                                                    <span style="background:#eef2f3; padding:2px 8px; border-radius:4px; font-weight:700;">#@res.Code</span>
-                                                    @if(!string.IsNullOrEmpty(res.Brand)){ <span>@res.Brand</span> }
-                                                </div>
-                                            </div>
-                                            <RadzenIcon Icon="arrow_forward" Style="color:var(--rz-primary); font-size:1.2rem;" />
+                                    <div class="search-card-item" @onclick="@(() => GoToResult(res))">
+                                        <div class="search-card-thumb">
+                                            <img src="@res.Image" alt="" />
                                         </div>
-                                    </RadzenColumn>
+                                        <div class="search-card-body">
+                                            <div class="search-card-title-row">
+                                                <span class="search-card-name">@res.Name</span>
+                                                @if (res.Type == "product")
+                                                {
+                                                    <RadzenBadge BadgeStyle="BadgeStyle.Primary" Text="@res.Category" Style="font-size:0.6rem; border-radius:4px; flex-shrink:0;" />
+                                                }
+                                                else
+                                                {
+                                                    <RadzenBadge BadgeStyle="BadgeStyle.Secondary" Text="@L["Project"]" Style="font-size:0.6rem; border-radius:4px; flex-shrink:0;" />
+                                                }
+                                            </div>
+                                            <div class="search-card-meta">
+                                                <span class="search-card-code">#@res.Code</span>
+                                                @if (!string.IsNullOrEmpty(res.Brand)) { <span>@res.Brand</span> }
+                                            </div>
+                                        </div>
+                                        <RadzenIcon Icon="arrow_forward" Style="color:var(--rz-primary); font-size:1.2rem; flex-shrink:0;" />
+                                    </div>
                                 }
-                            </RadzenRow>
+                            </div>
                         </div>
                     }
                     else if (!string.IsNullOrEmpty(_searchQuery) && _searchQuery.Length > 2)
@@ -630,14 +628,16 @@
     }
     <aside class="mobile-menu-drawer @(_isMobileMenuOpen ? "open" : "")">
         <div class="mobile-menu-header">
-            @if (!string.IsNullOrEmpty(_logoUrl))
-            {
-                <img src="@_logoUrl" alt="logo" style="height:38px;" />
-            }
-            else
-            {
-                <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" style="height:38px;" />
-            }
+            <a href="/" class="brand-logo" style="display:inline-flex; text-decoration:none;" @onclick="@(() => _isMobileMenuOpen = false)">
+                @if (!string.IsNullOrEmpty(_logoUrl))
+                {
+                    <img src="@_logoUrl" alt="logo" class="brand-logo-img" style="height:36px;" />
+                }
+                else
+                {
+                    <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" class="brand-logo-img" style="height:36px;" />
+                }
+            </a>
             <button class="mobile-menu-close" @onclick="@(() => _isMobileMenuOpen = false)" aria-label="Close">✕</button>
         </div>
         <nav class="mobile-nav">
@@ -699,12 +699,6 @@
                 <a href="@_b4bUrl" target="_blank" rel="noopener" class="mobile-nav-link" style="color:@_siteAccentColor; font-weight:800;" @onclick="@(() => _isMobileMenuOpen = false)">🔐 B4B GİRİŞ</a>
             }
         </nav>
-        <div class="mobile-menu-footer">
-            <RadzenDropDown TValue="string" Data="@LocalizationService.SupportedLanguages"
-                            TextProperty="Name" ValueProperty="Code"
-                            Value="@L.CurrentLanguage" Change="@OnLangChange"
-                            Style="width:100%;" />
-        </div>
     </aside>
 
     <main>
@@ -733,12 +727,12 @@
         @if (_isSupportOpen)
         {
             <div class="support-window shadow-lg" style="width:360px; height:580px; background:white; border-radius:24px; overflow:hidden; display:flex; flex-direction:column; margin-bottom:20px; border:1px solid #eef2f3; z-index:10005;">
-                <div style="background:#82c91e; padding:25px; color:white; display:flex; justify-content:space-between; align-items:center;">
+                <div style="@($"background:{_siteAccentColor}; padding:22px 20px; color:white; display:flex; justify-content:space-between; align-items:center;")">
                     <div style="display:flex; align-items:center; gap:12px;">
                         <div style="width:44px; height:44px; background:rgba(255,255,255,0.2); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">👋</div>
                         <div>
-                            <div style="font-weight:800; font-size:1rem;">Proffice @L["Support"]</div>
-                            <div style="font-size:0.7rem; opacity:0.9;">@(_isAdminOnline ? L["Online"] : L["Assistant"])</div>
+                            <div style="font-weight:800; font-size:1.05rem;">@(_companyName ?? "GioWeb") @L["Support"]</div>
+                            <div style="font-size:0.8rem; opacity:0.92;">@(_isAdminOnline ? L["Online"] : L["Assistant"])</div>
                         </div>
                     </div>
                     <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Variant="Variant.Text" Click="@(() => _isSupportOpen = false)" Style="background:transparent; color:white;" />
@@ -751,8 +745,8 @@
                      @foreach (var m in _liveChatHistory)
                      {
                          <div style="display:flex; justify-content:@(m.IsFromAdmin || m.SenderName == "AI" ? "flex-start" : "flex-end");">
-                             <div style="max-width:85%; padding:12px 16px; border-radius:18px; font-size:0.9rem; line-height:1.5; 
-                                         background:@(m.IsFromAdmin || m.SenderName == "AI" ? "#f8fafc" : "#82c91e"); 
+                             <div style="max-width:85%; padding:12px 16px; border-radius:18px; font-size:0.92rem; line-height:1.5; 
+                                         background:@(m.IsFromAdmin || m.SenderName == "AI" ? "#f8fafc" : _siteAccentColor); 
                                          color:@(m.IsFromAdmin || m.SenderName == "AI" ? "#334155" : "white");
                                          border-bottom-@(m.IsFromAdmin || m.SenderName == "AI" ? "left" : "right")-radius:4px;
                                          border:@(m.IsFromAdmin || m.SenderName == "AI" ? "1px solid #f1f5f9" : "none");">
@@ -771,15 +765,15 @@
 
                 <div style="padding:18px; border-top:1px solid #f1f5f9; background:white; display:flex; gap:10px;">
                      <RadzenTextBox Placeholder="@L["EnterMessage"]" @bind-Value="_supportInMsg" Style="flex:1; border-radius:25px; height:46px; border:1px solid #e2e8f0; padding:0 18px;" @onkeydown="@(async e => { if (e.Key == "Enter") await ProcessSupportMsg(); })" />
-                     <RadzenButton Icon="send" ButtonStyle="ButtonStyle.Success" Click="@ProcessSupportMsg" Style="border-radius:50%; width:46px; height:46px; background:#82c91e;" />
+                     <RadzenButton Icon="send" ButtonStyle="ButtonStyle.Primary" Click="@ProcessSupportMsg" Style="@($"border-radius:50%; width:46px; height:46px; background:{_siteAccentColor};")" />
                 </div>
             </div>
         }
         
         <RadzenButton Icon="@(_isSupportOpen ? "keyboard_arrow_down" : "chat")" 
-                      ButtonStyle="ButtonStyle.Success" 
+                      ButtonStyle="ButtonStyle.Primary" 
                       Click="@ToggleSupport" 
-                      Style="width:64px; height:64px; border-radius:50%; box-shadow:0 12px 24px rgba(130, 201, 30, 0.3); background:#82c91e;" />
+                      Style="@($"width:64px; height:64px; border-radius:50%; box-shadow:0 12px 24px color-mix(in srgb, {_siteAccentColor} 35%, transparent); background:{_siteAccentColor};")" />
     </div>
 
     <!-- FOOTER VARIANT — Default ise mevcut markup, FruesClean4Col ise yeni component -->
@@ -894,13 +888,30 @@
 <style>
     .nav-link { text-decoration: none; color: #64748b; font-weight: 700; font-size: 0.95rem; transition: 0.2s; border-bottom: 3px solid transparent; padding: 10px 0; }
     .nav-link:hover, .nav-link.active { color: #000000 !important; border-bottom-color: #ff5757 !important; }
-    .search-card-item:hover { background: #eff6ff !important; border-color: var(--rz-primary) !important; transform: translateX(5px); }
     .search-blur main { filter: blur(5px); }
+    /* Header .pub-container flex kuralı arama overlay'ine de bulaşıyordu → sonuçlar sağa kayıyordu */
+    .main-header .search-overlay-fullscreen .pub-container {
+        display: block !important;
+        height: auto !important;
+        max-width: 1200px;
+    }
     .search-overlay-box { position: relative; max-width: 760px; margin: 0 auto; }
     .search-overlay-input { width: 100%; box-sizing: border-box; height: 56px; padding: 0 60px; border-radius: 30px; border: 2px solid var(--rz-primary); font-size: 1.05rem; outline: none; box-shadow: 0 6px 18px rgba(var(--rz-primary-rgb),0.12); }
     .search-overlay-input::placeholder { color: #94a3b8; }
     .search-overlay-close { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; background: #f1f5f9; color: #64748b; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
     .search-overlay-close:hover { background: var(--rz-primary); color: #fff; }
+    .search-results-elegant { max-width: 760px; margin: 28px auto 0; max-height: 480px; overflow-y: auto; }
+    .search-results-label { font-size: 0.8rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
+    .search-results-list { display: flex; flex-direction: column; gap: 10px; }
+    .search-card-item { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 14px; background: #f8fafc; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; }
+    .search-card-item:hover { background: #eff6ff !important; border-color: var(--rz-primary) !important; transform: translateX(4px); }
+    .search-card-thumb { width: 64px; height: 64px; flex-shrink: 0; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #eee; }
+    .search-card-thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .search-card-body { flex: 1; min-width: 0; }
+    .search-card-title-row { display: flex; align-items: center; gap: 10px; }
+    .search-card-name { font-weight: 800; color: var(--primary); font-size: 0.95rem; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-card-meta { font-size: 0.8rem; color: #64748b; margin-top: 6px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .search-card-code { background: #eef2f3; padding: 2px 8px; border-radius: 4px; font-weight: 700; }
     .shop-cta, .b4b-cta { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, background .15s ease, color .15s ease; }
     .shop-cta:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 9px 24px rgba(0,0,0,0.28) !important; }
     .shop-cta:active { transform: translateY(0); }
@@ -917,8 +928,8 @@
         .nav-links-desktop { display: none !important; }
         /* Hamburger SOLDA göster — sağdakini sakla, header sıkışmasın */
         .mobile-menu-btn-left { display: inline-flex !important; }
-        /* Mobilde sağdaki SHOP / B4B / dil dropdown gizli; mobil drawer'dan erişilir */
-        .shop-cta, .b4b-cta, .lang-drop { display: none !important; }
+        /* Mobilde sağdaki SHOP / B4B gizli; mobil drawer'dan erişilir */
+        .shop-cta, .b4b-cta { display: none !important; }
         /* Wishlist'i de küçük ekranda gizle, drawer'a taşıyacağız */
         .nav-icons > div[title] { display: none !important; }
         /* Header iç boşlukları sıkışsın */
@@ -1011,7 +1022,7 @@
     /* FOOTER STYLES */
     .main-footer { background: #0f172a; color: white; padding-top: 80px; font-family: 'Inter', sans-serif; }
     .footer-content { padding-bottom: 60px; }
-    .footer-logo { height: 50px; filter: brightness(0) invert(1); margin-bottom: 25px; }
+    .footer-logo { height: 50px; margin-bottom: 25px; }
     .footer-desc { color: #94a3b8; line-height: 1.8; font-size: 0.9rem; margin: 0; }
     .footer-title { color: white; font-size: 1.1rem; font-weight: 700; margin-bottom: 25px; position: relative; padding-bottom: 10px; }
     .footer-title::after { content: ''; position: absolute; left: 0; bottom: 0; width: 40px; height: 3px; background: #ff5757; }
@@ -1067,7 +1078,7 @@
     private string? _previewThemeName;
     private bool _topbarEnabled = true;
     private string _footerDescription = "";
-    private string _siteHeaderBgColor = "#fdf2e9";
+    private string _siteHeaderBgColor = "#fef2f2";
 
     // Menü stili: default | centered-split (admin Settings'ten gelir)
     private string _menuStyle = "default";
@@ -1171,7 +1182,7 @@
             _siteHeadingColor = await SettingsSvc.GetSettingAsync("site_heading_color", "#1e293b");
             _siteAccentColor = await SettingsSvc.GetSettingAsync("site_accent_color", "#c41e1e");
             _siteSecondaryColor = await SettingsSvc.GetSettingAsync("site_secondary_color", "#475569");
-            _siteHeaderBgColor = await SettingsSvc.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+            _siteHeaderBgColor = await SettingsSvc.GetSettingAsync("PageHeaderBgColor", "#fef2f2");
 
             // ?_preview=ID query'i varsa o tema'nın renk + font + layout/footer varyantı runtime override edilir.
             // ApplyAsync henüz çağrılmaz — kullanıcı banner'daki "Uygula" butonuyla onaylar.
@@ -1372,31 +1383,6 @@
         return (current == root || current.StartsWith(root + "/")) ? "active" : "";
     }
     private string GetNav(string key) => key;
-    private async Task OnLangChange(object value)
-    {
-        if (value is not string c) return;
-        await L.SetLanguageAsync(c);
-        await L.PersistToBrowserAsync(JS);
-        // Dil değişince menü başlıklarını ve lokalize site ayarlarını yeniden yükle
-        await ReloadLocalizedFieldsAsync();
-        StateHasChanged();
-    }
-
-    private async Task ReloadLocalizedFieldsAsync()
-    {
-        _companyName = await SettingsSvc.GetLocalizedSettingAsync("company_name", L.CurrentLanguage);
-        _companyAddress = await SettingsSvc.GetLocalizedSettingAsync("company_address", L.CurrentLanguage);
-        _companyDistrict = await SettingsSvc.GetLocalizedSettingAsync("company_district", L.CurrentLanguage);
-        _companyCity = await SettingsSvc.GetLocalizedSettingAsync("company_city", L.CurrentLanguage);
-
-        var customProjectTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
-        _menuProjectsTitle = !string.IsNullOrWhiteSpace(customProjectTitle) ? customProjectTitle : L["Projects"];
-        var customCollectionTitle = await SettingsSvc.GetLocalizedSettingAsync("menu_collections_title", L.CurrentLanguage, fallbackToTurkish: false);
-        _menuCollectionsTitle = !string.IsNullOrWhiteSpace(customCollectionTitle) ? customCollectionTitle : L["Collections"];
-
-        var pageTitle = await SettingsSvc.GetLocalizedSettingAsync("page_title", L.CurrentLanguage);
-        if (!string.IsNullOrEmpty(pageTitle)) { try { await JS.InvokeVoidAsync("GioWeb.setTitle", pageTitle); } catch { } }
-    }
     private async Task ApplyPreviewedTheme()
     {
         if (!_previewThemeId.HasValue) return;

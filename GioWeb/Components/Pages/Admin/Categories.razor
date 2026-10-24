@@ -121,7 +121,7 @@ else
 <!-- EDIT DIALOG -->
 @if (_showDialog)
 {
-    <div class="dialog-overlay" @onclick="@(() => _showDialog = false)">
+    <div class="dialog-overlay" @onclick="OnOverlayClick">
         <div class="dialog-box" style="max-width: 600px;" @onclick:stopPropagation="true">
             <h4>@(_isNew ? L["Add"] : L["Edit"]) — @L["Categories"]</h4>
             
@@ -207,7 +207,7 @@ else
             </RadzenRow>
 
             <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
-                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@(() => _showDialog = false)" />
+                <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@CloseDialog" />
                 @if (!string.IsNullOrEmpty(_edit.NameTr))
                 {
                     <RadzenButton Text="@L["TranslateAllAi"]" Icon="translate" Click="@OnTranslateAll" 
@@ -230,6 +230,7 @@ else
     private List<Category> _categories = new();
     private Category _edit = new() { IsActive = true, ShowOnWeb = true };
     private bool _showDialog, _isNew;
+    private DateTime _dialogOpenedAt;
     private List<Category> _parentCategories = new();
     private ImageEditor? _imgEditor;
     private bool _aiLoading;
@@ -369,22 +370,39 @@ else
         Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
     }
 
-    private void OnAdd()
+    private async Task OnAdd()
     {
         _edit = new Category { IsActive = true, ShowOnWeb = true, SortOrder = _categories.Count + 1 };
         _isNew = true;
         RefreshParentOptions();
-        _showDialog = true;
-        StateHasChanged();
+        // Düzenle/Ekle tıklaması bitmeden overlay DOM'a girerse aynı click overlay'i
+        // kapatır (ghost click) — bir frame bekleyip aç.
+        await OpenDialogAsync();
     }
 
-    private void OnEdit(Category c)
+    private async Task OnEdit(Category c)
     {
         _edit = new Category { Id = c.Id, NameTr = c.NameTr, NameEn = c.NameEn, NameDe = c.NameDe, NameFr = c.NameFr, NameEs = c.NameEs, NameIt = c.NameIt, NamePt = c.NamePt, NameAr = c.NameAr, Slug = c.Slug, ImageUrl = c.ImageUrl, SortOrder = c.SortOrder, IsActive = c.IsActive, ParentId = c.ParentId, ShowOnWeb = c.ShowOnWeb };
         _isNew = false;
         RefreshParentOptions();
+        await OpenDialogAsync();
+    }
+
+    private async Task OpenDialogAsync()
+    {
+        await Task.Yield();
+        _dialogOpenedAt = DateTime.UtcNow;
         _showDialog = true;
-        StateHasChanged();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void CloseDialog() => _showDialog = false;
+
+    private void OnOverlayClick()
+    {
+        // Açılıştaki tıklama overlay'e düşerse dialog'u hemen kapatma.
+        if ((DateTime.UtcNow - _dialogOpenedAt).TotalMilliseconds < 300) return;
+        _showDialog = false;
     }
 
     private async Task OnSave()

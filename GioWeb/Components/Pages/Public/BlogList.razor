@@ -14,12 +14,7 @@
 }
 else
 {
-<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
-    <div class="pub-container" style="text-align: center;">
-        <h1 style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0; font-size: 2.5rem;">@L["BlogHeaderTitle"]</h1>
-        <p style="color: #64748b; margin-bottom: 0; font-size: 1.1rem;">@L["BlogHeaderSubtitle"]</p>
-    </div>
-</section>
+<PageHeroHeader Title="@L["BlogHeaderTitle"]" Subtitle="@L["BlogHeaderSubtitle"]" Bg="@_headerBg" />
 }
 
 <section class="pub-section">
@@ -46,13 +41,13 @@ else
 
 @code {
     private List<BlogPost> _posts = new();
-    private string _headerBg = "#fdf2e9";
+    private string _headerBg = "#c41e1e";
     private ProductsVariant _pageVariant = ProductsVariant.Default;
 
     protected override async Task OnInitializedAsync()
     {
         L.OnLanguageChanged += StateHasChanged;
-        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#c41e1e");
         _pageVariant = await SS.GetProductsVariantAsync();
     }
 

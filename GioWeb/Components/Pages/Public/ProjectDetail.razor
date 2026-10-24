@@ -111,12 +111,12 @@ else
     [Parameter] public string Slug { get; set; } = "";
     [Parameter] public int? Id { get; set; }
     private Project? _project;
-    private string _headerBg = "#fdf2e9";
+    private string _headerBg = "#c41e1e";
     private string _customDetailTitle = "";
 
     protected override async Task OnInitializedAsync()
     {
-        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#c41e1e");
         var custom = await SS.GetLocalizedSettingAsync("menu_projects_title", L.CurrentLanguage, fallbackToTurkish: false);
         _customDetailTitle = !string.IsNullOrEmpty(custom) ? custom : L["ProjectDetails"];
     }

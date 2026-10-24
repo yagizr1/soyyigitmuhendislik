@@ -1,0 +1,57 @@
+@* Ortak sayfa üst başlığı — Hakkımızda ile aynı tipografi / kırmızı zemin *@
+
+<section class="pub-section page-header page-hero-header" style="background: @Bg !important;">
+    <div class="pub-container page-hero-inner">
+        <h1 class="page-hero-title">@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p class="page-hero-subtitle">@Subtitle</p>
+        }
+        @if (ChildContent != null)
+        {
+            <div class="page-hero-extra">@ChildContent</div>
+        }
+    </div>
+</section>
+
+<style>
+    .page-hero-header {
+        padding: 48px 0 !important;
+        color: #fff !important;
+        border-bottom: none !important;
+    }
+    .page-hero-inner {
+        text-align: center;
+        max-width: 920px;
+        margin: 0 auto;
+    }
+    .page-hero-title {
+        color: #fff !important;
+        font-weight: 800;
+        margin: 0 0 18px 0;
+        font-size: 3.1rem;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+    }
+    .page-hero-subtitle {
+        color: rgba(255, 255, 255, 0.95) !important;
+        margin: 0 auto;
+        font-size: 1.15rem;
+        font-weight: 400;
+        line-height: 1.7;
+        max-width: 780px;
+    }
+    .page-hero-extra { margin-top: 14px; }
+    @@media (max-width: 768px) {
+        .page-hero-header { padding: 36px 0 !important; }
+        .page-hero-title { font-size: 2.25rem; margin-bottom: 14px; }
+        .page-hero-subtitle { font-size: 1.05rem; padding: 0 8px; }
+    }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string Bg { get; set; } = "#c41e1e";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -186,7 +186,19 @@
                                     <div style="font-weight:800; color:#1e293b; font-size:0.9rem; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="@variant.VariantCode">@(string.IsNullOrEmpty(variant.VariantCode) ? L["UnnamedDimension"] : variant.VariantCode)</div>
                                     <div style="font-size:0.75rem; color:#64748b; font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
                                         <RadzenIcon Icon="straighten" Style="font-size:0.8rem;" />
-                                        @($"{variant.Width ?? "-"} × {variant.Depth ?? "-"} × {variant.Height ?? "-"} cm")
+                                        @{
+                                            var hasW = !string.IsNullOrWhiteSpace(variant.Width);
+                                            var hasD = !string.IsNullOrWhiteSpace(variant.Depth);
+                                            var hasH = !string.IsNullOrWhiteSpace(variant.Height);
+                                            string dimLabel;
+                                            if (hasW && !hasD && !hasH)
+                                                dimLabel = variant.Width!.Trim().EndsWith("mm", StringComparison.OrdinalIgnoreCase) ? variant.Width! : $"{variant.Width} mm";
+                                            else if (hasW || hasD || hasH)
+                                                dimLabel = $"{variant.Width ?? "-"} × {variant.Depth ?? "-"} × {variant.Height ?? "-"} cm";
+                                            else
+                                                dimLabel = "—";
+                                        }
+                                        @dimLabel
                                     </div>
                                     <div style="font-size:0.9rem; color:#059669; font-weight:800; margin-bottom:8px;">
                                         @(variant.SalePrice.ToString("C2"))

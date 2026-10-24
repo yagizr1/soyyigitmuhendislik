@@ -3,6 +3,7 @@
 @inject IDbContextFactory<GioWebDbContext> DbFactory
 @inject LocalizationService L
 @inject SiteSettingsService SS
+@implements IDisposable
 
 <PageTitle>@(_companyName ?? "GioWeb") — @L["Contact"]</PageTitle>
 
@@ -13,108 +14,343 @@
 }
 else
 {
-<section class="pub-section page-header" style="background: @(_headerBg) !important; padding: 20px 0; color: var(--primary) !important;">
-    <div class="pub-container" style="text-align: center;">
-        <RadzenText Text="@L["Contact"]" TextStyle="TextStyle.DisplayH4" Style="color: var(--primary) !important; font-weight: 800; margin-bottom: 5px; margin-top: 0;" />
-        <RadzenText Text="@L["ContactHeaderSubtitle"]" TextStyle="TextStyle.Subtitle1" Style="color: #64748b; margin-bottom: 0;" />
-    </div>
-</section>
+    <PageHeroHeader Title="@L["Contact"]" Subtitle="@L["ContactHeaderSubtitle"]" Bg="@_headerBg" />
 }
 
-<section class="pub-section">
+<section class="pub-section contact-page">
     <div class="pub-container">
-        <div class="contact-grid">
-            <div class="contact-form-area">
-                <h3>@L["ReachUs"]</h3>
-                @if (_sent)
+        <div class="contact-layout">
+            @{
+                var mapSrc = GioWeb.Services.MapEmbedHelper.Normalize(_mapUrl);
+            }
+
+            @* SOL: İletişim bilgileri + kare harita *@
+            <div class="contact-left">
+                <div class="contact-info-card">
+                    <h3 class="contact-block-title">@L["ContactInfo"]</h3>
+                    @if (!string.IsNullOrEmpty(_companyFullName))
+                    {
+                        <h4 class="contact-company-name">@_companyFullName</h4>
+                    }
+
+                    <div class="contact-info-list">
+                        @if (!string.IsNullOrEmpty(_companyAddress))
+                        {
+                            <div class="contact-item">
+                                <div class="contact-ico"><RadzenIcon Icon="location_on" /></div>
+                                <div>
+                                    <span class="contact-label">@L["Address"]</span>
+                                    <p>@_companyAddress @(!string.IsNullOrEmpty(_companyDistrict) ? _companyDistrict : "") @(!string.IsNullOrEmpty(_companyCity) ? "/ " + _companyCity : "")</p>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyPhone1) || !string.IsNullOrEmpty(_companyPhone2))
+                        {
+                            <div class="contact-item">
+                                <div class="contact-ico"><RadzenIcon Icon="call" /></div>
+                                <div>
+                                    <span class="contact-label">@L["Phone"]</span>
+                                    <p>
+                                        @if (!string.IsNullOrEmpty(_companyPhone1)) { <a href="tel:@_companyPhone1">@_companyPhone1</a> }
+                                        @if (!string.IsNullOrEmpty(_companyPhone1) && !string.IsNullOrEmpty(_companyPhone2)) { <span> · </span> }
+                                        @if (!string.IsNullOrEmpty(_companyPhone2)) { <a href="tel:@_companyPhone2">@_companyPhone2</a> }
+                                    </p>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyFax))
+                        {
+                            <div class="contact-item">
+                                <div class="contact-ico"><RadzenIcon Icon="print" /></div>
+                                <div>
+                                    <span class="contact-label">Fax</span>
+                                    <p>@_companyFax</p>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyEmail))
+                        {
+                            <div class="contact-item">
+                                <div class="contact-ico"><RadzenIcon Icon="mail" /></div>
+                                <div>
+                                    <span class="contact-label">E-mail</span>
+                                    <p><a href="mailto:@_companyEmail">@_companyEmail</a></p>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(_companyWebsite))
+                        {
+                            <div class="contact-item">
+                                <div class="contact-ico"><RadzenIcon Icon="language" /></div>
+                                <div>
+                                    <span class="contact-label">Web</span>
+                                    <p><a href="@_companyWebsite" target="_blank" rel="noopener">@_companyWebsite</a></p>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    @if (HasAnySocial)
+                    {
+                        <div class="contact-socials">
+                            <span class="contact-label">@L["FollowUs"]</span>
+                            <div class="footer-socials contact-social-row">
+                                @if (!string.IsNullOrEmpty(_smFacebook)) { <a href="@_smFacebook" target="_blank" class="sm-icon facebook" title="Facebook" rel="noopener"><svg viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg></a> }
+                                @if (!string.IsNullOrEmpty(_smInstagram)) { <a href="@_smInstagram" target="_blank" class="sm-icon instagram" title="Instagram" rel="noopener"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" fill="none" stroke="currentColor" stroke-width="2"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5" stroke="currentColor" stroke-width="2"/></svg></a> }
+                                @if (!string.IsNullOrEmpty(_smYoutube)) { <a href="@_smYoutube" target="_blank" class="sm-icon youtube" title="YouTube" rel="noopener"><svg viewBox="0 0 24 24"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.42a2.78 2.78 0 0 0-1.94 2C1 8.12 1 12 1 12s0 3.88.46 5.58a2.78 2.78 0 0 0 1.94 2c1.72.42 8.6.42 8.6.42s6.88 0 8.6-.42a2.78 2.78 0 0 0 1.94-2C23 15.88 23 12 23 12s0-5.58-.46-5.58zM9.75 15.02V8.98L15 12l-5.25 3.02z"></path></svg></a> }
+                                @if (!string.IsNullOrEmpty(_smLinkedin)) { <a href="@_smLinkedin" target="_blank" class="sm-icon linkedin" title="LinkedIn" rel="noopener"><svg viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></svg></a> }
+                                @if (!string.IsNullOrEmpty(_smX)) { <a href="@_smX" target="_blank" class="sm-icon x-twitter" title="X" rel="noopener"><svg viewBox="0 0 24 24"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"></path></svg></a> }
+                                @if (!string.IsNullOrEmpty(_smTiktok)) { <a href="@_smTiktok" target="_blank" class="sm-icon tiktok" title="TikTok" rel="noopener"><svg viewBox="0 0 24 24"><path d="M9 12a4 4 0 1 0 4 4V2a5 5 0 0 0 5 0v4a9 9 0 0 1-5-1.5V16a8 8 0 1 1-8-8 1 1 0 0 1 0 2 6 6 0 1 0 4 5.65V12z"></path></svg></a> }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(mapSrc))
                 {
-                    <div class="success-msg">@L["MessageSentSuccess"]</div>
-                }
-                else
-                {
-                    <div class="form-group"><input type="text" @bind="_msg.Name" placeholder="@L["FormFullName"]" class="pub-input" /></div>
-                    <div class="form-group"><input type="email" @bind="_msg.Email" placeholder="@L["FormEmail"]" class="pub-input" /></div>
-                    <div class="form-group"><input type="tel" @bind="_msg.Phone" placeholder="@L["FormPhone"]" class="pub-input" /></div>
-                    <div class="form-group"><input type="text" @bind="_msg.Subject" placeholder="@L["FormSubject"]" class="pub-input" /></div>
-                    <div class="form-group"><textarea @bind="_msg.Message" placeholder="@L["FormMessage"]" rows="5" class="pub-input"></textarea></div>
-                    <button class="btn-primary" @onclick="OnSend">@L["Send"]</button>
+                    <div class="contact-map-wrap">
+                        <iframe src="@mapSrc"
+                                title="Harita"
+                                allowfullscreen=""
+                                loading="lazy"
+                                referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    </div>
                 }
             </div>
-            <div class="contact-info-area">
-                <h3>@L["ContactInfo"]</h3>
-                @if (!string.IsNullOrEmpty(_companyFullName))
-                {
-                    <h4 style="margin: 0 0 10px; color: #1e293b; font-weight: 700;">@_companyFullName</h4>
-                }
-                @if (!string.IsNullOrEmpty(_companyAddress))
-                {
-                    <div class="contact-item"><span>📍</span><p>@_companyAddress @(!string.IsNullOrEmpty(_companyDistrict) ? _companyDistrict : "") @(!string.IsNullOrEmpty(_companyCity) ? "/ " + _companyCity : "")</p></div>
-                }
-                @if (!string.IsNullOrEmpty(_companyPhone1) || !string.IsNullOrEmpty(_companyPhone2))
-                {
-                    <div class="contact-item"><span>📞</span><p>
-                        @if (!string.IsNullOrEmpty(_companyPhone1)) { <a href="tel:@_companyPhone1">@_companyPhone1</a> }
-                        @if (!string.IsNullOrEmpty(_companyPhone1) && !string.IsNullOrEmpty(_companyPhone2)) { <span> – </span> }
-                        @if (!string.IsNullOrEmpty(_companyPhone2)) { <a href="tel:@_companyPhone2">@_companyPhone2</a> }
-                    </p></div>
-                }
-                @if (!string.IsNullOrEmpty(_companyFax))
-                {
-                    <div class="contact-item"><span>📠</span><p>@_companyFax</p></div>
-                }
-                @if (!string.IsNullOrEmpty(_companyEmail))
-                {
-                    <div class="contact-item"><span>✉️</span><p><a href="mailto:@_companyEmail">@_companyEmail</a></p></div>
-                }
-                @if (!string.IsNullOrEmpty(_companyWebsite))
-                {
-                    <div class="contact-item"><span>🌐</span><p><a href="@_companyWebsite" target="_blank">@_companyWebsite</a></p></div>
-                }
-                
-                <h3 style="margin-top:30px;">@L["FollowUs"]</h3>
-                <div class="footer-socials" style="margin-top:10px;">
-                    @if (!string.IsNullOrEmpty(_smFacebook)) { <a href="@_smFacebook" target="_blank" class="sm-icon facebook" title="Facebook"><svg viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg></a> }
-                    @if (!string.IsNullOrEmpty(_smInstagram)) { <a href="@_smInstagram" target="_blank" class="sm-icon instagram" title="Instagram"><svg viewBox="0 0 24 24"><path d="M16 4H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm5-8a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"></path></svg></a> }
-                    @if (!string.IsNullOrEmpty(_smYoutube)) { <a href="@_smYoutube" target="_blank" class="sm-icon youtube" title="YouTube"><svg viewBox="0 0 24 24"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.42a2.78 2.78 0 0 0-1.94 2C1 8.12 1 12 1 12s0 3.88.46 5.58a2.78 2.78 0 0 0 1.94 2c1.72.42 8.6.42 8.6.42s6.88 0 8.6-.42a2.78 2.78 0 0 0 1.94-2C23 15.88 23 12 23 12s0-5.58-.46-5.58zM9.75 15.02V8.98L15 12l-5.25 3.02z"></path></svg></a> }
-                    @if (!string.IsNullOrEmpty(_smLinkedin)) { <a href="@_smLinkedin" target="_blank" class="sm-icon linkedin" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2z"></path><circle cx="4" cy="4" r="2"></circle></svg></a> }
-                    @if (!string.IsNullOrEmpty(_smX)) { <a href="@_smX" target="_blank" class="sm-icon x-twitter" title="X"><svg viewBox="0 0 24 24"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"></path></svg></a> }
-                    @if (!string.IsNullOrEmpty(_smTiktok)) { <a href="@_smTiktok" target="_blank" class="sm-icon tiktok" title="TikTok"><svg viewBox="0 0 24 24"><path d="M9 12a4 4 0 1 0 4 4V2a5 5 0 0 0 3 4.58 1 1 0 1 1-2-1.16A3 3 0 0 1 11 3v9.05a4 4 0 1 0-2 2.95V12z"></path></svg></a> }
+
+            @* SAĞ: Form *@
+            <div class="contact-right">
+                <div class="contact-form-card">
+                    <h3 class="contact-block-title">@L["ReachUs"]</h3>
+                    <p class="contact-form-hint">@L["ContactHeaderSubtitle"]</p>
+
+                    @if (_sent)
+                    {
+                        <div class="success-msg">
+                            <RadzenIcon Icon="check_circle" Style="font-size:2rem; margin-bottom:8px;" />
+                            <div>@L["MessageSentSuccess"]</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label>@L["FormFullName"]</label>
+                                <input type="text" @bind="_msg.Name" class="pub-input" placeholder="@L["FormFullName"]" />
+                            </div>
+                            <div class="form-group">
+                                <label>@L["FormEmail"]</label>
+                                <input type="email" @bind="_msg.Email" class="pub-input" placeholder="@L["FormEmail"]" />
+                            </div>
+                        </div>
+                        <div class="form-row-2">
+                            <div class="form-group">
+                                <label>@L["FormPhone"]</label>
+                                <input type="tel" @bind="_msg.Phone" class="pub-input" placeholder="@L["FormPhone"]" />
+                            </div>
+                            <div class="form-group">
+                                <label>@L["FormSubject"]</label>
+                                <input type="text" @bind="_msg.Subject" class="pub-input" placeholder="@L["FormSubject"]" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>@L["FormMessage"]</label>
+                            <textarea @bind="_msg.Message" rows="6" class="pub-input" placeholder="@L["FormMessage"]"></textarea>
+                        </div>
+                        <button type="button" class="btn-primary contact-submit" @onclick="OnSend">
+                            <RadzenIcon Icon="send" Style="font-size:1.1rem;" />
+                            @L["Send"]
+                        </button>
+                    }
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- HARİTA (Google / Yandex / düz adres — MapEmbedHelper normalize eder) -->
-@{
-    var _mapSrc = GioWeb.Services.MapEmbedHelper.Normalize(_mapUrl);
-}
-@if (!string.IsNullOrWhiteSpace(_mapSrc))
-{
-    <section class="pub-section" style="padding:0;">
-        <div class="map-container">
-            <iframe src="@_mapSrc"
-                    width="100%" height="450" style="border:0;" allowfullscreen="" loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"></iframe>
-        </div>
-    </section>
-}
+<style>
+    .contact-page { padding: 56px 0 80px; background: #f8fafc; }
+    .contact-layout {
+        display: grid;
+        grid-template-columns: 1fr 1.05fr;
+        gap: 28px;
+        align-items: start;
+    }
+    .contact-left, .contact-right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 
-@implements IDisposable
+    .contact-info-card,
+    .contact-form-card {
+        background: #fff;
+        border-radius: 20px;
+        padding: 28px 28px 24px;
+        border: 1px solid #eef2f7;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+    }
+
+    .contact-block-title {
+        margin: 0 0 8px;
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--heading-color, #0f172a);
+        letter-spacing: -0.02em;
+    }
+    .contact-company-name {
+        margin: 0 0 20px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--primary);
+    }
+    .contact-form-hint {
+        margin: 0 0 22px;
+        color: #64748b;
+        font-size: 0.95rem;
+        line-height: 1.55;
+    }
+
+    .contact-info-list { display: flex; flex-direction: column; gap: 16px; }
+    .contact-item {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+    }
+    .contact-ico {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--primary) 10%, #fff);
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .contact-ico .rzi { font-size: 1.25rem !important; }
+    .contact-label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #94a3b8;
+        margin-bottom: 2px;
+    }
+    .contact-item p {
+        margin: 0;
+        color: #1e293b;
+        font-size: 0.98rem;
+        line-height: 1.45;
+        font-weight: 600;
+    }
+    .contact-item a {
+        color: #1e293b;
+        text-decoration: none;
+        transition: color .15s;
+    }
+    .contact-item a:hover { color: var(--primary); }
+
+    .contact-socials { margin-top: 22px; padding-top: 18px; border-top: 1px solid #f1f5f9; }
+    .contact-social-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+
+    .contact-map-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 1px solid #eef2f7;
+        box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+        background: #e2e8f0;
+    }
+    .contact-map-wrap iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
+    .form-row-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #64748b;
+        margin-bottom: 6px;
+        letter-spacing: 0.02em;
+    }
+    .contact-form-card .pub-input {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.95rem;
+        background: #f8fafc;
+        transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .contact-form-card .pub-input:focus {
+        background: #fff;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+        outline: none;
+    }
+    textarea.pub-input { resize: vertical; min-height: 140px; }
+
+    .contact-submit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        margin-top: 6px;
+        padding: 14px 20px;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 0.95rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        border: none;
+        cursor: pointer;
+    }
+
+    .success-msg {
+        text-align: center;
+        padding: 40px 16px;
+        color: #166534;
+        background: #f0fdf4;
+        border-radius: 14px;
+        font-weight: 700;
+    }
+
+    @@media (max-width: 960px) {
+        .contact-layout { grid-template-columns: 1fr; }
+        .contact-map-wrap { aspect-ratio: 16 / 10; max-height: 420px; }
+        .form-row-2 { grid-template-columns: 1fr; }
+    }
+</style>
 
 @code {
     private ContactMessage _msg = new();
     private bool _sent;
     private string _mapUrl = "";
     private string _smFacebook = "", _smInstagram = "", _smYoutube = "", _smLinkedin = "", _smX = "", _smTiktok = "";
-    private string _headerBg = "#fdf2e9";
+    private string _headerBg = "#c41e1e";
     private string? _companyName, _companyFullName, _companyAddress, _companyDistrict, _companyCity, _companyPhone1, _companyPhone2, _companyFax, _companyEmail, _companyWebsite;
     private ProductsVariant _pageVariant = ProductsVariant.Default;
 
+    private bool HasAnySocial =>
+        !string.IsNullOrEmpty(_smFacebook) || !string.IsNullOrEmpty(_smInstagram) || !string.IsNullOrEmpty(_smYoutube)
+        || !string.IsNullOrEmpty(_smLinkedin) || !string.IsNullOrEmpty(_smX) || !string.IsNullOrEmpty(_smTiktok);
+
     protected override async Task OnInitializedAsync()
     {
-        L.OnLanguageChanged += async () => await OnLanguageChanged();
-        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#fdf2e9");
+        L.OnLanguageChanged += OnLanguageChangedHandler;
+        _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#c41e1e");
         _pageVariant = await SS.GetProductsVariantAsync();
     }
 
@@ -127,7 +363,7 @@ else
         }
     }
 
-    private async Task OnLanguageChanged()
+    private async void OnLanguageChangedHandler()
     {
         await LoadSettingsAsync();
         await InvokeAsync(StateHasChanged);
@@ -176,6 +412,6 @@ else
 
     public void Dispose()
     {
-        L.OnLanguageChanged -= async () => await OnLanguageChanged();
+        L.OnLanguageChanged -= OnLanguageChangedHandler;
     }
 }

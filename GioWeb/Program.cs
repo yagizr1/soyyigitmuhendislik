@@ -1,3 +1,4 @@
+using System.Text;
 using GioAnaWeb.Core.Media;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,8 @@ using GioWeb.Services.Scraping;
 using GioWeb.Services.Scraping.Brands;
 using GioAnaWeb.Core.Ai;
 
+// windows-1254 / iso-8859-9 gibi eski Türkçe siteler (İsaş Demir vb.) için gerekli.
+Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -107,6 +110,7 @@ builder.Services.AddScoped<IBrandScraper, OrCelikScraper>();
 builder.Services.AddScoped<IBrandScraper, ZaferScraper>();
 builder.Services.AddScoped<IBrandScraper, OzelFerforjeScraper>();
 builder.Services.AddScoped<IBrandScraper, TopcuKardeslerScraper>();
+builder.Services.AddScoped<IBrandScraper, IsasDemirScraper>();
 builder.Services.AddScoped<BrandScraperRegistry>();
 builder.Services.AddScoped<ProductImportService>();
 
@@ -310,6 +314,9 @@ try
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `about_images` (`Id` int NOT NULL AUTO_INCREMENT, `AboutContentId` int NOT NULL, `ImageUrl` varchar(500) NOT NULL, `SortOrder` int NOT NULL DEFAULT 0, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `announcements` (`Id` int NOT NULL AUTO_INCREMENT, `TitleTr` varchar(500) NOT NULL, `TitleEn` varchar(500) NULL, `DescriptionTr` text NULL, `DescriptionEn` text NULL, `ImageUrl` varchar(500) NULL, `ActionUrl` varchar(500) NULL, `CreatedAt` datetime NOT NULL, `ExpiryDate` datetime NULL, `IsActive` tinyint(1) NOT NULL DEFAULT 1, `SortOrder` int NOT NULL DEFAULT 0, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     syncStatements.Add(@"ALTER TABLE `about_images` ADD COLUMN IF NOT EXISTS `AboutContentId` int NOT NULL DEFAULT 0;");
+    // Eski şemada AboutId vardı; EF AboutContentId yazar — AboutId kalırsa INSERT patlar
+    syncStatements.Add(@"UPDATE `about_images` SET `AboutContentId` = `AboutId` WHERE (`AboutContentId` IS NULL OR `AboutContentId` = 0) AND `AboutId` IS NOT NULL AND `AboutId` <> 0;");
+    syncStatements.Add(@"ALTER TABLE `about_images` DROP COLUMN IF EXISTS `AboutId`;");
     // About page 'BİZ KİMİZ?' overline — 8 dil
     foreach (var l in new[] { "Tr", "En", "De", "Fr", "Es", "It", "Pt", "Ar" })
     {
@@ -634,11 +641,27 @@ try
 
     // COMPREHENSIVE COLOR SWATCH SEEDING - Completed successfully
 
-    // SITE SETTINGS SEED
+    // SITE SETTINGS SEED — sayfa başlığı zemini soft kırmızı (accent ile uyumlu)
+    const string pageHeaderRed = "#c41e1e";
     if (!await db.SiteSettings.AnyAsync(s => s.Key == "PageHeaderBgColor"))
     {
-        db.SiteSettings.Add(new SiteSetting { Key = "PageHeaderBgColor", Value = "#fdf2e9" });
+        db.SiteSettings.Add(new SiteSetting { Key = "PageHeaderBgColor", Value = pageHeaderRed });
         await db.SaveChangesAsync();
+    }
+    else
+    {
+        var hdr = await db.SiteSettings.FirstAsync(s => s.Key == "PageHeaderBgColor");
+        var v = (hdr.Value ?? "").Trim().ToLowerInvariant();
+        var replace = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "#fef3c7", "#fef7cd", "#fef9c3", "#fdf2e9", "#fff7ed", "#fffbeb", "#fde68a", "#fef08a",
+            "#f8fafc", "#f1f5f9", "#ffffff", "#fff", "#fafaf7", "#faf5ef", "#f4f1ea", "#fef2f2", "#fee2e2", "#fecaca"
+        };
+        if (replace.Contains(v) || string.IsNullOrEmpty(v))
+        {
+            hdr.Value = pageHeaderRed;
+            await db.SaveChangesAsync();
+        }
     }
 
     // LAYOUT VARYANT SEED — yeni tema sistemi key'leri, default değerle.
@@ -659,7 +682,7 @@ try
     {
         new SiteTheme { Name = "Klasik Kırmızı", Slug = "klasik-kirmizi", IconEmoji = "🌹",
             AccentColor = "#c41e1e", SecondaryColor = "#475569", TextColor = "#1e293b",
-            HeadingColor = "#1e293b", HeaderBgColor = "#fdf2e9",
+            HeadingColor = "#1e293b", HeaderBgColor = "#fef2f2",
             FontFamily = "'Inter', sans-serif", FontSize = 16,
             IsBuiltIn = true, IsActive = true },
         new SiteTheme { Name = "Okyanus Mavisi", Slug = "okyanus-mavisi", IconEmoji = "🌊",
