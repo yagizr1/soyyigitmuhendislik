@@ -217,5 +217,107 @@ window.GioWeb = {
             try { return localStorage.getItem('gioweb_theme_music') === '1'; }
             catch (e) { return false; }
         }
+    },
+
+    /* ---- Ziyaretçi Analitiği ---- */
+    analytics: {
+        _sid: null,
+        _lastUrl: null,
+        _tick: null,
+        _acc: 0,
+        _hbSec: 15,
+
+        sessionId: function () {
+            if (this._sid) return this._sid;
+            try {
+                this._sid = localStorage.getItem('proffice_sid');
+                if (!this._sid) {
+                    this._sid = 's_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+                    localStorage.setItem('proffice_sid', this._sid);
+                }
+            } catch (e) {
+                this._sid = 's_' + Date.now();
+            }
+            return this._sid;
+        },
+
+        _post: function (path, body) {
+            try {
+                var payload = JSON.stringify(body);
+                if (navigator.sendBeacon) {
+                    var blob = new Blob([payload], { type: 'application/json' });
+                    if (navigator.sendBeacon(path, blob)) return;
+                }
+                fetch(path, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payload,
+                    keepalive: true,
+                    credentials: 'same-origin'
+                }).catch(function () {});
+            } catch (e) {}
+        },
+
+        trackPage: function (url, extra) {
+            var u = url || (location.pathname + location.search);
+            if (this._lastUrl && this._lastUrl !== u) this._flushHeartbeat();
+            this._lastUrl = u;
+            this._acc = 0;
+            var body = {
+                url: u,
+                referrer: document.referrer || '',
+                sessionId: this.sessionId()
+            };
+            if (extra) {
+                if (extra.productId) body.productId = extra.productId;
+                if (extra.categoryId) body.categoryId = extra.categoryId;
+            }
+            this._post('/api/analytics/pageview', body);
+            this._ensureHeartbeat();
+        },
+
+        trackEvent: function (eventType, opts) {
+            opts = opts || {};
+            this._post('/api/analytics/event', {
+                eventType: eventType,
+                url: opts.url || (location.pathname + location.search),
+                sessionId: this.sessionId(),
+                label: opts.label || null,
+                productId: opts.productId || null,
+                categoryId: opts.categoryId || null
+            });
+        },
+
+        _ensureHeartbeat: function () {
+            var self = this;
+            if (this._tick) return;
+            this._tick = setInterval(function () {
+                if (document.hidden) return;
+                self._acc += self._hbSec;
+                if (self._acc >= self._hbSec) {
+                    self._post('/api/analytics/heartbeat', {
+                        url: self._lastUrl || (location.pathname + location.search),
+                        sessionId: self.sessionId(),
+                        seconds: self._hbSec
+                    });
+                    self._acc = 0;
+                }
+            }, this._hbSec * 1000);
+            window.addEventListener('pagehide', function () { self._flushHeartbeat(); });
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) self._flushHeartbeat();
+            });
+        },
+
+        _flushHeartbeat: function () {
+            if (this._acc > 0) {
+                this._post('/api/analytics/heartbeat', {
+                    url: this._lastUrl || (location.pathname + location.search),
+                    sessionId: this.sessionId(),
+                    seconds: this._acc
+                });
+                this._acc = 0;
+            }
+        }
     }
 };

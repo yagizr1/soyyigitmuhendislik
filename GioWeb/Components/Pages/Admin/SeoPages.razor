@@ -1,0 +1,262 @@
+@page "/admin/seo"
+@inject SeoService Seo
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject DialogService Dialog
+@inject IJSRuntime JS
+
+<PageTitle>GioWeb - @L["SeoManagement"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h3 class="page-title" style="margin:0 0 6px 0;">@L["SeoManagement"]</h3>
+        <div style="color:#64748b; font-size:0.9rem;">@L["SeoManagementHint"]</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <RadzenButton Text="@L["SeoSyncMissing"]" Icon="sync" ButtonStyle="ButtonStyle.Secondary"
+                      Click="@OnSync" IsBusy="_busy" />
+        <RadzenButton Text="@L["SeoOptimizeNew"]" Icon="add" ButtonStyle="ButtonStyle.Primary"
+                      Click="@(() => Nav.NavigateTo("/admin/seo/edit/0"))" />
+    </div>
+</div>
+
+<!-- Google keşif araçları -->
+<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px 18px; margin-bottom:18px;">
+    <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">Google ile uyum</div>
+    <div style="font-size:0.88rem; color:#64748b; margin-bottom:12px; line-height:1.5;">
+        Hiçbir yazılım Google’da otomatik 1. sırayı garanti edemez. Bu panel meta etiketlerini yazar;
+        aşağıdaki adresler Google’ın sitenizi <strong>keşfetmesini</strong> kolaylaştırır. Search Console’a sitemap ekleyin.
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <RadzenButton Text="sitemap.xml" Icon="map" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small"
+                      Click="@(() => Nav.NavigateTo("/sitemap.xml", forceLoad: true))" />
+        <RadzenButton Text="robots.txt" Icon="smart_toy" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                      Click="@(() => Nav.NavigateTo("/robots.txt", forceLoad: true))" />
+        <RadzenButton Text="Search Console" Icon="open_in_new" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                      Click="@(() => Nav.NavigateTo("https://search.google.com/search-console", forceLoad: true))" />
+    </div>
+</div>
+
+<!-- SKOR ÖZETİ -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:22px;">
+    <div style="background:linear-gradient(135deg,#0ea5e9,#2563eb); border-radius:14px; padding:18px; color:#fff;">
+        <div style="opacity:.85; font-size:.8rem;">@L["SeoTotalPages"]</div>
+        <div style="font-size:1.8rem; font-weight:800;">@_items.Count</div>
+    </div>
+    <div style="background:linear-gradient(135deg,#10b981,#059669); border-radius:14px; padding:18px; color:#fff;">
+        <div style="opacity:.85; font-size:.8rem;">@L["SeoGoodScore"]</div>
+        <div style="font-size:1.8rem; font-weight:800;">@_items.Count(x => x.Score >= 75)</div>
+    </div>
+    <div style="background:linear-gradient(135deg,#f59e0b,#d97706); border-radius:14px; padding:18px; color:#fff;">
+        <div style="opacity:.85; font-size:.8rem;">@L["SeoNeedsWork"]</div>
+        <div style="font-size:1.8rem; font-weight:800;">@_items.Count(x => x.Score > 0 && x.Score < 75)</div>
+    </div>
+    <div style="background:linear-gradient(135deg,#ef4444,#b91c1c); border-radius:14px; padding:18px; color:#fff;">
+        <div style="opacity:.85; font-size:.8rem;">@L["SeoMissing"]</div>
+        <div style="font-size:1.8rem; font-weight:800;">@_items.Count(x => x.SeoId == null || x.Score == 0)</div>
+    </div>
+</div>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <RadzenSelectBar @bind-Value="_tip" TValue="string" Size="ButtonSize.Small">
+        <Items>
+            <RadzenSelectBarItem Text="@L["All"]" Value="@("all")" />
+            <RadzenSelectBarItem Text="@L["Products"]" Value="@SeoSayfa.TipUrun" />
+            <RadzenSelectBarItem Text="@L["Categories"]" Value="@SeoSayfa.TipKategori" />
+            <RadzenSelectBarItem Text="@L["Pages"]" Value="@SeoSayfa.TipSayfa" />
+        </Items>
+    </RadzenSelectBar>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <RadzenDropDown @bind-Value="_scoreFilter" Data="_scoreOptions" TextProperty="Text" ValueProperty="Value"
+                        Style="width:180px;" Change="@(_ => StateHasChanged())" />
+        <div style="position:relative; width:min(100%,280px);">
+            <input type="text" class="rz-textbox" placeholder="@L["SearchAllPlaceholder"]"
+                   @bind="_search" @bind:event="oninput"
+                   style="width:100%; padding:0.5rem;" />
+        </div>
+    </div>
+</div>
+
+<RadzenDataGrid Data="@Filtered()" TItem="SeoListItem" AllowSorting="true" AllowPaging="true" PageSize="25"
+                class="responsive-grid" Density="Density.Compact">
+    <Columns>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["SeoPageType"]" Width="110px" Property="SayfaTipi">
+            <Template Context="r">
+                <RadzenBadge BadgeStyle="@TipBadge(r.SayfaTipi)" Text="@TipLabel(r.SayfaTipi)" Style="font-size:0.7rem;" />
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["Title"]" Property="KayitAdi">
+            <Template Context="r">
+                <div style="font-weight:700; color:#0f172a;">@r.KayitAdi</div>
+                <div style="font-size:0.75rem; color:#94a3b8;">/@r.Slug</div>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["SeoTitle"]" Property="SeoBaslik">
+            <Template Context="r">
+                <span style="color:@(string.IsNullOrWhiteSpace(r.SeoBaslik) ? "#ef4444" : "#334155");">
+                    @(string.IsNullOrWhiteSpace(r.SeoBaslik) ? "—" : r.SeoBaslik)
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["SeoScore"]" Width="120px" Property="Score" SortOrder="SortOrder.Ascending">
+            <Template Context="r">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div style="width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+                                font-weight:800; font-size:0.8rem; color:#fff; background:@ScoreColor(r.Score);">
+                        @r.Score
+                    </div>
+                </div>
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["SeoIndex"]" Width="90px">
+            <Template Context="r">
+                @if (r.Noindex)
+                {
+                    <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="noindex" />
+                }
+                else
+                {
+                    <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="index" />
+                }
+            </Template>
+        </RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="SeoListItem" Title="@L["Actions"]" Width="160px" Sortable="false">
+            <Template Context="r">
+                <RadzenButton Icon="edit" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Info" class="me-1"
+                              Click="@(() => OpenEdit(r))" data-tooltip="@L["Edit"]" />
+                <RadzenButton Icon="open_in_new" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" class="me-1"
+                              Click="@(() => OpenPublic(r))" data-tooltip="@L["ViewDetails"]" />
+                @if (r.SeoId.HasValue)
+                {
+                    <RadzenButton Icon="delete" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Danger"
+                                  Click="@(() => OnDelete(r))" data-tooltip="@L["Delete"]" />
+                }
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+
+@code {
+    private List<SeoListItem> _items = new();
+    private string _tip = "all";
+    private string _search = "";
+    private string _scoreFilter = "all";
+    private bool _busy;
+
+    private readonly List<ScoreOpt> _scoreOptions = new()
+    {
+        new("Tümü", "all"),
+        new("Eksik SEO", "missing"),
+        new("Düşük skor (<75)", "low"),
+        new("İyi skor (≥75)", "good"),
+        new("noindex", "noindex"),
+    };
+
+    private record ScoreOpt(string Text, string Value);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Load();
+        StateHasChanged();
+    }
+
+    private async Task Load()
+    {
+        _items = await Seo.GetInventoryAsync();
+    }
+
+    private IEnumerable<SeoListItem> Filtered()
+    {
+        IEnumerable<SeoListItem> q = _items;
+        if (!string.IsNullOrEmpty(_tip) && _tip != "all")
+            q = q.Where(x => x.SayfaTipi == _tip);
+        if (!string.IsNullOrWhiteSpace(_search))
+        {
+            var s = _search.Trim();
+            q = q.Where(x =>
+                (x.KayitAdi?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.Slug?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.SeoBaslik?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+        q = _scoreFilter switch
+        {
+            "missing" => q.Where(x => x.SeoId == null || x.Score == 0 || string.IsNullOrWhiteSpace(x.SeoBaslik)),
+            "low" => q.Where(x => x.Score > 0 && x.Score < 75),
+            "good" => q.Where(x => x.Score >= 75),
+            "noindex" => q.Where(x => x.Noindex),
+            _ => q
+        };
+        return q.OrderBy(x => x.Score).ThenBy(x => x.KayitAdi);
+    }
+
+    private void OpenEdit(SeoListItem r)
+    {
+        if (r.SeoId.HasValue)
+            Nav.NavigateTo($"/admin/seo/edit/{r.SeoId.Value}");
+        else
+            Nav.NavigateTo($"/admin/seo/edit/0?tip={r.SayfaTipi}&kayit={r.KayitId}");
+    }
+
+    private void OpenPublic(SeoListItem r)
+    {
+        var path = Seo.BuildPublicPath(r.SayfaTipi, r.Slug, r.KayitId);
+        Nav.NavigateTo(path, forceLoad: true);
+    }
+
+    private async Task OnSync()
+    {
+        _busy = true;
+        try
+        {
+            var n = await Seo.SyncMissingAsync();
+            await Load();
+            Notification.Notify(NotificationSeverity.Success, L["SeoSyncMissing"],
+                string.Format(L["SeoSyncResult"], n));
+        }
+        catch (Exception ex)
+        {
+            var detail = ex.InnerException?.Message ?? ex.Message;
+            Notification.Notify(NotificationSeverity.Error, L["Error"], detail);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OnDelete(SeoListItem r)
+    {
+        if (!r.SeoId.HasValue) return;
+        if (await Dialog.Confirm(L["DeleteConfirm"], L["Delete"],
+                new ConfirmOptions { OkButtonText = L["Yes"], CancelButtonText = L["No"] }) != true)
+            return;
+        await Seo.DeleteAsync(r.SeoId.Value);
+        await Load();
+        Notification.Notify(NotificationSeverity.Success, L["DeletedSuccessfully"]);
+    }
+
+    private static string TipLabel(string tip) => tip switch
+    {
+        SeoSayfa.TipUrun => "Ürün",
+        SeoSayfa.TipKategori => "Kategori",
+        SeoSayfa.TipSayfa => "Sayfa",
+        _ => tip
+    };
+
+    private static BadgeStyle TipBadge(string tip) => tip switch
+    {
+        SeoSayfa.TipUrun => BadgeStyle.Primary,
+        SeoSayfa.TipKategori => BadgeStyle.Info,
+        SeoSayfa.TipSayfa => BadgeStyle.Secondary,
+        _ => BadgeStyle.Light
+    };
+
+    private static string ScoreColor(int score) => score switch
+    {
+        >= 75 => "#10b981",
+        >= 40 => "#f59e0b",
+        _ => "#ef4444"
+    };
+}

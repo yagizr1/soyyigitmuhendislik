@@ -1,0 +1,424 @@
+@page "/admin/seo/edit/{Id:int}"
+@inject SeoService Seo
+@inject GroqAiService AI
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject NavigationManager Nav
+@inject IDbContextFactory<GioWebDbContext> DbFactory
+
+<PageTitle>GioWeb - @L["SeoManagement"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px;">
+    <div>
+        <h3 class="page-title" style="margin:0;">@(_isNew ? L["SeoOptimizeNew"] : L["SeoEdit"])</h3>
+        @if (!string.IsNullOrEmpty(_kayitAdi))
+        {
+            <div style="color:#64748b; margin-top:4px;">@_kayitAdi</div>
+        }
+    </div>
+    <RadzenButton Text="@L["Cancel"]" Icon="arrow_back" ButtonStyle="ButtonStyle.Light"
+                  Click="@(() => Nav.NavigateTo("/admin/seo"))" />
+</div>
+
+<div style="display:grid; grid-template-columns: minmax(0,1.4fr) minmax(280px,0.8fr); gap:20px; align-items:start;">
+    <!-- SOL: FORM -->
+    <RadzenCard Style="padding:22px; border-radius:14px;">
+        <RadzenRow Gap="1rem">
+            <RadzenColumn Size="12" SizeMD="4">
+                <RadzenLabel Text="@L["SeoPageType"]" style="font-weight:700; display:block; margin-bottom:6px;" />
+                <RadzenDropDown @bind-Value="_edit.SayfaTipi" Data="_tipOptions" TextProperty="Text" ValueProperty="Value"
+                                Style="width:100%;" Change="@(async args => await OnTipChanged())" Disabled="@(!_isNew && _edit.Id > 0)" />
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="8">
+                <RadzenLabel Text="@L["SeoLinkedRecord"]" style="font-weight:700; display:block; margin-bottom:6px;" />
+                <RadzenDropDown @bind-Value="_edit.KayitId" Data="_kayitOptions" TextProperty="Text" ValueProperty="Value"
+                                Style="width:100%;" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                AllowFiltering="true" Change="@(async args => await OnKayitChanged())" Disabled="@(!_isNew && _edit.Id > 0)" />
+            </RadzenColumn>
+        </RadzenRow>
+
+        <div style="margin-top:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <RadzenLabel Text="@L["SeoTitle"]" style="font-weight:700; margin:0;" />
+                <span style="font-size:0.75rem; font-weight:700; color:@LenColor(TitleLen, 30, 60, 70);">@TitleLen / 70</span>
+            </div>
+            <RadzenTextBox @bind-Value="_edit.SeoBaslik" Style="width:100%; height:42px;"
+                           Placeholder="@L["SeoTitlePlaceholder"]" @oninput="OnTitleInput" />
+            <div style="height:4px; border-radius:4px; background:#e2e8f0; margin-top:8px; overflow:hidden;">
+                <div style="height:100%; width:@TitleBarWidth%; background:@LenColor(TitleLen, 30, 60, 70); transition:width .2s;"></div>
+            </div>
+        </div>
+
+        <div style="margin-top:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <RadzenLabel Text="@L["SeoMetaDescription"]" style="font-weight:700; margin:0;" />
+                <span style="font-size:0.75rem; font-weight:700; color:@LenColor(DescLen, 120, 160, 170);">@DescLen / 170</span>
+            </div>
+            <RadzenTextArea @bind-Value="_edit.MetaAciklama" Style="width:100%; min-height:90px;"
+                            Placeholder="@L["SeoSummaryPlaceholder"]" @oninput="OnDescInput" />
+            <div style="height:4px; border-radius:4px; background:#e2e8f0; margin-top:8px; overflow:hidden;">
+                <div style="height:100%; width:@DescBarWidth%; background:@LenColor(DescLen, 120, 160, 170); transition:width .2s;"></div>
+            </div>
+        </div>
+
+        <RadzenRow Gap="1rem" class="mt-3">
+            <RadzenColumn Size="12" SizeMD="6">
+                <RadzenLabel Text="@L["UrlSlug"]" style="font-weight:700; display:block; margin-bottom:6px;" />
+                <RadzenTextBox @bind-Value="_edit.Slug" Style="width:100%;" Placeholder="ornek-urun-slug" />
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="6">
+                <RadzenLabel Text="@L["SeoCanonical"]" style="font-weight:700; display:block; margin-bottom:6px;" />
+                <RadzenTextBox @bind-Value="_edit.CanonicalUrl" Style="width:100%;" Placeholder="https://..." />
+            </RadzenColumn>
+        </RadzenRow>
+
+        <div style="margin-top:16px;">
+            <RadzenLabel Text="@L["SeoOgImage"]" style="font-weight:700; display:block; margin-bottom:8px;" />
+            <div style="display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;">
+                @if (!string.IsNullOrEmpty(_edit.OgGorsel))
+                {
+                    <div style="position:relative; width:160px;">
+                        <img src="@_edit.OgGorsel" alt="OG" style="width:100%; border-radius:10px; border:1px solid #e2e8f0; aspect-ratio:1.91/1; object-fit:cover;" />
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                      Style="position:absolute; top:4px; right:4px;" Click="@(() => _edit.OgGorsel = null)" />
+                    </div>
+                }
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <RadzenButton Icon="image" ButtonStyle="ButtonStyle.Secondary" Text="@L["ChangeImage"]"
+                                  Click="@(() => _imgEditor!.OpenAsync(_edit.OgGorsel))" />
+                    <RadzenTextBox @bind-Value="_edit.OgGorsel" Style="width:min(100%,320px);" Placeholder="/uploads/..." />
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:18px; display:flex; align-items:center; gap:10px; padding:12px 14px; background:#fff7ed; border-radius:10px; border:1px solid #fed7aa;">
+            <RadzenSwitch @bind-Value="_edit.Noindex" />
+            <div>
+                <div style="font-weight:700; color:#9a3412;">@L["SeoNoindex"]</div>
+                <div style="font-size:0.8rem; color:#c2410c;">@L["SeoNoindexHint"]</div>
+            </div>
+        </div>
+
+        <div style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap; border-top:1px solid #e2e8f0; padding-top:18px;">
+            <RadzenButton Text="@L["Save"]" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="@OnSave" IsBusy="_saving" />
+            <RadzenButton Text="@L["SeoAiGenerate"]" Icon="smart_toy" ButtonStyle="ButtonStyle.Warning"
+                          Click="@OnAiGenerate" IsBusy="_aiLoading" Disabled="@(_edit.KayitId <= 0)" />
+            <RadzenButton Text="@L["SeoFillCanonical"]" Icon="link" ButtonStyle="ButtonStyle.Light" Click="@FillCanonical" />
+        </div>
+    </RadzenCard>
+
+    <!-- SAĞ: SERP + SKOR -->
+    <div style="display:flex; flex-direction:column; gap:16px; position:sticky; top:16px;">
+        <RadzenCard Style="padding:18px; border-radius:14px; background:#fff;">
+            <div style="font-weight:800; margin-bottom:12px; color:#0f172a;">@L["SeoSerpPreview"]</div>
+            <div style="font-family:Arial,sans-serif; max-width:600px;">
+                <div style="font-size:14px; color:#202124; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
+                    <span style="width:18px; height:18px; border-radius:50%; background:#e8f0fe; display:inline-flex; align-items:center; justify-content:center; font-size:10px;">G</span>
+                    <span style="color:#4d5156; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@PreviewUrl</span>
+                </div>
+                <div style="font-size:20px; line-height:1.3; color:#1a0dab; margin:4px 0 6px; cursor:default;">
+                    @(string.IsNullOrWhiteSpace(_edit.SeoBaslik) ? L["SeoTitlePlaceholder"] : _edit.SeoBaslik)
+                </div>
+                <div style="font-size:14px; line-height:1.58; color:#4d5156;">
+                    @(string.IsNullOrWhiteSpace(_edit.MetaAciklama) ? L["SeoSummaryPlaceholder"] : _edit.MetaAciklama)
+                </div>
+            </div>
+        </RadzenCard>
+
+        <RadzenCard Style="padding:18px; border-radius:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div style="font-weight:800; color:#0f172a;">@L["SeoScore"]</div>
+                <div style="width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+                            font-weight:900; color:#fff; background:@ScoreColor(_score.Score); font-size:1.1rem;">
+                    @_score.Score
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                @foreach (var c in _score.Checks)
+                {
+                    <div style="display:flex; gap:10px; align-items:flex-start;">
+                        <RadzenIcon Icon="@(c.Passed ? "check_circle" : "cancel")"
+                                    Style="@($"color:{(c.Passed ? "#10b981" : "#ef4444")}; margin-top:2px;")" />
+                        <div>
+                            <div style="font-weight:600; font-size:0.88rem; color:#0f172a;">@c.Label</div>
+                            <div style="font-size:0.75rem; color:#94a3b8;">@c.Hint</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </RadzenCard>
+
+        <RadzenCard Style="padding:16px; border-radius:14px; background:#f8fafc; border:1px dashed #cbd5e1;">
+            <div style="font-weight:700; margin-bottom:6px;">@L["SeoTipsTitle"]</div>
+            <ul style="margin:0; padding-left:18px; color:#475569; font-size:0.85rem; line-height:1.55;">
+                <li>@L["SeoTip1"]</li>
+                <li>@L["SeoTip2"]</li>
+                <li>@L["SeoTip3"]</li>
+            </ul>
+        </RadzenCard>
+    </div>
+</div>
+
+<ImageEditor @ref="_imgEditor" Folder="seo" OnSaved="OnImgSaved" />
+
+<style>
+    @@media (max-width: 992px) {
+        div[style*="grid-template-columns: minmax(0,1.4fr)"] {
+            grid-template-columns: 1fr !important;
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery(Name = "tip")] public string? TipQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "kayit")] public int? KayitQuery { get; set; }
+
+    private SeoSayfa _edit = new();
+    private bool _isNew => Id == 0;
+    private bool _saving, _aiLoading, _loaded;
+    private string _kayitAdi = "";
+    private string? _kayitDesc;
+    private SeoScoreResult _score = SeoService.CalculateScore(null);
+    private ImageEditor? _imgEditor;
+
+    private List<TipOpt> _tipOptions = new()
+    {
+        new(SeoSayfa.TipUrun, "Ürün"),
+        new(SeoSayfa.TipKategori, "Kategori"),
+        new(SeoSayfa.TipSayfa, "Sayfa"),
+    };
+    private List<KayitOpt> _kayitOptions = new();
+
+    private int TitleLen => _edit.SeoBaslik?.Length ?? 0;
+    private int DescLen => _edit.MetaAciklama?.Length ?? 0;
+    private int TitleBarWidth => Math.Min(100, (int)(TitleLen / 70.0 * 100));
+    private int DescBarWidth => Math.Min(100, (int)(DescLen / 170.0 * 100));
+    private string PreviewUrl
+    {
+        get
+        {
+            var abs = string.IsNullOrWhiteSpace(_edit.CanonicalUrl)
+                ? Seo.BuildAbsoluteUrl(_edit.SayfaTipi, _edit.Slug ?? "", _edit.KayitId)
+                : _edit.CanonicalUrl!;
+            return abs.Replace("https://", "").Replace("http://", "");
+        }
+    }
+
+    private record TipOpt(string Value, string Text);
+    private record KayitOpt(int Value, string Text);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded && !_isNew) return;
+        await LoadAsync();
+        _loaded = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!_isNew)
+        {
+            var existing = await Seo.GetByIdAsync(Id);
+            if (existing == null)
+            {
+                Notification.Notify(NotificationSeverity.Error, L["Error"], "SEO kaydı bulunamadı.");
+                Nav.NavigateTo("/admin/seo");
+                return;
+            }
+            _edit = existing;
+        }
+        else
+        {
+            var tip = string.IsNullOrWhiteSpace(TipQuery) ? SeoSayfa.TipUrun : TipQuery!;
+            var kayit = KayitQuery ?? 0;
+            SeoSayfa? existingByLink = null;
+            if (kayit > 0)
+                existingByLink = await Seo.GetAsync(tip, kayit);
+
+            if (existingByLink != null)
+            {
+                _edit = existingByLink;
+                // URL'de id=0 olsa da mevcut kaydı düzenliyoruz
+            }
+            else
+            {
+                _edit = new SeoSayfa
+                {
+                    SayfaTipi = tip,
+                    KayitId = kayit
+                };
+            }
+        }
+
+        await LoadKayitOptions();
+        if (_edit.KayitId > 0)
+            await ApplyKayitMeta(fillEmpty: _edit.Id == 0);
+        RefreshScore();
+    }
+
+    private async Task LoadKayitOptions()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (_edit.SayfaTipi == SeoSayfa.TipUrun)
+        {
+            _kayitOptions = await db.Products.IgnoreQueryFilters()
+                .Where(p => p.IsActive && p.IsMaster)
+                .OrderBy(p => p.NameTr)
+                .Select(p => new KayitOpt(p.Id, p.NameTr ?? ("#" + p.Id)))
+                .ToListAsync();
+        }
+        else if (_edit.SayfaTipi == SeoSayfa.TipKategori)
+        {
+            _kayitOptions = await db.Categories.IgnoreQueryFilters()
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.SortOrder)
+                .Select(c => new KayitOpt(c.Id, c.NameTr ?? ("#" + c.Id)))
+                .ToListAsync();
+        }
+        else
+        {
+            _kayitOptions = await db.Pages
+                .Where(p => p.IsActive)
+                .OrderBy(p => p.TitleTr)
+                .Select(p => new KayitOpt(p.Id, p.TitleTr ?? ("#" + p.Id)))
+                .ToListAsync();
+        }
+    }
+
+    private async Task OnTipChanged()
+    {
+        _edit.KayitId = 0;
+        _kayitAdi = "";
+        await LoadKayitOptions();
+        RefreshScore();
+    }
+
+    private async Task OnKayitChanged()
+    {
+        if (_edit.KayitId <= 0) return;
+        await ApplyKayitMeta(fillEmpty: true);
+        RefreshScore();
+    }
+
+    private async Task ApplyKayitMeta(bool fillEmpty)
+    {
+        var (name, slug, image, desc) = await Seo.ResolveKayitAsync(_edit.SayfaTipi, _edit.KayitId);
+        _kayitAdi = name;
+        _kayitDesc = desc;
+        if (fillEmpty || string.IsNullOrWhiteSpace(_edit.Slug))
+            _edit.Slug = slug ?? SeoService.SuggestSlug(name);
+        if (fillEmpty && string.IsNullOrWhiteSpace(_edit.SeoBaslik))
+            _edit.SeoBaslik = name.Length > 70 ? name[..70] : name;
+        if (fillEmpty && string.IsNullOrWhiteSpace(_edit.OgGorsel) && !string.IsNullOrWhiteSpace(image))
+            _edit.OgGorsel = image;
+        if (fillEmpty || string.IsNullOrWhiteSpace(_edit.CanonicalUrl))
+            FillCanonical();
+    }
+
+    private void FillCanonical()
+    {
+        if (string.IsNullOrWhiteSpace(_edit.Slug) && _edit.KayitId <= 0) return;
+        _edit.CanonicalUrl = Seo.BuildAbsoluteUrl(_edit.SayfaTipi, _edit.Slug ?? "", _edit.KayitId);
+        RefreshScore();
+    }
+
+    private void OnTitleInput(ChangeEventArgs e)
+    {
+        _edit.SeoBaslik = e.Value?.ToString();
+        RefreshScore();
+    }
+
+    private void OnDescInput(ChangeEventArgs e)
+    {
+        _edit.MetaAciklama = e.Value?.ToString();
+        RefreshScore();
+    }
+
+    private void RefreshScore() => _score = SeoService.CalculateScore(_edit);
+
+    private void OnImgSaved(string url)
+    {
+        _edit.OgGorsel = url;
+        RefreshScore();
+        StateHasChanged();
+    }
+
+    private async Task OnAiGenerate()
+    {
+        if (_edit.KayitId <= 0) return;
+        _aiLoading = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_kayitAdi))
+                await ApplyKayitMeta(fillEmpty: false);
+
+            var tipLabel = _edit.SayfaTipi switch
+            {
+                SeoSayfa.TipUrun => "product",
+                SeoSayfa.TipKategori => "category",
+                _ => "cms page"
+            };
+            var (title, desc) = await AI.GenerateSeoPackageAsync(_kayitAdi, _kayitDesc, tipLabel, "Turkish");
+            _edit.SeoBaslik = title.Length > 70 ? title[..70] : title;
+            _edit.MetaAciklama = desc.Length > 170 ? desc[..170] : desc;
+            RefreshScore();
+            Notification.Notify(NotificationSeverity.Success, L["SeoAiGenerate"], "✅");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+        finally
+        {
+            _aiLoading = false;
+        }
+    }
+
+    private async Task OnSave()
+    {
+        if (_edit.KayitId <= 0)
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["SeoLinkedRecord"], "Kayıt seçin.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_edit.Slug))
+        {
+            Notification.Notify(NotificationSeverity.Warning, L["UrlSlug"], "Slug zorunlu.");
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await Seo.SaveAsync(_edit);
+            Notification.Notify(NotificationSeverity.Success, L["Save"], "✅");
+            await Task.Delay(400);
+            Nav.NavigateTo("/admin/seo");
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.Message);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string LenColor(int len, int minGood, int maxGood, int hardMax)
+    {
+        if (len == 0) return "#94a3b8";
+        if (len > hardMax) return "#ef4444";
+        if (len < minGood) return "#f59e0b";
+        if (len <= maxGood) return "#10b981";
+        return "#f59e0b";
+    }
+
+    private static string ScoreColor(int score) => score switch
+    {
+        >= 75 => "#10b981",
+        >= 40 => "#f59e0b",
+        _ => "#ef4444"
+    };
+}

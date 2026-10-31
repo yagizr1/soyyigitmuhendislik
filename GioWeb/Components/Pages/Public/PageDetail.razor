@@ -16,7 +16,8 @@
 }
 else
 {
-    <PageTitle>@L.GetLocalizedProperty(_page, "Title") — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+    <SeoHeadTags SayfaTipi="@SeoSayfa.TipSayfa" KayitId="@_page.Id" SlugFallback="@_page.Slug"
+                 TitleFallback="@($"{L.GetLocalizedProperty(_page, "Title")} — {SS.GetCached("company_name_tr", L["AppTitle"])}")" />
 
     <PageHeroHeader Title="@L.GetLocalizedProperty(_page, "Title")" Bg="@_headerBg">
         <div style="font-size: 0.95rem; color: rgba(255,255,255,0.85);">

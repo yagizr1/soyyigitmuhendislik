@@ -35,10 +35,19 @@ public class GioWebDbContext : DbContext
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<SiteTheme> SiteThemes => Set<SiteTheme>();
     public DbSet<BrandCategoryMapping> BrandCategoryMappings => Set<BrandCategoryMapping>();
+    public DbSet<SeoSayfa> SeoSayfalar => Set<SeoSayfa>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<SeoSayfa>(e =>
+        {
+            // Slug tek başına unique olamaz: ürün/kategori aynı slug'ı paylaşabiliyor.
+            // Asıl anahtar sayfa_tipi + kayit_id.
+            e.HasIndex(x => new { x.SayfaTipi, x.KayitId }).IsUnique();
+            e.HasIndex(x => new { x.SayfaTipi, x.Slug });
+        });
 
         // Seed default admin user (password: admin123 — SHA256)
         modelBuilder.Entity<AppUser>().HasData(new AppUser

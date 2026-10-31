@@ -7,8 +7,13 @@
 
 <PageTitle>GioWeb - @(_isNew ? L["Add"] : L["Edit"]) @L["Pages"]</PageTitle>
 
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px; flex-wrap:wrap; gap:10px;">
     <h3 class="page-title" style="margin:0;">@(_isNew ? L["Add"] : L["Edit"]) — @L["Pages"]</h3>
+    @if (!_isNew)
+    {
+        <RadzenButton Text="@L["SeoManagement"]" Icon="travel_explore" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small"
+                      Click="@(() => Nav.NavigateTo($"/admin/seo/edit/0?tip=sayfa&kayit={Id}"))" />
+    }
 </div>
 
 <RadzenCard>

@@ -1110,8 +1110,10 @@
         LiveSupport.OnRequestToggle += (msg) => {
             _isSupportOpen = true;
             if(!string.IsNullOrEmpty(msg)) _supportInMsg = msg;
+            _ = TrackLiveSupportOpen();
             InvokeAsync(StateHasChanged);
         };
+        Nav.LocationChanged += OnLocationChanged;
         using var db = await DbFactory.CreateDbContextAsync();
         _categories = await db.Categories
             .Where(c => c.IsActive && c.ParentId == null)
@@ -1130,6 +1132,7 @@
                 _sessionId = Guid.NewGuid().ToString();
                 await JS.InvokeVoidAsync("localStorage.setItem", "proffice_sid", _sessionId);
             }
+            try { await JS.InvokeVoidAsync("GioWeb.analytics.trackPage", RelativePath()); } catch { }
             _liveChatHistory = await LiveSupport.GetChatHistoryAsync(_sessionId);
             await L.RestoreFromBrowserAsync(JS);
             await L.LoadDefaultAsync();
@@ -1402,7 +1405,36 @@
         Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), forceLoad: true);
     }
 
-    public void Dispose() { LiveSupport.OnNewMessage -= HandleLiveMsg; Wishlist.OnChange -= StateHasChanged; }
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            try { await JS.InvokeVoidAsync("GioWeb.analytics.trackPage", RelativePath()); } catch { }
+        });
+    }
+
+    private string RelativePath()
+    {
+        try
+        {
+            var uri = new Uri(Nav.Uri);
+            return uri.PathAndQuery;
+        }
+        catch { return "/"; }
+    }
+
+    private async Task TrackLiveSupportOpen()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.analytics.trackEvent", "live_support", new { label = "Canlı destek açıldı" }); }
+        catch { }
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        LiveSupport.OnNewMessage -= HandleLiveMsg;
+        Wishlist.OnChange -= StateHasChanged;
+    }
 
     public class SearchResult { public string Name { get; set; } = ""; public string Category { get; set; } = ""; public string Image { get; set; } = ""; public string Code { get; set; } = ""; public string Type { get; set; } = ""; public string Slug { get; set; } = ""; public string? Brand { get; set; } }
 }

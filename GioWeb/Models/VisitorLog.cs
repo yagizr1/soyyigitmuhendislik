@@ -6,6 +6,11 @@ namespace GioWeb.Models;
 [Table("visitor_logs")]
 public class VisitorLog
 {
+    public const string EventPageView = "pageview";
+    public const string EventQuote = "quote";
+    public const string EventWhatsApp = "whatsapp";
+    public const string EventLiveSupport = "live_support";
+
     [Key]
     public int Id { get; set; }
 
@@ -14,7 +19,7 @@ public class VisitorLog
 
     [MaxLength(100)]
     public string? Country { get; set; }
-    
+
     [MaxLength(100)]
     public string? City { get; set; }
 
@@ -33,4 +38,21 @@ public class VisitorLog
 
     [MaxLength(50)]
     public string? SessionId { get; set; }
+
+    /// <summary>pageview | quote | whatsapp | live_support</summary>
+    [MaxLength(40)]
+    public string EventType { get; set; } = EventPageView;
+
+    [MaxLength(40)]
+    public string? DeviceOs { get; set; }
+
+    [MaxLength(40)]
+    public string? Browser { get; set; }
+
+    public int? ProductId { get; set; }
+
+    public int? CategoryId { get; set; }
+
+    [MaxLength(200)]
+    public string? EventLabel { get; set; }
 }

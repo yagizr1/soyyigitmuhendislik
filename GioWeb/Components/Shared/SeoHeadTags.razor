@@ -1,0 +1,113 @@
+@* Sayfa bazlı SEO meta + isteğe bağlı JSON-LD (Google zengin sonuçlar). *@
+@if (_ready)
+{
+    @if (!string.IsNullOrWhiteSpace(_pageTitle))
+    {
+        <PageTitle>@_pageTitle</PageTitle>
+    }
+
+    @if (_seo != null || !string.IsNullOrWhiteSpace(JsonLd))
+    {
+        <HeadContent>
+            @if (_seo != null)
+            {
+                @if (!string.IsNullOrWhiteSpace(_metaDesc))
+                {
+                    <meta name="description" content="@_metaDesc" />
+                    <meta property="og:description" content="@_metaDesc" />
+                    <meta name="twitter:description" content="@_metaDesc" />
+                }
+                @if (!string.IsNullOrWhiteSpace(_pageTitle))
+                {
+                    <meta property="og:title" content="@_pageTitle" />
+                    <meta name="twitter:title" content="@_pageTitle" />
+                }
+                @if (!string.IsNullOrWhiteSpace(_canonical))
+                {
+                    <link rel="canonical" href="@_canonical" />
+                    <meta property="og:url" content="@_canonical" />
+                }
+                @if (!string.IsNullOrWhiteSpace(_ogImage))
+                {
+                    <meta property="og:image" content="@_ogImage" />
+                    <meta name="twitter:card" content="summary_large_image" />
+                    <meta name="twitter:image" content="@_ogImage" />
+                }
+                @if (_seo.Noindex)
+                {
+                    <meta name="robots" content="noindex, nofollow" />
+                }
+                else
+                {
+                    <meta name="robots" content="index, follow" />
+                }
+                <meta property="og:type" content="@(_seo.SayfaTipi == SeoSayfa.TipUrun ? "product" : "website")" />
+            }
+            @if (!string.IsNullOrWhiteSpace(JsonLd))
+            {
+                <script type="application/ld+json">@((MarkupString)JsonLd)</script>
+            }
+        </HeadContent>
+    }
+}
+
+@code {
+    [Parameter] public string SayfaTipi { get; set; } = SeoSayfa.TipSayfa;
+    [Parameter] public int KayitId { get; set; }
+    [Parameter] public string? SlugFallback { get; set; }
+    [Parameter] public string? ImageFallback { get; set; }
+    [Parameter] public string? TitleFallback { get; set; }
+    /// <summary>Schema.org JSON-LD (ham JSON string, script etiketi olmadan).</summary>
+    [Parameter] public string? JsonLd { get; set; }
+
+    [Inject] private SeoService Seo { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private SeoSayfa? _seo;
+    private bool _ready;
+    private string? _canonical;
+    private string? _ogImage;
+    private string? _pageTitle;
+    private string? _metaDesc;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _ready = false;
+        _seo = null;
+        _pageTitle = TitleFallback;
+        _metaDesc = null;
+        _canonical = null;
+        _ogImage = null;
+
+        if (KayitId > 0 || !string.IsNullOrWhiteSpace(SlugFallback))
+        {
+            if (KayitId > 0)
+                _seo = await Seo.GetAsync(SayfaTipi, KayitId);
+            if (_seo == null && !string.IsNullOrWhiteSpace(SlugFallback))
+                _seo = await Seo.GetBySlugAsync(SayfaTipi, SlugFallback!);
+        }
+
+        if (_seo != null)
+        {
+            if (!string.IsNullOrWhiteSpace(_seo.SeoBaslik))
+                _pageTitle = _seo.SeoBaslik;
+            _metaDesc = _seo.MetaAciklama;
+            _canonical = string.IsNullOrWhiteSpace(_seo.CanonicalUrl)
+                ? Seo.BuildAbsoluteUrl(_seo.SayfaTipi, _seo.Slug, _seo.KayitId)
+                : Absolute(_seo.CanonicalUrl!);
+            var img = !string.IsNullOrWhiteSpace(_seo.OgGorsel) ? _seo.OgGorsel : ImageFallback;
+            _ogImage = string.IsNullOrWhiteSpace(img) ? null : Absolute(img!);
+        }
+
+        _ready = true;
+    }
+
+    private string Absolute(string url)
+    {
+        if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return url;
+        var baseUri = Nav.BaseUri.TrimEnd('/');
+        return url.StartsWith('/') ? baseUri + url : baseUri + "/" + url;
+    }
+}

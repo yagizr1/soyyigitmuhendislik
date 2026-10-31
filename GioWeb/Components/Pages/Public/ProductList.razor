@@ -9,7 +9,15 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-<PageTitle>@L["Products"] — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+@if (Cat.HasValue)
+{
+    <SeoHeadTags SayfaTipi="@SeoSayfa.TipKategori" KayitId="@Cat.Value"
+                 TitleFallback="@($"{_categorySeoName ?? L["Products"]} — {SS.GetCached("company_name_tr", L["AppTitle"])}")" />
+}
+else
+{
+    <PageTitle>@L["Products"] — @(SS.GetCached("company_name_tr", L["AppTitle"]))</PageTitle>
+}
 
 @if (_productsVariant == ProductsVariant.FruesSageCircles)
 {
@@ -428,6 +436,7 @@ else
     private bool _catOpen = true, _brandOpen = true;
     private HashSet<int> _expandedCategoryIds = new();
     private string _headerBg = "#c41e1e", _collectionName = "";
+    private string? _categorySeoName;
     private ProductsVariant _productsVariant = ProductsVariant.Default;
 
     protected override async Task OnInitializedAsync()
@@ -451,11 +460,15 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        _categorySeoName = null;
         if (Cat.HasValue)
         {
             _selectedCategoryIds.Clear();
             if (!_selectedCategoryIds.Contains(Cat.Value))
                 _selectedCategoryIds.Add(Cat.Value);
+            using var db = await DbFactory.CreateDbContextAsync();
+            var cat = await db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == Cat.Value);
+            if (cat != null) _categorySeoName = L.GetLocalizedTitle(cat);
         }
         if (Brand.HasValue)
         {

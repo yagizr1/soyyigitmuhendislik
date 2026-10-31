@@ -72,6 +72,35 @@ public class GroqAiService
         return await ChatAsync(systemPrompt, $"Content: {pageContent}");
     }
 
+    /// <summary>SEO başlık + meta açıklama paketi üretir (Google SERP odaklı).</summary>
+    public async Task<(string Title, string Description)> GenerateSeoPackageAsync(
+        string pageName, string? pageContent, string pageType, string language = "Turkish")
+    {
+        var systemPrompt =
+            $"You are a senior SEO specialist for a premium furniture / B2B catalog site. Write in {language}. " +
+            "Respond ONLY with valid JSON: {\"title\":\"...\",\"description\":\"...\"}. " +
+            "title: max 60 characters, include primary keyword + brand feel, no clickbait. " +
+            "description: 140-155 characters, persuasive, include a soft CTA, no quotes.";
+
+        var userPrompt =
+            $"Page type: {pageType}\nName: {pageName}\nContent summary: {pageContent ?? pageName}";
+
+        var raw = await ChatAsync(systemPrompt, userPrompt);
+        try
+        {
+            var json = ExtractJsonObject(raw);
+            using var doc = JsonDocument.Parse(json);
+            var title = doc.RootElement.TryGetProperty("title", out var t) ? t.GetString() ?? pageName : pageName;
+            var desc = doc.RootElement.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
+            return (title.Trim(), desc.Trim());
+        }
+        catch
+        {
+            var fallbackDesc = await GenerateMetaDescriptionAsync($"{pageName}. {pageContent}", language);
+            return (pageName.Length > 60 ? pageName[..60] : pageName, fallbackDesc.Trim());
+        }
+    }
+
     /// <summary>Metni birden fazla dile tek seferde çevirir (hız sınırından kaçınmak için).</summary>
     public async Task<Dictionary<string, string>> TranslateBulkAsync(string text, string[] targetLanguages)
     {
@@ -183,6 +212,19 @@ public class GroqAiService
                           "Türkçe ve diğer dillerde yanıt verebilirsin. Profesyonel ve yardımsever ol.";
 
         return await ChatAsync(systemPrompt, userMessage);
+    }
+
+    /// <summary>Ziyaretçi analitikleri için AI içgörü / soru-cevap.</summary>
+    public async Task<string> AnalyticsInsightAsync(string question, string dataContext)
+    {
+        var systemPrompt =
+            "Sen bir e-ticaret / B2B katalog sitesi için kıdemli dijital pazarlama ve web analitik danışmanısın. " +
+            "Yanıtlarını Türkçe, net ve aksiyon odaklı ver. Verilen istatistik özetine dayan; " +
+            "veride olmayan sayıları uydurma. Kısa paragraflar ve madde işaretleri kullan. " +
+            "Gerekirse dönüşüm, bounce, cihaz dağılımı ve CTA (teklif/WhatsApp/destek) önerileri sun.";
+
+        var user = $"Veri özeti:\n{dataContext}\n\nSoru:\n{question}";
+        return await ChatAsync(systemPrompt, user);
     }
 
     /// <summary>Web sitesinden metin içeriği çeker. (GioWeb'e özgü — içe aktarma akışı kullanıyor.)</summary>

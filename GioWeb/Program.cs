@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using GioAnaWeb.Core.Media;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,8 @@ builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<WishlistService>();
 builder.Services.AddScoped<SiteSettingsService>();
 builder.Services.AddScoped<ThemeService>();
+builder.Services.AddScoped<SeoService>();
+builder.Services.AddScoped<SitemapService>();
 builder.Services.AddSingleton<LiveSupportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRadzenComponents();
@@ -158,6 +161,73 @@ app.UseStaticFiles();
 app.UseSharedUploads(app.Configuration, app.Logger);
 app.UseSession();
 app.UseAntiforgery();
+
+// Google keşif: robots.txt + dinamik sitemap (1. sıra garantisi değil; indekslemeyi kolaylaştırır)
+app.MapGet("/robots.txt", (HttpRequest req, SitemapService sitemap) =>
+{
+    var baseUrl = $"{req.Scheme}://{req.Host}";
+    return Results.Text(sitemap.BuildRobotsTxt(baseUrl), "text/plain; charset=utf-8");
+});
+app.MapGet("/sitemap.xml", async (HttpRequest req, SitemapService sitemap) =>
+{
+    var baseUrl = $"{req.Scheme}://{req.Host}";
+    var xml = await sitemap.BuildSitemapXmlAsync(baseUrl);
+    return Results.Content(xml, "application/xml; charset=utf-8");
+});
+
+// Ziyaretçi analitikleri (public site → beacon)
+static string ClientIp(HttpRequest req)
+{
+    var fwd = req.Headers["X-Forwarded-For"].FirstOrDefault();
+    if (!string.IsNullOrWhiteSpace(fwd)) return fwd.Split(',')[0].Trim();
+    return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+}
+
+app.MapPost("/api/analytics/pageview", async (HttpRequest req, AnalyticsService analytics) =>
+{
+    using var doc = await JsonDocument.ParseAsync(req.Body);
+    var root = doc.RootElement;
+    var url = root.TryGetProperty("url", out var u) ? u.GetString() : null;
+    var referrer = root.TryGetProperty("referrer", out var r) ? r.GetString() : null;
+    var sessionId = root.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
+    var productId = root.TryGetProperty("productId", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : (int?)null;
+    var categoryId = root.TryGetProperty("categoryId", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : (int?)null;
+    if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(sessionId)) return Results.BadRequest();
+    var ua = req.Headers.UserAgent.ToString();
+    await analytics.LogAsync(ClientIp(req), url!, referrer, ua, sessionId!,
+        VisitorLog.EventPageView, productId, categoryId);
+    return Results.Ok();
+}).DisableAntiforgery();
+
+app.MapPost("/api/analytics/heartbeat", async (HttpRequest req, AnalyticsService analytics) =>
+{
+    using var doc = await JsonDocument.ParseAsync(req.Body);
+    var root = doc.RootElement;
+    var url = root.TryGetProperty("url", out var u) ? u.GetString() : null;
+    var sessionId = root.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
+    var seconds = root.TryGetProperty("seconds", out var sec) && sec.ValueKind == JsonValueKind.Number ? sec.GetInt32() : 0;
+    if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(sessionId) || seconds <= 0) return Results.BadRequest();
+    await analytics.UpdateStayDurationAsync(sessionId!, url!, seconds);
+    return Results.Ok();
+}).DisableAntiforgery();
+
+app.MapPost("/api/analytics/event", async (HttpRequest req, AnalyticsService analytics) =>
+{
+    using var doc = await JsonDocument.ParseAsync(req.Body);
+    var root = doc.RootElement;
+    var url = root.TryGetProperty("url", out var u) ? u.GetString() : "/";
+    var sessionId = root.TryGetProperty("sessionId", out var s) ? s.GetString() : null;
+    var eventType = root.TryGetProperty("eventType", out var e) ? e.GetString() : null;
+    var label = root.TryGetProperty("label", out var l) ? l.GetString() : null;
+    var productId = root.TryGetProperty("productId", out var p) && p.ValueKind == JsonValueKind.Number ? p.GetInt32() : (int?)null;
+    var categoryId = root.TryGetProperty("categoryId", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : (int?)null;
+    if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(eventType)) return Results.BadRequest();
+    var ua = req.Headers.UserAgent.ToString();
+    var referrer = req.Headers.Referer.ToString();
+    await analytics.LogAsync(ClientIp(req), url ?? "/", referrer, ua, sessionId!,
+        eventType!, productId, categoryId, label);
+    return Results.Ok();
+}).DisableAntiforgery();
 
 app.MapRazorComponents<GioWeb.Components.App>()
     .AddInteractiveServerRenderMode();
@@ -289,6 +359,15 @@ try
     syncStatements.Add(@"ALTER TABLE `quote_requests` ADD COLUMN IF NOT EXISTS `Status` varchar(50) NOT NULL DEFAULT 'Beklemede';");
     syncStatements.Add(@"ALTER TABLE `quote_requests` ADD COLUMN IF NOT EXISTS `RepliedAt` datetime(6) NULL;");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `visitor_logs` (`Id` int NOT NULL AUTO_INCREMENT, `IpAddress` varchar(50) NOT NULL, `Country` varchar(100) NULL, `City` varchar(100) NULL, `PageUrl` varchar(500) NOT NULL, `Referrer` varchar(500) NULL, `UserAgent` varchar(500) NULL, `StayDurationSeconds` int NOT NULL DEFAULT 0, `Timestamp` datetime(6) NOT NULL, `SessionId` varchar(50) NOT NULL, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `EventType` varchar(40) NOT NULL DEFAULT 'pageview'");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `DeviceOs` varchar(40) NULL");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `Browser` varchar(40) NULL");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `ProductId` int NULL");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `CategoryId` int NULL");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD COLUMN IF NOT EXISTS `EventLabel` varchar(200) NULL");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD INDEX IF NOT EXISTS `ix_visitor_logs_ts` (`Timestamp`)");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD INDEX IF NOT EXISTS `ix_visitor_logs_session` (`SessionId`)");
+    syncStatements.Add("ALTER TABLE `visitor_logs` ADD INDEX IF NOT EXISTS `ix_visitor_logs_event` (`EventType`)");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `product_images` (`Id` int NOT NULL AUTO_INCREMENT, `ProductId` int NOT NULL, `ImageUrl` varchar(500) NOT NULL, `SortOrder` int NOT NULL DEFAULT 0, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `project_images` (`Id` int NOT NULL AUTO_INCREMENT, `ProjectId` int NOT NULL, `ImageUrl` varchar(500) NOT NULL, `SortOrder` int NOT NULL DEFAULT 0, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `references` (`Id` int NOT NULL AUTO_INCREMENT, `CompanyName` varchar(200) NOT NULL, `LogoUrl` varchar(500) NULL, `WebUrl` varchar(500) NULL, `SortOrder` int NOT NULL DEFAULT 0, `IsActive` tinyint(1) NOT NULL DEFAULT 1, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
@@ -330,6 +409,30 @@ try
     syncStatements.Add("ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `HasMetal` tinyint(1) NOT NULL DEFAULT 0");
     syncStatements.Add("ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `HasWood` tinyint(1) NOT NULL DEFAULT 0");
     syncStatements.Add("ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `HasUpholstery` tinyint(1) NOT NULL DEFAULT 0");
+
+    // SEO SAYFA (ürün / kategori / CMS sayfa meta)
+    // Not: slug tek başına UNIQUE değil — ürün/kategori aynı slug'ı paylaşabiliyor (Duplicate entry hatası).
+    syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `seo_sayfa` (
+        `id` INT NOT NULL AUTO_INCREMENT,
+        `sayfa_tipi` VARCHAR(30) NOT NULL,
+        `kayit_id` INT NOT NULL,
+        `slug` VARCHAR(200) NOT NULL,
+        `seo_baslik` VARCHAR(70) NULL,
+        `meta_aciklama` VARCHAR(170) NULL,
+        `canonical_url` VARCHAR(300) NULL,
+        `og_gorsel` VARCHAR(500) NULL,
+        `noindex` TINYINT(1) NOT NULL DEFAULT 0,
+        `guncelleme` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `ux_seo_sayfa_tip_kayit` (`sayfa_tipi`, `kayit_id`),
+        KEY `ix_seo_sayfa_tip_slug` (`sayfa_tipi`, `slug`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    // Eski kurulumlarda global slug unique index'ini kaldır (Duplicate entry '…' for key 'slug').
+    // IF EXISTS bazı MySQL sürümlerinde yok; try/catch ile yutulur.
+    syncStatements.Add("ALTER TABLE `seo_sayfa` DROP INDEX `ux_seo_sayfa_slug`");
+    syncStatements.Add("ALTER TABLE `seo_sayfa` DROP INDEX `slug`");
+    syncStatements.Add("ALTER TABLE `seo_sayfa` MODIFY COLUMN `og_gorsel` VARCHAR(500) NULL");
+    syncStatements.Add("ALTER TABLE `seo_sayfa` ADD INDEX `ix_seo_sayfa_tip_slug` (`sayfa_tipi`, `slug`)");
 
     // SITE THEMES
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `site_themes` (

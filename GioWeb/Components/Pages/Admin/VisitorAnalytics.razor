@@ -1,0 +1,547 @@
+@page "/admin/analytics"
+@inject AnalyticsService Analytics
+@inject GroqAiService AI
+@inject LocalizationService L
+@inject NotificationService Notification
+@inject NavigationManager Nav
+
+<PageTitle>GioWeb - @L["VisitorAnalytics"]</PageTitle>
+
+<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+        <h3 class="page-title" style="margin:0 0 4px 0;">@L["VisitorAnalytics"]</h3>
+        <div style="color:#64748b; font-size:0.9rem;">@_range.Label · @_range.From.ToString("dd.MM.yyyy") – @_range.To.AddDays(-1).ToString("dd.MM.yyyy")</div>
+    </div>
+    <RadzenButton Text="@L["Refresh"]" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="@LoadAll" IsBusy="_loading" />
+</div>
+
+<!-- Tarih filtreleri -->
+<RadzenCard Style="padding:14px 16px; border-radius:14px; margin-bottom:18px;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+        @foreach (var p in _presets)
+        {
+            <RadzenButton Text="@p.Label" Size="ButtonSize.Small"
+                          ButtonStyle="@(_preset == p.Value ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Click="@(() => SetPreset(p.Value))" />
+        }
+    </div>
+    @if (_preset == "custom")
+    {
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+            <div>
+                <RadzenLabel Text="Başlangıç" style="display:block; font-size:0.75rem; color:#64748b;" />
+                <RadzenDatePicker @bind-Value="_customFrom" DateFormat="dd.MM.yyyy" Style="width:160px;" />
+            </div>
+            <div>
+                <RadzenLabel Text="Bitiş" style="display:block; font-size:0.75rem; color:#64748b;" />
+                <RadzenDatePicker @bind-Value="_customTo" DateFormat="dd.MM.yyyy" Style="width:160px;" />
+            </div>
+            <RadzenButton Text="Uygula" Icon="check" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@LoadAll" />
+        </div>
+    }
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px dashed #e2e8f0;">
+        <RadzenLabel Text="Yıl karşılaştırması" style="font-weight:600;" />
+        <RadzenDropDown @bind-Value="_compareYear" Data="_years" Style="width:110px;" Change="@(_ => LoadMonthly())" />
+        <span style="color:#94a3b8; font-size:0.85rem;">Seçilen yıl vs bir önceki yıl (aylık)</span>
+    </div>
+</RadzenCard>
+
+@if (_loading && _kpis == null)
+{
+    <div style="padding:60px; text-align:center;"><RadzenProgressBar Circular="true" Mode="ProgressBarMode.Indeterminate" ShowValue="false" /></div>
+}
+else if (_kpis != null)
+{
+    <!-- KPI kartları -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:20px;">
+        @foreach (var k in _kpiCards)
+        {
+            <div style="@($"background:linear-gradient(135deg,{k.Color},{k.Color}cc); border-radius:14px; padding:16px; color:#fff;")">
+                <div style="display:flex; justify-content:space-between; align-items:center; opacity:.9; font-size:.75rem;">
+                    <span>@k.Title</span>
+                    <RadzenIcon Icon="@k.Icon" Style="font-size:1.1rem;" />
+                </div>
+                <div style="font-size:1.6rem; font-weight:800; margin-top:6px;">@k.Value</div>
+            </div>
+        }
+    </div>
+
+    <!-- Karşılaştırma özeti -->
+    @if (_prevKpis != null)
+    {
+        <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:18px; font-size:0.85rem;">
+            @foreach (var c in _compareChips)
+            {
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:999px; padding:6px 12px;">
+                    <span style="color:#64748b;">@c.Label:</span>
+                    <strong style="margin:0 4px;">@c.Cur.ToString("N0")</strong>
+                    <span style="@($"color:{(c.Up ? "#16a34a" : "#dc2626")}; font-weight:700;")">@(c.Up ? "▲" : "▼") @c.Delta%</span>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- İstatistiksel özet -->
+    @if (_stats != null)
+    {
+        <RadzenCard Style="padding:16px; border-radius:14px; margin-bottom:16px; background:#f8fafc;">
+            <div style="font-weight:800; margin-bottom:12px;">İstatistiksel özet</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;">
+                @foreach (var s in _statCards)
+                {
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px;">
+                        <div style="font-size:0.72rem; color:#64748b; text-transform:uppercase; letter-spacing:.3px;">@s.Label</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#0f172a; margin-top:4px;">@s.Value</div>
+                        @if (!string.IsNullOrEmpty(s.Hint))
+                        {
+                            <div style="font-size:0.7rem; color:#94a3b8; margin-top:2px;">@s.Hint</div>
+                        }
+                    </div>
+                }
+            </div>
+        </RadzenCard>
+    }
+
+    <!-- AI İçgörü — varsayılan gizli -->
+    <RadzenCard Style="padding:0; border-radius:14px; margin-bottom:16px; overflow:hidden; border:1px solid #e2e8f0;">
+        <button type="button" @onclick="ToggleAi"
+                style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; background:#0f172a; color:#fff; border:none; cursor:pointer; text-align:left;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <RadzenIcon Icon="auto_awesome" Style="color:#a5b4fc;" />
+                <div>
+                    <div style="font-weight:800;">AI İçgörü</div>
+                    <div style="font-size:0.78rem; opacity:.75;">Hazır sorular veya kendi sorunuz — verilerinize göre yorum</div>
+                </div>
+            </div>
+            <RadzenIcon Icon="@(_aiOpen ? "expand_less" : "expand_more")" />
+        </button>
+        @if (_aiOpen)
+        {
+            <div style="padding:16px; background:#fff;">
+                <div style="font-size:0.8rem; color:#64748b; margin-bottom:10px;">Hazır sorular</div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                    @foreach (var q in _aiPresets)
+                    {
+                        <RadzenButton Text="@q" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => AskAi(q))" Disabled="_aiBusy" Style="border-radius:999px;" />
+                    }
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                    <RadzenTextBox @bind-Value="_aiQuestion" Placeholder="Örn: Bounce oranını nasıl düşürürüm?"
+                                   Style="flex:1; min-width:220px;" Disabled="@_aiBusy" />
+                    <RadzenButton Text="Sor" Icon="send" ButtonStyle="ButtonStyle.Primary" Click="@(() => AskAi(_aiQuestion))"
+                                  IsBusy="_aiBusy" Disabled="@(string.IsNullOrWhiteSpace(_aiQuestion))" />
+                </div>
+                @if (_aiMessages.Count > 0)
+                {
+                    <div style="display:flex; flex-direction:column; gap:10px; max-height:360px; overflow:auto; padding-right:4px;">
+                        @foreach (var m in _aiMessages)
+                        {
+                            <div style="@($"align-self:{(m.IsUser ? "flex-end" : "flex-start")}; max-width:92%; padding:10px 12px; border-radius:12px; background:{(m.IsUser ? "#2563eb" : "#f1f5f9")}; color:{(m.IsUser ? "#fff" : "#0f172a")}; font-size:0.9rem; white-space:pre-wrap; line-height:1.45;")">
+                                @m.Text
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div style="font-size:0.85rem; color:#94a3b8;">Panel kapalıyken gizli kalır. Açıp hazır sorulardan birini seçin veya yazın.</div>
+                }
+            </div>
+        }
+    </RadzenCard>
+
+    <RadzenRow Gap="1rem" Style="margin-bottom:16px;">
+        <RadzenColumn Size="12" SizeMD="7">
+            <RadzenCard Style="padding:16px; border-radius:14px; height:100%;">
+                <div style="font-weight:800; margin-bottom:8px;">Günlük trend (dönem vs önceki)</div>
+                <RadzenChart Style="height:280px;">
+                    <RadzenLineSeries Data="@_trend" CategoryProperty="Label" ValueProperty="Current" Title="Seçili dönem" />
+                    <RadzenLineSeries Data="@_trend" CategoryProperty="Label" ValueProperty="Previous" Title="Önceki dönem" />
+                    <RadzenCategoryAxis Padding="10" />
+                    <RadzenValueAxis Min="0" />
+                    <RadzenLegend Position="LegendPosition.Bottom" />
+                </RadzenChart>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="5">
+            <RadzenCard Style="padding:16px; border-radius:14px; height:100%;">
+                <div style="font-weight:800; margin-bottom:8px;">Cihaz / OS</div>
+                <RadzenChart Style="height:280px;">
+                    <RadzenPieSeries Data="@_devices" CategoryProperty="Name" ValueProperty="Count" Title="OS" />
+                    <RadzenLegend Position="LegendPosition.Bottom" />
+                </RadzenChart>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenRow Gap="1rem" Style="margin-bottom:16px;">
+        <RadzenColumn Size="12" SizeMD="4">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:8px;">Tarayıcılar</div>
+                <RadzenChart Style="height:240px;">
+                    <RadzenColumnSeries Data="@_browsers" CategoryProperty="Name" ValueProperty="Count" Title="Tarayıcı" />
+                    <RadzenCategoryAxis Padding="5" />
+                    <RadzenValueAxis Min="0" />
+                </RadzenChart>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="4">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:8px;">Konumlar</div>
+                <RadzenChart Style="height:240px;">
+                    <RadzenPieSeries Data="@_locations" CategoryProperty="Name" ValueProperty="Count" />
+                    <RadzenLegend Position="LegendPosition.Bottom" />
+                </RadzenChart>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="4">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:8px;">Olay türleri</div>
+                <RadzenChart Style="height:240px;">
+                    <RadzenColumnSeries Data="@_events" CategoryProperty="Name" ValueProperty="Count" Title="Olay" />
+                    <RadzenCategoryAxis Padding="5" />
+                    <RadzenValueAxis Min="0" />
+                </RadzenChart>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenRow Gap="1rem" Style="margin-bottom:16px;">
+        <RadzenColumn Size="12" SizeMD="6">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:10px;">En çok ziyaret edilen sayfalar</div>
+                <RadzenDataGrid Data="@_pages" TItem="NamedCount" Density="Density.Compact" AllowPaging="false" Style="max-height:320px;">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Name" Title="Sayfa" />
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Count" Title="Görüntülenme" Width="110px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="3">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:10px;">Ürünler</div>
+                <RadzenDataGrid Data="@_products" TItem="NamedCount" Density="Density.Compact" AllowPaging="false" Style="max-height:320px;">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Name" Title="Ürün" />
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Count" Title="#" Width="60px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="3">
+            <RadzenCard Style="padding:16px; border-radius:14px;">
+                <div style="font-weight:800; margin-bottom:10px;">Kategoriler</div>
+                <RadzenDataGrid Data="@_categories" TItem="NamedCount" Density="Density.Compact" AllowPaging="false" Style="max-height:320px;">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Name" Title="Kategori" />
+                        <RadzenDataGridColumn TItem="NamedCount" Property="Count" Title="#" Width="60px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <RadzenCard Style="padding:16px; border-radius:14px; margin-bottom:16px;">
+        <div style="font-weight:800; margin-bottom:8px;">Yıllık / aylık karşılaştırma (@_compareYear vs @_compareYear - 1)</div>
+        <RadzenChart Style="height:280px;">
+            <RadzenColumnSeries Data="@_monthly" CategoryProperty="Label" ValueProperty="Current" Title="@_compareYear.ToString()" />
+            <RadzenColumnSeries Data="@_monthly" CategoryProperty="Label" ValueProperty="Previous" Title="@((_compareYear - 1).ToString())" />
+            <RadzenCategoryAxis />
+            <RadzenValueAxis Min="0" />
+            <RadzenLegend Position="LegendPosition.Bottom" />
+        </RadzenChart>
+    </RadzenCard>
+
+    <!-- Ayrıntılı log -->
+    <RadzenCard Style="padding:16px; border-radius:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div style="font-weight:800;">Ayrıntılı ziyaretçi kaydı (@_detailTotal)</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <RadzenDropDown @bind-Value="_eventFilter" Data="_eventFilterOpts" TextProperty="Text" ValueProperty="Value"
+                                Style="width:160px;" Change="@(_ => ReloadDetails())" />
+                <RadzenTextBox @bind-Value="_detailSearch" Placeholder="Ara: IP, sayfa, şehir…" Style="width:220px;"
+                               Change="@(_ => ReloadDetails())" />
+            </div>
+        </div>
+        <RadzenDataGrid Data="@_details" TItem="VisitorDetailRow" AllowPaging="true" PageSize="20"
+                        Count="@_detailTotal" LoadData="@OnDetailLoad" Density="Density.Compact"
+                        IsLoading="_detailLoading" class="responsive-grid">
+            <Columns>
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Property="Timestamp" Title="Zaman" FormatString="{0:dd.MM HH:mm}" Width="110px" />
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Property="EventType" Title="Olay" Width="100px">
+                    <Template Context="r"><RadzenBadge Text="@EventLabel(r.EventType)" BadgeStyle="@EventBadge(r.EventType)" /></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Property="PageUrl" Title="Sayfa / etiket">
+                    <Template Context="r">
+                        <div style="font-size:0.85rem;">@(ShortUrl(r.PageUrl))</div>
+                        @if (!string.IsNullOrEmpty(r.ProductName))
+                        {
+                            <div style="font-size:0.75rem; color:#64748b;">Ürün: @r.ProductName</div>
+                        }
+                        else if (!string.IsNullOrEmpty(r.CategoryName))
+                        {
+                            <div style="font-size:0.75rem; color:#64748b;">Kat: @r.CategoryName</div>
+                        }
+                        else if (!string.IsNullOrEmpty(r.EventLabel))
+                        {
+                            <div style="font-size:0.75rem; color:#64748b;">@r.EventLabel</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Title="Cihaz" Width="130px">
+                    <Template Context="r">@r.DeviceOs / @r.Browser</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Title="Konum" Width="140px">
+                    <Template Context="r">@(string.IsNullOrEmpty(r.City) && string.IsNullOrEmpty(r.Country) ? "—" : $"{r.City}{(string.IsNullOrEmpty(r.City) || string.IsNullOrEmpty(r.Country) ? "" : ", ")}{r.Country}")</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Property="IpAddress" Title="IP" Width="110px" />
+                <RadzenDataGridColumn TItem="VisitorDetailRow" Property="StayDurationSeconds" Title="Süre" Width="70px">
+                    <Template Context="r">@(r.EventType == "pageview" || string.IsNullOrEmpty(r.EventType) ? $"{r.StayDurationSeconds}s" : "—")</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+}
+
+@code {
+    private bool _loading, _detailLoading;
+    private string _preset = "today";
+    private DateTime? _customFrom = DateTime.Today.AddDays(-7);
+    private DateTime? _customTo = DateTime.Today;
+    private int _compareYear = DateTime.Today.Year;
+    private AnalyticsDateRange _range = AnalyticsService.ResolveRange("today");
+    private AnalyticsDateRange _prevRange = AnalyticsService.ResolveRange("yesterday");
+
+    private AnalyticsKpis? _kpis, _prevKpis;
+    private List<TrendPoint> _trend = new();
+    private List<TrendPoint> _monthly = new();
+    private List<NamedCount> _devices = new(), _browsers = new(), _locations = new(), _pages = new(), _products = new(), _categories = new(), _events = new();
+    private List<VisitorDetailRow> _details = new();
+    private int _detailTotal, _detailSkip;
+    private string _eventFilter = "all", _detailSearch = "";
+    private List<KpiItem> _kpiCards = new();
+    private List<CompareItem> _compareChips = new();
+    private AnalyticsStats? _stats;
+    private List<StatCard> _statCards = new();
+    private bool _aiOpen; // varsayılan gizli
+    private bool _aiBusy;
+    private string _aiQuestion = "";
+    private List<AiMsg> _aiMessages = new();
+    private readonly string[] _aiPresets =
+    {
+        "Bu dönemde en kritik 3 bulgu nedir?",
+        "Dönüşümü (teklif/WhatsApp) nasıl artırırım?",
+        "Bounce oranı yüksek mi, ne yapmalıyım?",
+        "Hangi cihaz ve konumlara odaklanmalıyım?",
+        "Önceki döneme göre ne değişti?",
+        "Yoğun saatlerde ne önerirsin?",
+        "En çok ziyaret edilen ürün/kategori için aksiyon öner",
+    };
+
+    private readonly List<(string Label, string Value)> _presets = new()
+    {
+        ("Bugün", "today"), ("Dün", "yesterday"), ("Bu hafta", "this_week"), ("Geçen hafta", "last_week"),
+        ("Bu ay", "this_month"), ("Geçen ay", "last_month"), ("Bu çeyrek", "this_quarter"),
+        ("Son 6 ay", "last_6_months"), ("Bu yıl", "this_year"), ("Özel aralık", "custom"),
+    };
+
+    private List<int> _years => Enumerable.Range(DateTime.Today.Year - 5, 6).Reverse().ToList();
+
+    private readonly List<FilterOpt> _eventFilterOpts = new()
+    {
+        new("Tümü", "all"), new("Sayfa", "pageview"), new("Teklif", "quote"),
+        new("WhatsApp", "whatsapp"), new("Canlı destek", "live_support"),
+    };
+    private record FilterOpt(string Text, string Value);
+    private record KpiItem(string Title, string Value, string Color, string Icon);
+    private record CompareItem(string Label, int Cur, int Delta, bool Up);
+    private record StatCard(string Label, string Value, string Hint);
+    private record AiMsg(string Text, bool IsUser);
+
+    protected override async Task OnInitializedAsync() => await LoadAll();
+
+    private async Task SetPreset(string p)
+    {
+        _preset = p;
+        if (p != "custom") await LoadAll();
+        else StateHasChanged();
+    }
+
+    private async Task LoadAll()
+    {
+        _loading = true;
+        try
+        {
+            var (cur, prev) = AnalyticsService.ResolveWithComparison(_preset, _customFrom, _customTo);
+            _range = cur;
+            _prevRange = prev;
+
+            _kpis = await Analytics.GetKpisAsync(cur.From, cur.To);
+            _prevKpis = await Analytics.GetKpisAsync(prev.From, prev.To);
+            _stats = await Analytics.GetStatsAsync(cur.From, cur.To);
+            BuildKpiUi();
+            BuildStatCards();
+            _trend = await Analytics.GetDailyTrendAsync(cur.From, cur.To, prev.From, prev.To);
+            _devices = await Analytics.GetDeviceOsAsync(cur.From, cur.To);
+            _browsers = await Analytics.GetBrowsersAsync(cur.From, cur.To);
+            _locations = await Analytics.GetTopLocationsAsync(cur.From, cur.To);
+            _pages = await Analytics.GetTopPagesAsync(cur.From, cur.To);
+            _products = await Analytics.GetTopProductsAsync(cur.From, cur.To);
+            _categories = await Analytics.GetTopCategoriesAsync(cur.From, cur.To);
+            _events = await Analytics.GetEventBreakdownAsync(cur.From, cur.To);
+            await LoadMonthly();
+            _detailSkip = 0;
+            await LoadDetails();
+        }
+        catch (Exception ex)
+        {
+            Notification.Notify(NotificationSeverity.Error, L["Error"], ex.InnerException?.Message ?? ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadMonthly()
+    {
+        _monthly = await Analytics.GetMonthlyComparisonAsync(_compareYear);
+    }
+
+    private async Task ReloadDetails()
+    {
+        _detailSkip = 0;
+        await LoadDetails();
+    }
+
+    private async Task LoadDetails()
+    {
+        _detailLoading = true;
+        try
+        {
+            var (rows, total) = await Analytics.GetDetailsAsync(_range.From, _range.To, _eventFilter, _detailSearch, _detailSkip, 20);
+            _details = rows;
+            _detailTotal = total;
+        }
+        finally { _detailLoading = false; }
+    }
+
+    private async Task OnDetailLoad(LoadDataArgs args)
+    {
+        _detailSkip = args.Skip ?? 0;
+        await LoadDetails();
+    }
+
+    private static string ShortUrl(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return "/";
+        try
+        {
+            if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                var u = new Uri(url);
+                return u.PathAndQuery;
+            }
+        }
+        catch { }
+        return url.Length > 80 ? url[..80] + "…" : url;
+    }
+
+    private void BuildKpiUi()
+    {
+        if (_kpis == null) return;
+        _kpiCards = new List<KpiItem>
+        {
+            new("Oturum", _kpis.Sessions.ToString("N0"), "#2563eb", "groups"),
+            new("Sayfa görüntüleme", _kpis.PageViews.ToString("N0"), "#0ea5e9", "visibility"),
+            new("Ort. süre (sn)", _kpis.AvgStaySeconds.ToString("0.#"), "#10b981", "timer"),
+            new("Ürün ziyareti", _kpis.ProductViews.ToString("N0"), "#8b5cf6", "inventory_2"),
+            new("Kategori ziyareti", _kpis.CategoryViews.ToString("N0"), "#a855f7", "category"),
+            new("Teklif Al", _kpis.QuoteClicks.ToString("N0"), "#f59e0b", "request_quote"),
+            new("WhatsApp", _kpis.WhatsAppClicks.ToString("N0"), "#22c55e", "chat"),
+            new("Canlı destek", _kpis.LiveSupportClicks.ToString("N0"), "#ef4444", "support_agent"),
+        };
+        if (_prevKpis != null)
+        {
+            _compareChips = new List<CompareItem>
+            {
+                Cmp("Oturum", _kpis.Sessions, _prevKpis.Sessions),
+                Cmp("Sayfa", _kpis.PageViews, _prevKpis.PageViews),
+                Cmp("Teklif", _kpis.QuoteClicks, _prevKpis.QuoteClicks),
+                Cmp("WhatsApp", _kpis.WhatsAppClicks, _prevKpis.WhatsAppClicks),
+            };
+        }
+    }
+
+    private void BuildStatCards()
+    {
+        if (_stats == null) return;
+        _statCards = new List<StatCard>
+        {
+            new("Sayfa / oturum", _stats.PagesPerSession.ToString("0.##"), "Ortalama derinlik"),
+            new("Bounce oranı", $"%{_stats.BounceRatePct}", "Tek sayfa oturumlar"),
+            new("Etkileşim", $"%{_stats.EngagementRatePct}", "1 − bounce"),
+            new("CTA dönüşümü", $"%{_stats.CtaCvrPct}", "Teklif+WA+Destek / oturum"),
+            new("Teklif CVR", $"%{_stats.QuoteCvrPct}", ""),
+            new("WhatsApp CVR", $"%{_stats.WhatsAppCvrPct}", ""),
+            new("Destek CVR", $"%{_stats.SupportCvrPct}", ""),
+            new("Yoğun saat", $"{_stats.PeakHour}:00", $"{_stats.PeakHourViews} görüntüleme"),
+            new("Medyan süre", $"{_stats.MedianStaySeconds} sn", "Ortanca kalış"),
+            new("Mobil / masaüstü", $"%{_stats.MobileSharePct} / %{_stats.DesktopSharePct}", ""),
+            new("Top cihaz", _stats.TopDevice, _stats.TopBrowser),
+            new("Top konum", _stats.TopCity, ""),
+            new("Top sayfa", _stats.TopPage, ""),
+            new("Top ürün", _stats.TopProduct, ""),
+        };
+    }
+
+    private void ToggleAi() => _aiOpen = !_aiOpen;
+
+    private async Task AskAi(string? question)
+    {
+        if (string.IsNullOrWhiteSpace(question) || _kpis == null || _stats == null) return;
+        _aiOpen = true;
+        _aiBusy = true;
+        _aiQuestion = "";
+        _aiMessages.Add(new AiMsg(question.Trim(), true));
+        StateHasChanged();
+        try
+        {
+            var ctx = Analytics.BuildAiContext(_range, _kpis, _stats, _prevKpis, _pages, _products, _devices, _events);
+            var answer = await AI.AnalyticsInsightAsync(question.Trim(), ctx);
+            _aiMessages.Add(new AiMsg(answer, false));
+        }
+        catch (Exception ex)
+        {
+            _aiMessages.Add(new AiMsg("AI yanıtı alınamadı: " + (ex.InnerException?.Message ?? ex.Message), false));
+        }
+        finally
+        {
+            _aiBusy = false;
+        }
+    }
+
+    private static CompareItem Cmp(string label, int cur, int prev)
+    {
+        var delta = prev == 0 ? (cur > 0 ? 100 : 0) : (int)Math.Round(100.0 * (cur - prev) / prev);
+        return new CompareItem(label, cur, Math.Abs(delta), delta >= 0);
+    }
+
+    private static string EventLabel(string t) => t switch
+    {
+        "quote" => "Teklif",
+        "whatsapp" => "WhatsApp",
+        "live_support" => "Destek",
+        _ => "Sayfa"
+    };
+
+    private static BadgeStyle EventBadge(string t) => t switch
+    {
+        "quote" => BadgeStyle.Warning,
+        "whatsapp" => BadgeStyle.Success,
+        "live_support" => BadgeStyle.Danger,
+        _ => BadgeStyle.Info
+    };
+}

@@ -5,6 +5,7 @@
 @inject DialogService Dialog
 @inject NotificationService Notification
 @inject TooltipService Tooltip
+@inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject IWebHostEnvironment Env
 
@@ -206,8 +207,13 @@ else
                 </RadzenColumn>
             </RadzenRow>
 
-            <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
+            <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
                 <RadzenButton Text="@L["Cancel"]" ButtonStyle="ButtonStyle.Light" Click="@CloseDialog" />
+                @if (!_isNew && _edit.Id > 0)
+                {
+                    <RadzenButton Text="@L["SeoManagement"]" Icon="travel_explore" ButtonStyle="ButtonStyle.Info"
+                                  Click="@(() => Nav.NavigateTo($"/admin/seo/edit/0?tip=kategori&kayit={_edit.Id}"))" />
+                }
                 @if (!string.IsNullOrEmpty(_edit.NameTr))
                 {
                     <RadzenButton Text="@L["TranslateAllAi"]" Icon="translate" Click="@OnTranslateAll" 
