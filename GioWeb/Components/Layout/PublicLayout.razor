@@ -98,12 +98,75 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 32px;
+            gap: 16px;
         }
         .public-site.menu-default .nav-group {
             display: flex;
-            gap: 24px;
+            gap: 14px;
             align-items: center;
+            flex: 1 1 auto;
+            min-width: 0;
+            justify-content: center;
+        }
+
+        /* Header: tüm öğeler tek satırda sığsın */
+        .public-site .main-header .pub-container.nav-bar-inner {
+            max-width: 1520px;
+            width: 100%;
+            height: 88px !important;
+            gap: 12px !important;
+            padding-left: 22px;
+            padding-right: 22px;
+            box-sizing: border-box;
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .public-site .main-header .header-logo-wrap {
+            flex: 0 0 auto;
+            padding-right: 10px !important;
+            max-width: 280px;
+        }
+        .public-site .main-header {
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+        }
+        /* Menü: logo ile search/ikonlar arasındaki boşluğun tam ortası */
+        .public-site .main-header .nav-group {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex !important;
+            justify-content: center;
+            align-items: center;
+            gap: 6px 16px !important;
+            height: 100% !important;
+            flex-wrap: nowrap;
+            padding: 0 8px;
+        }
+        .public-site .main-header .nav-icons {
+            flex: 0 0 auto;
+            margin-left: 0;
+        }
+        .public-site .main-header .nav-left,
+        .public-site .main-header .nav-right {
+            gap: 6px 16px !important;
+            height: 100% !important;
+            flex-wrap: nowrap;
+        }
+        .public-site .main-header .nav-link-wrapper {
+            height: 100% !important;
+        }
+        .public-site .main-header .nav-link {
+            font-size: 0.95rem !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+            padding: 0 3px !important;
+            height: 100%;
+            line-height: 1.2;
+        }
+        .public-site .main-header .nav-icons {
+            flex: 0 0 auto;
+            gap: 10px !important;
         }
 
         /* Logo: altın/metalik logolar beyaz navbar'da sönük kalır — koyu plaka ile
@@ -115,23 +178,32 @@
             line-height: 0;
         }
         .brand-logo-img {
-            height: 48px;
+            height: 56px;
             width: auto;
-            max-width: 220px;
+            max-width: 250px;
             object-fit: contain;
             display: block;
             transition: transform 0.25s ease;
         }
         .brand-logo:hover .brand-logo-img { transform: scale(1.03); }
+        @@media (max-width: 1280px) {
+            .public-site .main-header .pub-container.nav-bar-inner { gap: 12px !important; height: 82px !important; }
+            .public-site .main-header .nav-group,
+            .public-site .main-header .nav-left,
+            .public-site .main-header .nav-right { gap: 4px 12px !important; }
+            .public-site .main-header .nav-link { font-size: 0.88rem !important; }
+            .brand-logo-img { height: 50px; max-width: 210px; }
+            .brand-logo { padding: 6px 12px; }
+        }
         @@media (max-width: 1024px) {
-            .brand-logo { padding: 6px 10px; border-radius: 8px; }
-            .brand-logo-img { height: 40px; max-width: 170px; }
-            .header-logo-wrap { padding-right: 0 !important; }
-            .main-header .pub-container { gap: 12px !important; height: 72px !important; }
+            .brand-logo { padding: 8px 12px; border-radius: 8px; }
+            .brand-logo-img { height: 48px; max-width: 200px; }
+            .header-logo-wrap { padding-right: 0 !important; max-width: none; }
+            .main-header .pub-container { gap: 12px !important; height: 76px !important; }
         }
         @@media (max-width: 480px) {
-            .brand-logo { padding: 5px 8px; }
-            .brand-logo-img { height: 34px; max-width: 140px; }
+            .brand-logo { padding: 6px 10px; }
+            .brand-logo-img { height: 44px; max-width: 180px; }
         }
 
         /* ============ PREMIUM MENU — flekssit tarzı ============
@@ -145,51 +217,59 @@
             border-bottom: 1px solid rgba(229,231,235,0.6) !important;
             box-shadow: 0 1px 0 rgba(0,0,0,0.02);
         }
-        /* Header yüksekliği 80px (mega-menu top:80px ile uyumlu) */
+        /* Header yüksekliği 78px (mega-menu top ile uyumlu) */
         .public-site.menu-centered-split .main-header .pub-container {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 32px;
+            gap: 14px;
         }
         /* nav-group = nav-left + nav-right tek grup, yan yana (default'taki davranış) */
         .public-site.menu-centered-split .nav-group {
-            display: flex;
-            gap: 36px !important;
+            display: flex !important;
+            gap: 14px !important;
             align-items: center;
             height: 100%;
+            flex: 1 1 auto;
+            min-width: 0;
+            justify-content: center;
+            padding: 0 8px;
         }
         .public-site.menu-centered-split .nav-left,
         .public-site.menu-centered-split .nav-right {
             display: flex;
-            gap: 36px !important;
+            gap: 12px !important;
             align-items: center;
             height: 100%;
+            flex-wrap: nowrap;
         }
-        .public-site.menu-centered-split .brand-logo img {
-            height: 48px !important;
+        .public-site.menu-centered-split .brand-logo img,
+        .public-site.menu-centered-split .brand-logo-img {
+            height: 56px !important;
+            max-width: 250px;
             transition: transform 0.3s;
         }
-        .public-site.menu-centered-split .brand-logo:hover img {
+        .public-site.menu-centered-split .brand-logo:hover img,
+        .public-site.menu-centered-split .brand-logo:hover .brand-logo-img {
             transform: scale(1.03);
         }
 
         /* Menü yazıları: ince letter-spacing, kurumsal, tek satır (iki satıra bölünmesin) */
         .public-site.menu-centered-split .nav-link {
-            letter-spacing: 0.8px;
+            letter-spacing: 0.2px;
             font-weight: 600 !important;
-            font-size: 0.92rem !important;
+            font-size: 0.95rem !important;
             color: #1f2937 !important;
             position: relative;
-            padding: 8px 0 !important;
-            height: auto !important;
+            padding: 0 3px !important;
+            height: 100% !important;
             border-bottom: none !important;
             white-space: nowrap;
         }
         /* Harf tipi: menu-case-upper | menu-case-title | menu-case-normal */
-        .public-site.menu-centered-split.menu-case-upper .nav-link { text-transform: uppercase; letter-spacing: 2px; }
-        .public-site.menu-centered-split.menu-case-title .nav-link { text-transform: capitalize; letter-spacing: 0.5px; }
-        .public-site.menu-centered-split.menu-case-normal .nav-link { text-transform: none; letter-spacing: 0.5px; }
+        .public-site.menu-centered-split.menu-case-upper .nav-link { text-transform: uppercase; letter-spacing: 0.8px; }
+        .public-site.menu-centered-split.menu-case-title .nav-link { text-transform: capitalize; letter-spacing: 0.3px; }
+        .public-site.menu-centered-split.menu-case-normal .nav-link { text-transform: none; letter-spacing: 0.2px; }
         /* Altta slide-in underline animasyonu (tema accent renginde) */
         .public-site.menu-centered-split .nav-link::after {
             content: '';
@@ -411,13 +491,13 @@
     }
 
     <!-- MODERN NAVBAR — default + tüm mobil (LayoutVariant=Default OR ekran ≤1024px) -->
-    <header class="main-header @(_layoutVariant != LayoutVariant.Default ? "main-header-hidden-desktop" : "")" style="position: sticky; top: 0; z-index: 1001; background: rgba(255,255,255,0.9); backdrop-filter: blur(15px); border-bottom: 1px solid rgba(0,0,0,0.05); transition: all 0.3s;">
-        <div class="pub-container" style="display:flex; align-items:center; justify-content:space-between; height: 90px; gap:32px;">
-            <div class="header-logo-wrap" style="display:flex; align-items:center; gap:10px; min-width:0; flex-shrink:0; padding-right:16px;">
+    <header class="main-header @(_layoutVariant != LayoutVariant.Default ? "main-header-hidden-desktop" : "")" style="position: sticky; top: 0; z-index: 1001; background: rgba(255,255,255,0.92); backdrop-filter: blur(15px); border-bottom: 1px solid rgba(0,0,0,0.05); transition: all 0.3s;">
+        <div class="pub-container nav-bar-inner" style="display:flex; align-items:center; justify-content:space-between;">
+            <div class="header-logo-wrap" style="display:flex; align-items:center; gap:8px; min-width:0; flex-shrink:0;">
                 <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn-left"
                               Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)"
                               aria-label="Menu"
-                              Style="border-radius:50%; width:42px; min-width:42px; height:42px;" />
+                              Style="border-radius:50%; width:40px; min-width:40px; height:40px;" />
                 <a href="/" class="brand-logo" style="display:flex; align-items:center; text-decoration:none; min-width:0;">
                     @if (!string.IsNullOrEmpty(_logoUrl))
                     {
@@ -430,18 +510,18 @@
                 </a>
             </div>
 
-            <div class="nav-group" style="display:flex; gap:24px; align-items:center; height:80px;">
-            <div class="nav-links-desktop nav-left" style="display:flex; gap:24px; align-items:center; height:80px;">
+            <div class="nav-group" style="display:flex; align-items:center;">
+            <div class="nav-links-desktop nav-left" style="display:flex; align-items:center;">
                 <a href="/" class="nav-link @ActiveClass("/")" style="display:flex; align-items:center; height:100%;">@L["Home"]</a>
-                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center; height:80px;" @onmouseenter="@(() => _isCategoryMenuOpen = true)" @onmouseleave="@(() => _isCategoryMenuOpen = false)">
+                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center;" @onmouseenter="@(() => _isCategoryMenuOpen = true)" @onmouseleave="@(() => _isCategoryMenuOpen = false)">
                     <a href="/urunler" class="nav-link @ActiveClass("/urunler")" style="display:flex; align-items:center; height:100%;">@L["Products"]</a>
                     
                     @if (_isCategoryMenuOpen)
                     {
                         <!-- BRIDGE DIV TO PREVENT CLOSING -->
-                        <div style="position:absolute; top:0; left:0; width:100%; height:120px; background:transparent;" @onmouseenter="@(() => _isCategoryMenuOpen = true)"></div>
+                        <div style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent;" @onmouseenter="@(() => _isCategoryMenuOpen = true)"></div>
                         
-                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:80px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:40px 0; z-index:1002; animation: pxSlideDown 0.3s ease;">
+                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:88px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:40px 0; z-index:1002; animation: pxSlideDown 0.3s ease;">
                             <div class="pub-container" @onmouseenter="@(() => _isCategoryMenuOpen = true)">
                                 <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 25px 15px;">
                                     @foreach (var c in _categories)
@@ -493,15 +573,15 @@
                 <a href="/hakkimizda" class="nav-link @ActiveClass("/hakkimizda")" style="display:flex; align-items:center; height:100%;">@L["About"]</a>
             </div>
 
-            <div class="nav-links-desktop nav-right" style="display:flex; gap:24px; align-items:center; height:80px;">
-                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center; height:80px;" @onmouseenter="@(() => _isSectorMenuOpen = true)" @onmouseleave="@(() => _isSectorMenuOpen = false)">
+            <div class="nav-links-desktop nav-right" style="display:flex; align-items:center;">
+                <div class="nav-link-wrapper" style="position:relative; display:flex; align-items:center;" @onmouseenter="@(() => _isSectorMenuOpen = true)" @onmouseleave="@(() => _isSectorMenuOpen = false)">
                     <a href="/projeler" class="nav-link @ActiveClass("/projeler")" style="display:flex; align-items:center; height:100%;">@_menuProjectsTitle</a>
                     @if (_isSectorMenuOpen)
                     {
                         <!-- BRIDGE DIV TO PREVENT CLOSING -->
-                        <div style="position:absolute; top:0; left:0; width:100%; height:120px; background:transparent;" @onmouseenter="@(() => _isSectorMenuOpen = true)"></div>
+                        <div style="position:absolute; top:0; left:0; width:100%; height:100%; background:transparent;" @onmouseenter="@(() => _isSectorMenuOpen = true)"></div>
                         
-                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:80px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:0; z-index:1002; animation: pxSlideDown 0.3s ease;">
+                        <div class="mega-menu-overlay" style="position:fixed; left:0; right:0; top:88px; background:white; box-shadow:0 25px 50px rgba(0,0,0,0.15); border-top:1px solid #f1f5f9; padding:0; z-index:1002; animation: pxSlideDown 0.3s ease;">
                             <div class="pub-container" @onmouseenter="@(() => _isSectorMenuOpen = true)" style="height: 350px; padding: 0;">
                                 <div style="display: flex; width: 100%; height: 100%;">
                                     @foreach (var s in _sectors)
@@ -528,41 +608,41 @@
             </div>
             </div> @* /.nav-group *@
 
-            <div class="nav-icons" style="display:flex; align-items:center; gap:15px;">
+            <div class="nav-icons" style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                 @if (_shopEnabled && !string.IsNullOrWhiteSpace(_shopUrl))
                 {
                     <a href="@_shopUrl" target="_blank" rel="noopener" class="shop-cta"
-                       style="display:flex; align-items:center; gap:6px; background:@_siteAccentColor; color:#fff; font-weight:800; font-size:0.82rem; letter-spacing:1.5px; padding:11px 22px; border-radius:10px; text-decoration:none; text-transform:uppercase; box-shadow:0 4px 14px rgba(0,0,0,0.12);">
-                        <RadzenIcon Icon="shopping_cart" Style="font-size:1.1rem;" /> SHOP
+                       style="display:flex; align-items:center; gap:6px; background:@_siteAccentColor; color:#fff; font-weight:800; font-size:0.75rem; letter-spacing:1px; padding:8px 14px; border-radius:8px; text-decoration:none; text-transform:uppercase; box-shadow:0 4px 14px rgba(0,0,0,0.12);">
+                        <RadzenIcon Icon="shopping_cart" Style="font-size:1rem;" /> SHOP
                     </a>
                 }
                 @if (_b4bEnabled && !string.IsNullOrWhiteSpace(_b4bUrl))
                 {
                     <a href="@_b4bUrl" target="_blank" rel="noopener" class="b4b-cta"
-                       style="--b4b-accent:@_siteAccentColor; display:flex; align-items:center; gap:6px; background:#fff; color:@_siteAccentColor; border:2px solid @_siteAccentColor; font-weight:800; font-size:0.82rem; letter-spacing:1.5px; padding:9px 20px; border-radius:10px; text-decoration:none; text-transform:uppercase;">
-                        <RadzenIcon Icon="login" Style="font-size:1.1rem;" /> B4B GİRİŞ
+                       style="--b4b-accent:@_siteAccentColor; display:flex; align-items:center; gap:6px; background:#fff; color:@_siteAccentColor; border:2px solid @_siteAccentColor; font-weight:800; font-size:0.75rem; letter-spacing:1px; padding:7px 12px; border-radius:8px; text-decoration:none; text-transform:uppercase;">
+                        <RadzenIcon Icon="login" Style="font-size:1rem;" /> B4B GİRİŞ
                     </a>
                 }
                 <!-- SEARCH TRIGGER -->
-                <RadzenButton Icon="search" ButtonStyle="ButtonStyle.Light" Click="@(() => _isSearchOpen = !_isSearchOpen)" Style="border-radius:50%; width:40px; min-width:40px; height:40px;" />
+                <RadzenButton Icon="search" ButtonStyle="ButtonStyle.Light" Click="@(() => _isSearchOpen = !_isSearchOpen)" Style="border-radius:50%; width:38px; min-width:38px; height:38px;" />
                 
                 <!-- WISHLIST ICON -->
                 <div style="position:relative; cursor:pointer;" @onclick="@(() => Nav.NavigateTo("/urunler?fav=1"))" title="@L["MyFavorites"]">
-                    <RadzenIcon Icon="favorite" Style="@($"font-size: 1.8rem; color: {(Wishlist.Items.Any() ? "var(--rz-primary)" : "#cbd5e1")};")" />
+                    <RadzenIcon Icon="favorite" Style="@($"font-size: 1.45rem; color: {(Wishlist.Items.Any() ? "var(--rz-primary)" : "#cbd5e1")};")" />
                     @if (Wishlist.Items.Any())
                     {
                         <span style="position:absolute; top:-5px; right:-8px; background:red; color:white; border-radius:50%; width:18px; height:18px; font-size:0.65rem; display:flex; align-items:center; justify-content:center; font-weight:bold; border:2px solid white;">@Wishlist.Items.Count</span>
                     }
                 </div>
 
-                <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn" Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)" Style="border-radius:50%; width:42px; min-width:42px; height:42px;" />
+                <RadzenButton Icon="menu" ButtonStyle="ButtonStyle.Light" class="mobile-menu-btn" Click="@(() => _isMobileMenuOpen = !_isMobileMenuOpen)" Style="border-radius:50%; width:40px; min-width:40px; height:40px;" />
             </div>
         </div>
         
         <!-- SEARCH OVERLAY (GIOB2C / DEKOLOTUS STYLE) -->
         @if (_isSearchOpen)
         {
-            <div class="search-overlay-fullscreen" style="position:absolute; left:0; right:0; top:80px; background:white; box-shadow: 0 15px 40px rgba(0,0,0,0.1); border-top:1px solid #f1f5f9; padding: 30px 0; z-index: 1000; animation: pxSlideDown 0.3s ease;">
+            <div class="search-overlay-fullscreen" style="position:absolute; left:0; right:0; top:88px; background:white; box-shadow: 0 15px 40px rgba(0,0,0,0.1); border-top:1px solid #f1f5f9; padding: 30px 0; z-index: 1000; animation: pxSlideDown 0.3s ease;">
                 <div class="pub-container">
                     <div class="search-overlay-box">
                         <RadzenIcon Icon="search" Style="position:absolute; left:22px; top:50%; transform:translateY(-50%); color:var(--rz-primary); font-size:1.6rem; pointer-events:none;" />
@@ -631,11 +711,11 @@
             <a href="/" class="brand-logo" style="display:inline-flex; text-decoration:none;" @onclick="@(() => _isMobileMenuOpen = false)">
                 @if (!string.IsNullOrEmpty(_logoUrl))
                 {
-                    <img src="@_logoUrl" alt="logo" class="brand-logo-img" style="height:36px;" />
+                    <img src="@_logoUrl" alt="logo" class="brand-logo-img" style="height:48px;" />
                 }
                 else
                 {
-                    <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" class="brand-logo-img" style="height:36px;" />
+                    <img src="/images/logo.png" alt="@(_companyName ?? "GioWeb")" class="brand-logo-img" style="height:48px;" />
                 }
             </a>
             <button class="mobile-menu-close" @onclick="@(() => _isMobileMenuOpen = false)" aria-label="Close">✕</button>
@@ -722,11 +802,11 @@
         <audio @ref="_themeMusicAudio" src="@_themeMusicUrl" loop preload="metadata"></audio>
     }
 
-    <!-- UNIFIED LIVE SUPPORT -->
-    <div class="live-support-wrapper" style="position:fixed; bottom:30px; right:30px; z-index:9999;">
+    <!-- FLOATING SOCIAL + LIVE SUPPORT -->
+    <div class="live-support-wrapper" style="position:fixed; bottom:30px; right:30px; z-index:9999; display:flex; flex-direction:column; align-items:flex-end; gap:12px;">
         @if (_isSupportOpen)
         {
-            <div class="support-window shadow-lg" style="width:360px; height:580px; background:white; border-radius:24px; overflow:hidden; display:flex; flex-direction:column; margin-bottom:20px; border:1px solid #eef2f3; z-index:10005;">
+            <div class="support-window shadow-lg" style="width:360px; height:580px; background:white; border-radius:24px; overflow:hidden; display:flex; flex-direction:column; border:1px solid #eef2f3; z-index:10005;">
                 <div style="@($"background:{_siteAccentColor}; padding:22px 20px; color:white; display:flex; justify-content:space-between; align-items:center;")">
                     <div style="display:flex; align-items:center; gap:12px;">
                         <div style="width:44px; height:44px; background:rgba(255,255,255,0.2); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.4rem;">👋</div>
@@ -769,11 +849,20 @@
                 </div>
             </div>
         }
-        
-        <RadzenButton Icon="@(_isSupportOpen ? "keyboard_arrow_down" : "chat")" 
-                      ButtonStyle="ButtonStyle.Primary" 
-                      Click="@ToggleSupport" 
-                      Style="@($"width:64px; height:64px; border-radius:50%; box-shadow:0 12px 24px color-mix(in srgb, {_siteAccentColor} 35%, transparent); background:{_siteAccentColor};")" />
+
+        <div class="float-action-stack" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+            <a href="@(InstagramUrl ?? "https://www.instagram.com/")" target="_blank" rel="noopener" class="float-social-btn float-ig" title="Instagram" aria-label="Instagram">
+                <i class="fab fa-instagram"></i>
+            </a>
+            <a href="@WhatsAppUrl" target="_blank" rel="noopener" class="float-social-btn float-wa" title="WhatsApp" aria-label="WhatsApp" @onclick="TrackWhatsAppClick" @onclick:preventDefault="false">
+                <i class="fab fa-whatsapp"></i>
+            </a>
+            <RadzenButton Icon="@(_isSupportOpen ? "keyboard_arrow_down" : "chat")"
+                          ButtonStyle="ButtonStyle.Primary"
+                          Click="@ToggleSupport"
+                          class="float-chat-btn"
+                          Style="@($"width:64px; height:64px; border-radius:50%; box-shadow:0 12px 24px color-mix(in srgb, {_siteAccentColor} 35%, transparent); background:{_siteAccentColor};")" />
+        </div>
     </div>
 
     <!-- FOOTER VARIANT — Default ise mevcut markup, FruesClean4Col ise yeni component -->
@@ -1043,6 +1132,29 @@
     .footer-bottom-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
     .copyright { color: #64748b; font-size: 0.85rem; }
     .brand-name { color: white; font-weight: 700; margin-right: 5px; }
+
+    .float-social-btn {
+        width: 54px; height: 54px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: #fff !important; text-decoration: none;
+        font-size: 1.55rem; line-height: 1;
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.18);
+        transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+    .float-social-btn:hover {
+        transform: translateY(-3px) scale(1.04);
+        filter: brightness(1.05);
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22);
+        color: #fff !important;
+    }
+    .float-wa { background: #25D366; }
+    .float-ig {
+        background: linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+    }
+    @@media (max-width: 768px) {
+        .float-social-btn { width: 48px; height: 48px; font-size: 1.35rem; }
+        .float-action-stack .rz-button { width: 56px !important; height: 56px !important; }
+    }
     .footer-bottom-links { display: flex; gap: 20px; }
     .footer-bottom-links a { color: #64748b; text-decoration: none; font-size: 0.85rem; transition: 0.2s; }
     .footer-bottom-links a:hover { color: white; }
@@ -1058,6 +1170,39 @@
     private string _searchQuery = "", _supportInMsg = "", _sessionId = "";
     private string? _logoUrl, _companyName, _faviconUrl, _companyAddress, _companyDistrict, _companyCity, _companyEmail, _companyPhone1, _companyPhone2;
     private string? _smFacebook, _smInstagram, _smLinkedin, _smX, _smYoutube, _smTiktok;
+    private string _whatsappPhone = "05424523561";
+
+    private string WhatsAppDigits
+    {
+        get
+        {
+            var digits = new string((_whatsappPhone ?? "05424523561").Where(char.IsDigit).ToArray());
+            if (string.IsNullOrEmpty(digits)) digits = "05424523561";
+            // TR: 05xx... → 905xx...
+            if (digits.StartsWith('0') && digits.Length == 11) return "90" + digits[1..];
+            if (!digits.StartsWith("90") && digits.Length == 10) return "90" + digits;
+            return digits;
+        }
+    }
+
+    private string WhatsAppPrefillMessage
+    {
+        get
+        {
+            var company = string.IsNullOrWhiteSpace(_companyName) ? "Soyyiğit Mühendislik" : _companyName!;
+            return L.CurrentLanguage switch
+            {
+                "en" => $"Hello, I am contacting you from the {company} website. I would like to get information.",
+                _ => $"Merhaba, {company} web sitesinden ulaşıyorum. Bilgi almak istiyorum."
+            };
+        }
+    }
+
+    private string WhatsAppUrl =>
+        $"https://wa.me/{WhatsAppDigits}?text={Uri.EscapeDataString(WhatsAppPrefillMessage)}";
+
+    private string? InstagramUrl =>
+        string.IsNullOrWhiteSpace(_smInstagram) ? null : _smInstagram.Trim();
     private string _menuProjectsTitle = "";
     private string _menuCollectionsTitle = "";
     private string _siteFont = "'Inter', sans-serif";
@@ -1166,6 +1311,8 @@
             _smX = await SettingsSvc.GetSettingAsync("sm_x");
             _smYoutube = await SettingsSvc.GetSettingAsync("sm_youtube");
             _smTiktok = await SettingsSvc.GetSettingAsync("sm_tiktok");
+            var waPhone = (await SettingsSvc.GetSettingAsync("whatsapp_phone") ?? "").Trim();
+            _whatsappPhone = string.IsNullOrWhiteSpace(waPhone) ? "05424523561" : waPhone;
             
             var pageTitle = await SettingsSvc.GetLocalizedSettingAsync("page_title", L.CurrentLanguage);
             
@@ -1426,6 +1573,12 @@
     private async Task TrackLiveSupportOpen()
     {
         try { await JS.InvokeVoidAsync("GioWeb.analytics.trackEvent", "live_support", new { label = "Canlı destek açıldı" }); }
+        catch { }
+    }
+
+    private async Task TrackWhatsAppClick()
+    {
+        try { await JS.InvokeVoidAsync("GioWeb.analytics.trackEvent", "whatsapp", new { label = "Floating WhatsApp", phone = WhatsAppDigits }); }
         catch { }
     }
 

@@ -319,5 +319,19 @@ window.GioWeb = {
                 this._acc = 0;
             }
         }
+    },
+
+    share: async function (title, text, url) {
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: title || document.title, text: text || '', url: url || location.href });
+                return true;
+            }
+            if (navigator.clipboard && url) {
+                await navigator.clipboard.writeText(url);
+                return 'copied';
+            }
+        } catch (e) { /* kullanıcı iptal */ }
+        return false;
     }
 };

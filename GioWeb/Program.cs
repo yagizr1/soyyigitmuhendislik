@@ -71,6 +71,8 @@ builder.Services.AddScoped<SiteSettingsService>();
 builder.Services.AddScoped<ThemeService>();
 builder.Services.AddScoped<SeoService>();
 builder.Services.AddScoped<SitemapService>();
+builder.Services.Configure<GioWeb.Services.SmtpOptions>(builder.Configuration.GetSection(GioWeb.Services.SmtpOptions.SectionName));
+builder.Services.AddScoped<GioWeb.Services.EmailService>();
 builder.Services.AddSingleton<LiveSupportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRadzenComponents();
@@ -354,7 +356,8 @@ try
         syncStatements.Add($"ALTER TABLE `blog_posts` ADD COLUMN IF NOT EXISTS `Content{l}` longtext NOT NULL DEFAULT ''");
     }
 
-    syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `contact_messages` (`Id` int NOT NULL AUTO_INCREMENT, `Name` varchar(100) NOT NULL, `Email` varchar(100) NOT NULL, `Subject` varchar(200) NULL, `Message` text NOT NULL, `IsRead` tinyint(1) NOT NULL DEFAULT 0, `CreatedAt` datetime(6) NOT NULL, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `contact_messages` (`Id` int NOT NULL AUTO_INCREMENT, `Name` varchar(100) NOT NULL, `Email` varchar(100) NOT NULL, `Phone` varchar(30) NULL, `Subject` varchar(200) NULL, `Message` text NOT NULL, `IsRead` tinyint(1) NOT NULL DEFAULT 0, `CreatedAt` datetime(6) NOT NULL, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+    syncStatements.Add("ALTER TABLE `contact_messages` ADD COLUMN IF NOT EXISTS `Phone` varchar(30) NULL");
     syncStatements.Add(@"CREATE TABLE IF NOT EXISTS `quote_requests` (`Id` int NOT NULL AUTO_INCREMENT, `Name` varchar(100) NOT NULL, `Email` varchar(100) NOT NULL, `Phone` varchar(20) NULL, `Company` varchar(200) NULL, `RequestType` varchar(50) NULL, `Details` text NOT NULL, `Status` varchar(50) NOT NULL DEFAULT 'Beklemede', `RepliedAt` datetime(6) NULL, `IsRead` tinyint(1) NOT NULL DEFAULT 0, `CreatedAt` datetime(6) NOT NULL, PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
     syncStatements.Add(@"ALTER TABLE `quote_requests` ADD COLUMN IF NOT EXISTS `Status` varchar(50) NOT NULL DEFAULT 'Beklemede';");
     syncStatements.Add(@"ALTER TABLE `quote_requests` ADD COLUMN IF NOT EXISTS `RepliedAt` datetime(6) NULL;");

@@ -3,6 +3,9 @@
 @inject IDbContextFactory<GioWebDbContext> DbFactory
 @inject LocalizationService L
 @inject SiteSettingsService SS
+@inject EmailService Email
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>@(_companyName ?? "GioWeb") — @L["Contact"]</PageTitle>
@@ -21,10 +24,22 @@ else
     <div class="pub-container">
         <div class="contact-layout">
             @{
-                var mapSrc = GioWeb.Services.MapEmbedHelper.Normalize(_mapUrl);
+                var displayName = !string.IsNullOrWhiteSpace(_companyFullName) ? _companyFullName : (_companyName ?? "Soyyiğit Mühendislik");
+                var fullAddress = FormatAddress();
+                var mapsQuery = Uri.EscapeDataString(string.IsNullOrWhiteSpace(fullAddress) ? displayName : $"{displayName}, {fullAddress}");
+                var mapsSearchUrl = $"https://www.google.com/maps/search/?api=1&query={mapsQuery}";
+                var directionsUrl = $"https://www.google.com/maps/dir/?api=1&destination={mapsQuery}";
+                var websiteUrl = ResolveWebsiteUrl();
+                var phoneHref = !string.IsNullOrWhiteSpace(_companyPhone1) ? "tel:" + DigitsOnly(_companyPhone1) : null;
+                var photoMain = _photoUrls.ElementAtOrDefault(0) ?? "/uploads/about/2a1c24da3e8a4740aa0d077ee4f5da4b.jpg";
+                var photoStreet = _photoUrls.ElementAtOrDefault(1) ?? _photoUrls.ElementAtOrDefault(0) ?? photoMain;
+                var categoryLine = !string.IsNullOrWhiteSpace(_companyCity)
+                    ? $"{_companyCity}'da bir metal tedarikçisi"
+                    : "Sakarya'da bir metal tedarikçisi";
+                var reviewsUrl = $"https://www.google.com/search?q={Uri.EscapeDataString(displayName + " yorumlar")}";
             }
 
-            @* SOL: İletişim bilgileri + kare harita *@
+            @* SOL: İletişim bilgileri + Google Business tarzı kart *@
             <div class="contact-left">
                 <div class="contact-info-card">
                     <h3 class="contact-block-title">@L["ContactInfo"]</h3>
@@ -106,16 +121,99 @@ else
                     }
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(mapSrc))
-                {
-                    <div class="contact-map-wrap">
-                        <iframe src="@mapSrc"
-                                title="Harita"
-                                allowfullscreen=""
-                                loading="lazy"
-                                referrerpolicy="no-referrer-when-downgrade"></iframe>
+                <div class="gbp-card">
+                    <div class="gbp-photos">
+                        <a class="gbp-photo gbp-photo-main" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Fotoğrafları görüntüleyin"
+                           style="background-image:url('@photoMain')">
+                            <span>Fotoğrafları görüntüleyin</span>
+                        </a>
+                        <div class="gbp-photo-col">
+                            <a class="gbp-photo gbp-photo-map" href="@directionsUrl" target="_blank" rel="noopener" title="Haritada aç">
+                                <span class="gbp-map-pin" aria-hidden="true"></span>
+                            </a>
+                            <a class="gbp-photo gbp-photo-street" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Dışını görün"
+                               style="background-image:url('@photoStreet')">
+                                <span>Dışını görün</span>
+                            </a>
+                        </div>
                     </div>
-                }
+
+                    <div class="gbp-body">
+                        <h3 class="gbp-title">@displayName</h3>
+                        <div class="gbp-rating">
+                            <span class="gbp-score">5,0</span>
+                            <span class="gbp-stars" aria-hidden="true">★★★★★</span>
+                            <a class="gbp-reviews" href="@reviewsUrl" target="_blank" rel="noopener">4 Yorum</a>
+                            <span class="gbp-info" title="Google işletme bilgileri">i</span>
+                        </div>
+                        <p class="gbp-category">@categoryLine</p>
+
+                        <div class="gbp-actions">
+                            <a class="gbp-btn" href="@websiteUrl" target="_blank" rel="noopener">
+                                <RadzenIcon Icon="language" /><span>Web sitesi</span>
+                            </a>
+                            <a class="gbp-btn" href="@directionsUrl" target="_blank" rel="noopener">
+                                <RadzenIcon Icon="directions" /><span>Yol Tarifi</span>
+                            </a>
+                            <a class="gbp-btn" href="@mapsSearchUrl" target="_blank" rel="noopener">
+                                <RadzenIcon Icon="bookmark_border" /><span>Kaydet</span>
+                            </a>
+                            <button type="button" class="gbp-btn" @onclick="OnShareAsync">
+                                <RadzenIcon Icon="share" /><span>Paylaş</span>
+                            </button>
+                            @if (!string.IsNullOrEmpty(phoneHref))
+                            {
+                                <a class="gbp-btn" href="@phoneHref">
+                                    <RadzenIcon Icon="call" /><span>Telefon et</span>
+                                </a>
+                            }
+                        </div>
+
+                        <div class="gbp-details">
+                            @if (!string.IsNullOrWhiteSpace(fullAddress))
+                            {
+                                <div class="gbp-row">
+                                    <span class="gbp-label">Adres:</span>
+                                    <a href="@mapsSearchUrl" target="_blank" rel="noopener">@fullAddress</a>
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(_companyPhone1))
+                            {
+                                <div class="gbp-row">
+                                    <span class="gbp-label">Telefon:</span>
+                                    <a href="@phoneHref">@_companyPhone1</a>
+                                </div>
+                            }
+                            <div class="gbp-row gbp-hours">
+                                <span class="gbp-label">Çalışma saatleri:</span>
+                                <button type="button" class="gbp-hours-toggle" @onclick="() => _hoursOpen = !_hoursOpen">
+                                    <span class="@(_isOpenNow ? "gbp-open" : "gbp-closed")">@(_isOpenNow ? "Açık" : "Kapalı")</span>
+                                    <span class="gbp-hours-sep">·</span>
+                                    <span>@(_isOpenNow ? "Kapanış saati: 18:30" : "Açılış saati: 08:30")</span>
+                                    <RadzenIcon Icon="@(_hoursOpen ? "expand_less" : "expand_more")" />
+                                </button>
+                            </div>
+                            @if (_hoursOpen)
+                            {
+                                <ul class="gbp-hours-list">
+                                    <li><span>Pazartesi</span><span>08:30–18:30</span></li>
+                                    <li><span>Salı</span><span>08:30–18:30</span></li>
+                                    <li><span>Çarşamba</span><span>08:30–18:30</span></li>
+                                    <li><span>Perşembe</span><span>08:30–18:30</span></li>
+                                    <li><span>Cuma</span><span>08:30–18:30</span></li>
+                                    <li><span>Cumartesi</span><span>08:30–18:30</span></li>
+                                    <li><span>Pazar</span><span>Kapalı</span></li>
+                                </ul>
+                            }
+                        </div>
+
+                        <div class="gbp-footer">
+                            <a href="@mapsSearchUrl" target="_blank" rel="noopener">Düzenleme önerin</a>
+                            <span>·</span>
+                            <a href="https://business.google.com/" target="_blank" rel="noopener">Bu işletmenin sahibi misiniz?</a>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             @* SAĞ: Form *@
@@ -181,24 +279,36 @@ else
     .contact-info-card,
     .contact-form-card {
         background: #fff;
-        border-radius: 20px;
+        border-radius: 18px;
         padding: 28px 28px 24px;
-        border: 1px solid #eef2f7;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+        font-family: var(--font, 'Inter', sans-serif);
     }
 
+    .contact-info-card .contact-block-title {
+        margin: 0 0 6px;
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: 0;
+        font-family: var(--font, 'Inter', sans-serif);
+    }
     .contact-block-title {
         margin: 0 0 8px;
-        font-size: 1.45rem;
-        font-weight: 800;
-        color: var(--heading-color, #0f172a);
-        letter-spacing: -0.02em;
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: 0;
+        font-family: var(--font, 'Inter', sans-serif);
     }
     .contact-company-name {
-        margin: 0 0 20px;
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--primary);
+        margin: 0 0 22px;
+        font-size: 1rem;
+        font-weight: 500;
+        color: #0f172a;
+        line-height: 1.45;
+        font-family: var(--font, 'Inter', sans-serif);
     }
     .contact-form-hint {
         margin: 0 0 22px;
@@ -207,67 +317,252 @@ else
         line-height: 1.55;
     }
 
-    .contact-info-list { display: flex; flex-direction: column; gap: 16px; }
+    .contact-info-list { display: flex; flex-direction: column; gap: 12px; }
     .contact-item {
         display: flex;
         gap: 14px;
         align-items: flex-start;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid #eef2f7;
+        transition: border-color .15s, background .15s;
+    }
+    .contact-item:hover {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
     }
     .contact-ico {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--primary) 10%, #fff);
-        color: var(--primary);
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #fff;
+        color: #0f172a;
+        border: 1px solid #e2e8f0;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .contact-ico .rzi { font-size: 1.25rem !important; }
+    .contact-ico .rzi { font-size: 1.2rem !important; color: #0f172a !important; }
     .contact-label {
         display: block;
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #94a3b8;
-        margin-bottom: 2px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: #64748b;
+        margin-bottom: 3px;
+        font-family: var(--font, 'Inter', sans-serif);
     }
     .contact-item p {
         margin: 0;
-        color: #1e293b;
-        font-size: 0.98rem;
-        line-height: 1.45;
-        font-weight: 600;
+        color: #0f172a;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        font-weight: 500;
+        font-family: var(--font, 'Inter', sans-serif);
     }
     .contact-item a {
-        color: #1e293b;
+        color: #0f172a;
         text-decoration: none;
         transition: color .15s;
+        font-weight: 500;
     }
     .contact-item a:hover { color: var(--primary); }
 
-    .contact-socials { margin-top: 22px; padding-top: 18px; border-top: 1px solid #f1f5f9; }
+    .contact-socials { margin-top: 20px; padding-top: 18px; border-top: 1px solid #e2e8f0; }
+    .contact-socials .contact-label { margin-bottom: 8px; color: #0f172a; font-weight: 600; }
     .contact-social-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 
-    .contact-map-wrap {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 1 / 1;
-        border-radius: 20px;
+    .gbp-card {
+        background: #f1f5f9;
+        border-radius: 16px;
         overflow: hidden;
-        border: 1px solid #eef2f7;
-        box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+        color: #0f172a;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+        font-family: var(--font, 'Inter', sans-serif);
+    }
+    .gbp-photos {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 3px;
+        height: 220px;
         background: #e2e8f0;
     }
-    .contact-map-wrap iframe {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        border: 0;
+    .gbp-photo {
+        position: relative;
+        display: block;
+        background-size: cover;
+        background-position: center;
+        text-decoration: none;
+        overflow: hidden;
+        min-height: 0;
     }
+    .gbp-photo-main { height: 100%; }
+    .gbp-photo-col {
+        display: grid;
+        grid-template-rows: 1fr 1fr;
+        gap: 3px;
+        min-height: 0;
+    }
+    .gbp-photo span:not(.gbp-map-pin) {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        padding: 10px 12px;
+        background: linear-gradient(transparent, rgba(15,23,42,.65));
+        color: #fff;
+        font-size: 0.82rem;
+        font-weight: 500;
+    }
+    .gbp-photo-map {
+        background:
+            linear-gradient(135deg, rgba(241,245,249,.35), rgba(226,232,240,.2)),
+            repeating-linear-gradient(0deg, transparent, transparent 18px, rgba(100,116,139,.18) 18px, rgba(100,116,139,.18) 19px),
+            repeating-linear-gradient(90deg, transparent, transparent 18px, rgba(100,116,139,.14) 18px, rgba(100,116,139,.14) 19px),
+            #e2e8f0;
+    }
+    .gbp-map-pin {
+        position: absolute;
+        left: 50%; top: 46%;
+        width: 18px; height: 18px;
+        margin: -18px 0 0 -9px;
+        background: #ea4335;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+        box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    }
+    .gbp-map-pin::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        background: #fff;
+        border-radius: 50%;
+    }
+    .gbp-body { padding: 18px 18px 16px; background: #f8fafc; }
+    .gbp-title {
+        margin: 0 0 6px;
+        font-size: 1.35rem;
+        font-weight: 700;
+        line-height: 1.25;
+        color: #0f172a;
+    }
+    .gbp-rating {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 0.92rem;
+        color: #475569;
+        margin-bottom: 4px;
+    }
+    .gbp-stars { color: #f59e0b; letter-spacing: 1px; font-size: 0.95rem; }
+    .gbp-reviews { color: #1d4ed8; text-decoration: none; }
+    .gbp-reviews:hover { text-decoration: underline; }
+    .gbp-info {
+        width: 16px; height: 16px;
+        border-radius: 50%;
+        border: 1px solid #94a3b8;
+        color: #64748b;
+        font-size: 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-style: italic;
+        line-height: 1;
+    }
+    .gbp-category {
+        margin: 0 0 16px;
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+    .gbp-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .gbp-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        border-radius: 20px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #0f172a;
+        font-size: 0.88rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        font-family: inherit;
+        line-height: 1.2;
+        transition: background .15s, border-color .15s, box-shadow .15s;
+    }
+    .gbp-btn:hover { background: #f1f5f9; border-color: #94a3b8; box-shadow: 0 2px 8px rgba(15,23,42,.06); }
+    .gbp-btn .rzi { color: var(--primary, #c41e1e) !important; font-size: 1.05rem !important; }
+    .gbp-details {
+        border-top: 1px solid #e2e8f0;
+        padding-top: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .gbp-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        font-size: 0.92rem;
+        align-items: baseline;
+        color: #0f172a;
+    }
+    .gbp-label { color: #0f172a; font-weight: 600; }
+    .gbp-row > a { color: #1d4ed8; text-decoration: none; }
+    .gbp-row > a:hover { text-decoration: underline; }
+    .gbp-open { color: #15803d; font-weight: 600; }
+    .gbp-closed { color: #dc2626; font-weight: 600; }
+    .gbp-hours-sep { color: #64748b; margin: 0 2px; }
+    .gbp-hours-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: 0;
+        padding: 0;
+        color: #0f172a;
+        font: inherit;
+        cursor: pointer;
+    }
+    .gbp-hours-toggle .rzi { font-size: 1.1rem !important; color: #64748b !important; }
+    .gbp-hours-list {
+        list-style: none;
+        margin: 0;
+        padding: 4px 0 0;
+        color: #334155;
+        font-size: 0.86rem;
+        display: grid;
+        gap: 4px;
+    }
+    .gbp-hours-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        max-width: 260px;
+    }
+    .gbp-footer {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.82rem;
+        color: #1d4ed8;
+    }
+    .gbp-footer a { color: #1d4ed8; text-decoration: none; }
+    .gbp-footer a:hover { text-decoration: underline; }
+    .gbp-footer span { color: #94a3b8; }
 
     .form-row-2 {
         display: grid;
@@ -329,15 +624,22 @@ else
 
     @@media (max-width: 960px) {
         .contact-layout { grid-template-columns: 1fr; }
-        .contact-map-wrap { aspect-ratio: 16 / 10; max-height: 420px; }
+        .gbp-photos { height: 200px; }
         .form-row-2 { grid-template-columns: 1fr; }
+    }
+    @@media (max-width: 520px) {
+        .gbp-photos { grid-template-columns: 1fr 0.85fr; height: 180px; }
+        .gbp-title { font-size: 1.15rem; }
+        .gbp-btn { padding: 7px 12px; font-size: 0.82rem; }
     }
 </style>
 
 @code {
     private ContactMessage _msg = new();
     private bool _sent;
-    private string _mapUrl = "";
+    private bool _hoursOpen;
+    private bool _isOpenNow;
+    private readonly List<string> _photoUrls = new();
     private string _smFacebook = "", _smInstagram = "", _smYoutube = "", _smLinkedin = "", _smX = "", _smTiktok = "";
     private string _headerBg = "#c41e1e";
     private string? _companyName, _companyFullName, _companyAddress, _companyDistrict, _companyCity, _companyPhone1, _companyPhone2, _companyFax, _companyEmail, _companyWebsite;
@@ -352,6 +654,7 @@ else
         L.OnLanguageChanged += OnLanguageChangedHandler;
         _headerBg = await SS.GetSettingAsync("PageHeaderBgColor", "#c41e1e");
         _pageVariant = await SS.GetProductsVariantAsync();
+        _isOpenNow = ComputeIsOpenNow();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -374,9 +677,6 @@ else
         try
         {
             using var db = await DbFactory.CreateDbContextAsync();
-            var mapSetting = await db.SiteSettings.FirstOrDefaultAsync(s => s.Key == "google_map_embed_url");
-            if (mapSetting != null && !string.IsNullOrWhiteSpace(mapSetting.Value))
-                _mapUrl = mapSetting.Value;
 
             var smSettings = await db.SiteSettings.Where(x => x.Key.StartsWith("sm_")).ToListAsync();
             _smFacebook = smSettings.Find(s => s.Key == "sm_facebook")?.Value ?? "";
@@ -396,6 +696,76 @@ else
             _companyFax = await SS.GetSettingAsync("company_fax");
             _companyEmail = await SS.GetSettingAsync("company_email");
             _companyWebsite = await SS.GetSettingAsync("company_website");
+
+            _photoUrls.Clear();
+            var imgs = await db.AboutImages
+                .OrderBy(i => i.SortOrder)
+                .Select(i => i.ImageUrl)
+                .Where(u => u != null && u != "")
+                .Take(4)
+                .ToListAsync();
+            foreach (var u in imgs)
+            {
+                if (string.IsNullOrWhiteSpace(u)) continue;
+                _photoUrls.Add(u.StartsWith("/") || u.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? u : "/" + u.TrimStart('/'));
+            }
+            _isOpenNow = ComputeIsOpenNow();
+        }
+        catch { }
+    }
+
+    private string FormatAddress()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_companyAddress)) parts.Add(_companyAddress.Trim());
+        if (!string.IsNullOrWhiteSpace(_companyDistrict)) parts.Add(_companyDistrict.Trim());
+        if (!string.IsNullOrWhiteSpace(_companyCity)) parts.Add(_companyCity.Trim());
+        return string.Join(", ", parts);
+    }
+
+    private string ResolveWebsiteUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(_companyWebsite))
+        {
+            var w = _companyWebsite.Trim();
+            if (!w.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                w = "https://" + w;
+            return w;
+        }
+        return Nav.BaseUri.TrimEnd('/');
+    }
+
+    private static string DigitsOnly(string phone)
+        => new string(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private static bool ComputeIsOpenNow()
+    {
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "Turkey Standard Time" : "Europe/Istanbul");
+            var now = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
+            if (now.DayOfWeek == DayOfWeek.Sunday) return false;
+            var open = new TimeSpan(8, 30, 0);
+            var close = new TimeSpan(18, 30, 0);
+            return now.TimeOfDay >= open && now.TimeOfDay < close;
+        }
+        catch
+        {
+            var now = DateTime.UtcNow.AddHours(3);
+            if (now.DayOfWeek == DayOfWeek.Sunday) return false;
+            var t = now.TimeOfDay;
+            return t >= new TimeSpan(8, 30, 0) && t < new TimeSpan(18, 30, 0);
+        }
+    }
+
+    private async Task OnShareAsync()
+    {
+        var title = !string.IsNullOrWhiteSpace(_companyFullName) ? _companyFullName : (_companyName ?? "Soyyiğit Mühendislik");
+        var url = ResolveWebsiteUrl();
+        try
+        {
+            await JS.InvokeAsync<object>("GioWeb.share", title, FormatAddress(), url);
         }
         catch { }
     }
@@ -403,10 +773,23 @@ else
     private async Task OnSend()
     {
         if (string.IsNullOrWhiteSpace(_msg.Name) || string.IsNullOrWhiteSpace(_msg.Email)) return;
-        using var db = await DbFactory.CreateDbContextAsync();
+        if (string.IsNullOrWhiteSpace(_msg.Message)) return;
+
+        _msg.Name = _msg.Name.Trim();
+        _msg.Email = _msg.Email.Trim();
+        _msg.Phone = string.IsNullOrWhiteSpace(_msg.Phone) ? null : _msg.Phone.Trim();
+        _msg.Subject = string.IsNullOrWhiteSpace(_msg.Subject) ? null : _msg.Subject.Trim();
+        _msg.Message = _msg.Message.Trim();
         _msg.CreatedAt = DateTime.UtcNow;
+
+        using var db = await DbFactory.CreateDbContextAsync();
         db.ContactMessages.Add(_msg);
         await db.SaveChangesAsync();
+
+        // DB kaydı başarılıysa bildirimi dene; SMTP hatası kullanıcıya başarıyı engellemesin.
+        try { await Email.SendContactNotificationAsync(_msg); }
+        catch { /* EmailService zaten loglar */ }
+
         _sent = true;
     }
 
