@@ -22,24 +22,135 @@ else
 
 <section class="pub-section contact-page">
     <div class="pub-container">
-        <div class="contact-layout">
-            @{
-                var displayName = !string.IsNullOrWhiteSpace(_companyFullName) ? _companyFullName : (_companyName ?? "Soyyiğit Mühendislik");
-                var fullAddress = FormatAddress();
-                var mapsQuery = Uri.EscapeDataString(string.IsNullOrWhiteSpace(fullAddress) ? displayName : $"{displayName}, {fullAddress}");
-                var mapsSearchUrl = $"https://www.google.com/maps/search/?api=1&query={mapsQuery}";
-                var directionsUrl = $"https://www.google.com/maps/dir/?api=1&destination={mapsQuery}";
-                var websiteUrl = ResolveWebsiteUrl();
-                var phoneHref = !string.IsNullOrWhiteSpace(_companyPhone1) ? "tel:" + DigitsOnly(_companyPhone1) : null;
-                var photoMain = _photoUrls.ElementAtOrDefault(0) ?? "/uploads/about/2a1c24da3e8a4740aa0d077ee4f5da4b.jpg";
-                var photoStreet = _photoUrls.ElementAtOrDefault(1) ?? _photoUrls.ElementAtOrDefault(0) ?? photoMain;
-                var categoryLine = !string.IsNullOrWhiteSpace(_companyCity)
-                    ? $"{_companyCity}'da bir metal tedarikçisi"
-                    : "Sakarya'da bir metal tedarikçisi";
-                var reviewsUrl = $"https://www.google.com/search?q={Uri.EscapeDataString(displayName + " yorumlar")}";
-            }
+        @{
+            var displayName = !string.IsNullOrWhiteSpace(_companyFullName) ? _companyFullName : (_companyName ?? "Soyyiğit Mühendislik");
+            // Sabit işletme konumu — harita / yol tarifi / adres
+            const string mapsPlaceName = "Soyyiğit Mühendislik";
+            const string mapsAddress = "Erenler, 201. Sk., 54200 Erenler/Sakarya";
+            var mapsQuery = Uri.EscapeDataString($"{mapsPlaceName}, {mapsAddress}");
+            var mapsSearchUrl = $"https://www.google.com/maps/search/?api=1&query={mapsQuery}";
+            var directionsUrl = $"https://www.google.com/maps/dir/?api=1&destination={mapsQuery}";
+            var mapEmbedSrc = GioWeb.Services.MapEmbedHelper.Normalize($"{mapsPlaceName}, {mapsAddress}")
+                              ?? $"https://maps.google.com/maps?q={mapsQuery}&output=embed";
+            var websiteUrl = ResolveWebsiteUrl();
+            var phoneHref = !string.IsNullOrWhiteSpace(_companyPhone1) ? "tel:" + DigitsOnly(_companyPhone1) : null;
+            var photoMain = _photoUrls.ElementAtOrDefault(0) ?? "/uploads/about/2a1c24da3e8a4740aa0d077ee4f5da4b.jpg";
+            var photoStreet = _photoUrls.ElementAtOrDefault(1) ?? _photoUrls.ElementAtOrDefault(0) ?? photoMain;
+            var categoryLine = !string.IsNullOrWhiteSpace(_companyCity)
+                ? $"{_companyCity}'da bir metal tedarikçisi"
+                : "Sakarya'da bir metal tedarikçisi";
+            var reviewsUrl = $"https://www.google.com/search?q={Uri.EscapeDataString(displayName + " yorumlar")}";
+        }
 
-            @* SOL: İletişim bilgileri + Google Business tarzı kart *@
+        @* ÜST: Google işletme kartı + kare harita *@
+        <div class="contact-gbp-map-row">
+            <div class="gbp-card">
+                <div class="gbp-photos">
+                    <a class="gbp-photo gbp-photo-main" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Fotoğrafları görüntüleyin"
+                       style="background-image:url('@photoMain')">
+                        <span>Fotoğrafları görüntüleyin</span>
+                    </a>
+                    <div class="gbp-photo-col">
+                        <a class="gbp-photo gbp-photo-map" href="@directionsUrl" target="_blank" rel="noopener" title="Haritada aç">
+                            <span class="gbp-map-pin" aria-hidden="true"></span>
+                        </a>
+                        <a class="gbp-photo gbp-photo-street" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Dışını görün"
+                           style="background-image:url('@photoStreet')">
+                            <span>Dışını görün</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="gbp-body">
+                    <h3 class="gbp-title">@displayName</h3>
+                    <div class="gbp-rating">
+                        <span class="gbp-score">5,0</span>
+                        <span class="gbp-stars" aria-hidden="true">★★★★★</span>
+                        <a class="gbp-reviews" href="@reviewsUrl" target="_blank" rel="noopener">4 Yorum</a>
+                        <span class="gbp-info" title="Google işletme bilgileri">i</span>
+                    </div>
+                    <p class="gbp-category">@categoryLine</p>
+
+                    <div class="gbp-actions">
+                        <a class="gbp-btn" href="@websiteUrl" target="_blank" rel="noopener">
+                            <RadzenIcon Icon="language" /><span>Web sitesi</span>
+                        </a>
+                        <a class="gbp-btn" href="@directionsUrl" target="_blank" rel="noopener">
+                            <RadzenIcon Icon="directions" /><span>Yol Tarifi</span>
+                        </a>
+                        <a class="gbp-btn" href="@mapsSearchUrl" target="_blank" rel="noopener">
+                            <RadzenIcon Icon="bookmark_border" /><span>Kaydet</span>
+                        </a>
+                        <button type="button" class="gbp-btn" @onclick="OnShareAsync">
+                            <RadzenIcon Icon="share" /><span>Paylaş</span>
+                        </button>
+                        @if (!string.IsNullOrEmpty(phoneHref))
+                        {
+                            <a class="gbp-btn" href="@phoneHref">
+                                <RadzenIcon Icon="call" /><span>Telefon et</span>
+                            </a>
+                        }
+                    </div>
+
+                    <div class="gbp-details">
+                        <div class="gbp-row">
+                            <span class="gbp-label">Adres:</span>
+                            <a href="@mapsSearchUrl" target="_blank" rel="noopener">@mapsAddress</a>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_companyPhone1))
+                        {
+                            <div class="gbp-row">
+                                <span class="gbp-label">Telefon:</span>
+                                <a href="@phoneHref">@_companyPhone1</a>
+                            </div>
+                        }
+                        <div class="gbp-row gbp-hours">
+                            <span class="gbp-label">Çalışma saatleri:</span>
+                            <button type="button" class="gbp-hours-toggle" @onclick="() => _hoursOpen = !_hoursOpen">
+                                <span class="@(_isOpenNow ? "gbp-open" : "gbp-closed")">@(_isOpenNow ? "Açık" : "Kapalı")</span>
+                                <span class="gbp-hours-sep">·</span>
+                                <span>@(_isOpenNow ? "Kapanış saati: 18:30" : "Açılış saati: 08:30")</span>
+                                <RadzenIcon Icon="@(_hoursOpen ? "expand_less" : "expand_more")" />
+                            </button>
+                        </div>
+                        @if (_hoursOpen)
+                        {
+                            <ul class="gbp-hours-list">
+                                <li><span>Pazartesi</span><span>08:30–18:30</span></li>
+                                <li><span>Salı</span><span>08:30–18:30</span></li>
+                                <li><span>Çarşamba</span><span>08:30–18:30</span></li>
+                                <li><span>Perşembe</span><span>08:30–18:30</span></li>
+                                <li><span>Cuma</span><span>08:30–18:30</span></li>
+                                <li><span>Cumartesi</span><span>08:30–18:30</span></li>
+                                <li><span>Pazar</span><span>Kapalı</span></li>
+                            </ul>
+                        }
+                    </div>
+
+                    <div class="gbp-footer">
+                        <a href="@mapsSearchUrl" target="_blank" rel="noopener">Düzenleme önerin</a>
+                        <span>·</span>
+                        <a href="https://business.google.com/" target="_blank" rel="noopener">Bu işletmenin sahibi misiniz?</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="contact-map-square">
+                <iframe src="@mapEmbedSrc"
+                        title="Soyyiğit Mühendislik Konumu"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen=""></iframe>
+                <a class="contact-map-hit" href="@directionsUrl" target="_blank" rel="noopener" aria-label="Soyyiğit Mühendislik yol tarifi"></a>
+                <a class="contact-map-cta" href="@directionsUrl" target="_blank" rel="noopener">
+                    <RadzenIcon Icon="directions" />
+                    <span>Yol Tarifi — Soyyiğit Mühendislik</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="contact-layout">
+            @* SOL: İletişim bilgileri *@
             <div class="contact-left">
                 <div class="contact-info-card">
                     <h3 class="contact-block-title">@L["ContactInfo"]</h3>
@@ -49,16 +160,13 @@ else
                     }
 
                     <div class="contact-info-list">
-                        @if (!string.IsNullOrEmpty(_companyAddress))
-                        {
-                            <div class="contact-item">
-                                <div class="contact-ico"><RadzenIcon Icon="location_on" /></div>
-                                <div>
-                                    <span class="contact-label">@L["Address"]</span>
-                                    <p>@_companyAddress @(!string.IsNullOrEmpty(_companyDistrict) ? _companyDistrict : "") @(!string.IsNullOrEmpty(_companyCity) ? "/ " + _companyCity : "")</p>
-                                </div>
+                        <div class="contact-item">
+                            <div class="contact-ico"><RadzenIcon Icon="location_on" /></div>
+                            <div>
+                                <span class="contact-label">@L["Address"]</span>
+                                <p><a href="@mapsSearchUrl" target="_blank" rel="noopener">@mapsAddress</a></p>
                             </div>
-                        }
+                        </div>
                         @if (!string.IsNullOrEmpty(_companyPhone1) || !string.IsNullOrEmpty(_companyPhone2))
                         {
                             <div class="contact-item">
@@ -120,100 +228,6 @@ else
                         </div>
                     }
                 </div>
-
-                <div class="gbp-card">
-                    <div class="gbp-photos">
-                        <a class="gbp-photo gbp-photo-main" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Fotoğrafları görüntüleyin"
-                           style="background-image:url('@photoMain')">
-                            <span>Fotoğrafları görüntüleyin</span>
-                        </a>
-                        <div class="gbp-photo-col">
-                            <a class="gbp-photo gbp-photo-map" href="@directionsUrl" target="_blank" rel="noopener" title="Haritada aç">
-                                <span class="gbp-map-pin" aria-hidden="true"></span>
-                            </a>
-                            <a class="gbp-photo gbp-photo-street" href="@mapsSearchUrl" target="_blank" rel="noopener" title="Dışını görün"
-                               style="background-image:url('@photoStreet')">
-                                <span>Dışını görün</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="gbp-body">
-                        <h3 class="gbp-title">@displayName</h3>
-                        <div class="gbp-rating">
-                            <span class="gbp-score">5,0</span>
-                            <span class="gbp-stars" aria-hidden="true">★★★★★</span>
-                            <a class="gbp-reviews" href="@reviewsUrl" target="_blank" rel="noopener">4 Yorum</a>
-                            <span class="gbp-info" title="Google işletme bilgileri">i</span>
-                        </div>
-                        <p class="gbp-category">@categoryLine</p>
-
-                        <div class="gbp-actions">
-                            <a class="gbp-btn" href="@websiteUrl" target="_blank" rel="noopener">
-                                <RadzenIcon Icon="language" /><span>Web sitesi</span>
-                            </a>
-                            <a class="gbp-btn" href="@directionsUrl" target="_blank" rel="noopener">
-                                <RadzenIcon Icon="directions" /><span>Yol Tarifi</span>
-                            </a>
-                            <a class="gbp-btn" href="@mapsSearchUrl" target="_blank" rel="noopener">
-                                <RadzenIcon Icon="bookmark_border" /><span>Kaydet</span>
-                            </a>
-                            <button type="button" class="gbp-btn" @onclick="OnShareAsync">
-                                <RadzenIcon Icon="share" /><span>Paylaş</span>
-                            </button>
-                            @if (!string.IsNullOrEmpty(phoneHref))
-                            {
-                                <a class="gbp-btn" href="@phoneHref">
-                                    <RadzenIcon Icon="call" /><span>Telefon et</span>
-                                </a>
-                            }
-                        </div>
-
-                        <div class="gbp-details">
-                            @if (!string.IsNullOrWhiteSpace(fullAddress))
-                            {
-                                <div class="gbp-row">
-                                    <span class="gbp-label">Adres:</span>
-                                    <a href="@mapsSearchUrl" target="_blank" rel="noopener">@fullAddress</a>
-                                </div>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(_companyPhone1))
-                            {
-                                <div class="gbp-row">
-                                    <span class="gbp-label">Telefon:</span>
-                                    <a href="@phoneHref">@_companyPhone1</a>
-                                </div>
-                            }
-                            <div class="gbp-row gbp-hours">
-                                <span class="gbp-label">Çalışma saatleri:</span>
-                                <button type="button" class="gbp-hours-toggle" @onclick="() => _hoursOpen = !_hoursOpen">
-                                    <span class="@(_isOpenNow ? "gbp-open" : "gbp-closed")">@(_isOpenNow ? "Açık" : "Kapalı")</span>
-                                    <span class="gbp-hours-sep">·</span>
-                                    <span>@(_isOpenNow ? "Kapanış saati: 18:30" : "Açılış saati: 08:30")</span>
-                                    <RadzenIcon Icon="@(_hoursOpen ? "expand_less" : "expand_more")" />
-                                </button>
-                            </div>
-                            @if (_hoursOpen)
-                            {
-                                <ul class="gbp-hours-list">
-                                    <li><span>Pazartesi</span><span>08:30–18:30</span></li>
-                                    <li><span>Salı</span><span>08:30–18:30</span></li>
-                                    <li><span>Çarşamba</span><span>08:30–18:30</span></li>
-                                    <li><span>Perşembe</span><span>08:30–18:30</span></li>
-                                    <li><span>Cuma</span><span>08:30–18:30</span></li>
-                                    <li><span>Cumartesi</span><span>08:30–18:30</span></li>
-                                    <li><span>Pazar</span><span>Kapalı</span></li>
-                                </ul>
-                            }
-                        </div>
-
-                        <div class="gbp-footer">
-                            <a href="@mapsSearchUrl" target="_blank" rel="noopener">Düzenleme önerin</a>
-                            <span>·</span>
-                            <a href="https://business.google.com/" target="_blank" rel="noopener">Bu işletmenin sahibi misiniz?</a>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             @* SAĞ: Form *@
@@ -268,6 +282,59 @@ else
 
 <style>
     .contact-page { padding: 56px 0 80px; background: #f8fafc; }
+    .contact-gbp-map-row {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 24px;
+        align-items: stretch;
+        margin-bottom: 28px;
+    }
+    .contact-map-square {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+        background: #e2e8f0;
+        align-self: start;
+    }
+    .contact-map-square iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        pointer-events: none;
+    }
+    .contact-map-hit {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+    .contact-map-cta {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: #fff;
+        color: #0f172a;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.88rem;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+        border: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+    .contact-map-cta:hover { background: #f8fafc; color: var(--primary); }
+    .contact-map-cta .rzi { color: var(--primary) !important; font-size: 1.15rem !important; }
     .contact-layout {
         display: grid;
         grid-template-columns: 1fr 1.05fr;
@@ -624,6 +691,8 @@ else
 
     @@media (max-width: 960px) {
         .contact-layout { grid-template-columns: 1fr; }
+        .contact-gbp-map-row { grid-template-columns: 1fr; }
+        .contact-map-square { aspect-ratio: 16 / 10; min-height: 260px; max-height: 420px; }
         .gbp-photos { height: 200px; }
         .form-row-2 { grid-template-columns: 1fr; }
     }
@@ -765,7 +834,7 @@ else
         var url = ResolveWebsiteUrl();
         try
         {
-            await JS.InvokeAsync<object>("GioWeb.share", title, FormatAddress(), url);
+            await JS.InvokeAsync<object>("GioWeb.share", title, "Erenler, 201. Sk., 54200 Erenler/Sakarya", url);
         }
         catch { }
     }
